@@ -69,7 +69,7 @@ _Avoid_: Hook, middleware, filter
 ### Built-in plugins
 
 **Memory**:
-A short, durable fact the agent saved for one Agent or globally; pinned Memories are always in context, the rest are looked up on demand.
+One durable page the agent keeps about a person, project or topic, for one Agent or globally; pinned Memories are always in context, the rest are listed by title and read on demand.
 _Avoid_: Note, fact, knowledge
 
 **Schedule**:

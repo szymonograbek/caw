@@ -11,7 +11,7 @@ import {
   scopeLabel,
 } from "./memory.ts";
 import { MemoryStore } from "./memory-store.ts";
-import { pinnedBudget, renderPinned } from "./pinned-memories.ts";
+import { pinnedBudget, renderPinned } from "./memory-prompt.ts";
 
 const ScopeParam = Schema.Literals(["global", "agent"]).annotate({
   description: "`agent` (you, in every Conversation bound to you) or `global` (every Agent)",
@@ -42,7 +42,7 @@ const tooLong = (error: MemoryTooLong) =>
   new ToolError({
     message:
       error.field === "body"
-        ? `The body is ${error.length} characters; the cap is ${maxBodyLength}. Keep only the durable fact, or split it into separate Memories.`
+        ? `The body is ${error.length} characters; the cap is ${maxBodyLength}. Drop what no longer holds, or split it into one Memory per topic.`
         : `The title is ${error.length} characters; the cap is ${maxTitleLength}.`,
   });
 
@@ -57,10 +57,12 @@ export const memoryTools = Effect.gen(function* () {
 
   const save = makeTool({
     name: "memory_save",
-    description: `Save a short, durable fact worth remembering in later Sessions. At most ${memoriesPerScope} Memories per scope and ${maxBodyLength} characters per body. Pinned Memories are in every new Session's system prompt; keep pins for what you need every time.`,
+    description: `Save something worth remembering in later Sessions. Keep one Memory per person, project or topic: if one already covers it, add to it with memory_update instead of saving a near-duplicate. At most ${memoriesPerScope} Memories per scope and ${maxBodyLength} characters per body. Pinned Memories are in every new Session's system prompt; keep pins for what you need every time.`,
     parameters: Schema.Struct({
       scope: ScopeParam,
-      title: Schema.String.annotate({ description: "A short title that identifies the fact" }),
+      title: Schema.String.annotate({
+        description: "A short title naming the person, project or topic",
+      }),
       body: Schema.String,
       pinned: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
     }),
@@ -76,7 +78,8 @@ export const memoryTools = Effect.gen(function* () {
 
   const update = makeTool({
     name: "memory_update",
-    description: "Change a Memory's title, body, or both. Use it to merge or correct Memories.",
+    description:
+      "Change a Memory's title, body, or both. Use it to add to a Memory's page, correct it, or merge Memories.",
     parameters: Schema.Struct({
       id: IdParam,
       title: Schema.OptionFromOptionalKey(Schema.String),

@@ -1,12 +1,14 @@
 import type { GuidePage } from "@gloaming/caw-plugin-sdk/plugin";
 import { maxBodyLength, memoriesPerScope } from "./memory.ts";
-import { pinnedBudget } from "./pinned-memories.ts";
+import { indexBudget, pinnedBudget } from "./memory-prompt.ts";
 
 export const memoryGuide: GuidePage = {
   topic: "memory",
-  summary: "Memories: short durable facts you save, pin and look up across Sessions",
-  body: `A Memory is a short, durable fact: a preference, a decision, where something lives.
-Memories outlive Sessions. Save them with your memory tools, not in files.
+  summary: "Memories: durable pages you save, pin and look up across Sessions",
+  body: `A Memory is a durable page about one person, project or topic: preferences,
+decisions, where things live. Memories outlive Sessions. Save them with your
+memory tools, not in files. Keep one Memory per person, project or topic, and
+update it rather than saving a near-duplicate.
 
 Scopes:
   agent   This Agent, in every Conversation bound to it and their threads.
@@ -22,7 +24,9 @@ Tools:
 
 Pinned Memories are added to the system prompt of every new Session, within a
 ${pinnedBudget}-character budget; Sessions already running keep their prompt. Pin only
-what you need every time and look the rest up with memory_list and memory_read.
+what you need every time. The titles of the other Memories follow as a Memory
+index, most recently used first, within ${indexBudget} characters; open one with
+memory_read when it is relevant.
 
 Caps: ${memoriesPerScope} Memories per scope, ${maxBodyLength} characters per body. A save past a cap
 fails; merge related Memories with memory_update or forget stale ones, then retry.

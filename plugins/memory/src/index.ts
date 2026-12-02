@@ -7,7 +7,7 @@ import { memoryMigrations } from "./memories-table.ts";
 import { memoryCommand } from "./memory-command.ts";
 import { MemoryStore } from "./memory-store.ts";
 import { memoryTools } from "./memory-tools.ts";
-import { renderPinned } from "./pinned-memories.ts";
+import { renderIndex, renderPinned } from "./memory-prompt.ts";
 
 const pluginLayer = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -21,9 +21,12 @@ const pluginLayer = Layer.effectDiscard(
     yield* caw.registerInterceptor(
       Interceptor.SessionOpening({
         handle: ({ agent }) =>
-          store.pinned(agent.id).pipe(
-            Effect.map((pinned) => ({
-              systemPrompt: Option.toArray(renderPinned(pinned).section),
+          Effect.all([store.pinned(agent.id), store.unpinned(agent.id)]).pipe(
+            Effect.map(([pinned, unpinned]) => ({
+              systemPrompt: [
+                ...Option.toArray(renderPinned(pinned).section),
+                ...Option.toArray(renderIndex(unpinned).section),
+              ],
               tools: [],
               env: {},
             })),

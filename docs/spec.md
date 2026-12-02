@@ -221,8 +221,10 @@ The Claude Agent SDK Harness (see above).
 
 - Rows: scope (`global | agent`), title, body, pinned, created_at, last_used_at.
 - Tools: `memory_save`, `memory_update`, `memory_forget`, `memory_list` (titles only), `memory_read`, `memory_pin`.
+- One Memory is a page about one person, project or topic; the agent updates it rather than saving a near-duplicate.
 - Pinned Memories are injected at `SessionOpening` within a ~2000-char budget.
-- Hard caps: 100 per scope, 1000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
+- A Memory index follows them: the titles of the Agent's and global unpinned Memories, most recently used first, within a ~1500-char budget, plus how many were left out.
+- Hard caps: 100 per scope, 8000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
 - `caw memory export` writes markdown.
 
 ### scheduler

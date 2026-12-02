@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-bun";
 import { Array, Context, DateTime, Effect, Layer, Option } from "effect";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
@@ -94,6 +94,8 @@ export class MemoryStore extends Context.Service<
     ) => Effect.Effect<Memory, MemoryNotFound>;
     readonly visible: (agent: AgentId) => Effect.Effect<ReadonlyArray<Memory>>;
     readonly pinned: (agent: AgentId) => Effect.Effect<ReadonlyArray<Memory>>;
+    /** Unpinned Memories the Agent can see, most recently used first. */
+    readonly unpinned: (agent: AgentId) => Effect.Effect<ReadonlyArray<Memory>>;
     readonly all: Effect.Effect<ReadonlyArray<Memory>>;
   }
 >()("@caw/plugin-memory/MemoryStore") {
@@ -188,12 +190,12 @@ export class MemoryStore extends Context.Service<
         updateVisible(agent, id, { pinned }),
       );
 
-      const select = (where: ReturnType<typeof visibleTo>) =>
+      const select = (where: ReturnType<typeof visibleTo>, order = memoryOrder) =>
         db
           .select()
           .from(memoriesTable)
           .where(where)
-          .orderBy(...memoryOrder)
+          .orderBy(...order)
           .pipe(Effect.orDie, Effect.map(Array.map(decodeRow)));
 
       const visible = Effect.fn("MemoryStore.visible")((agent: AgentId) =>
@@ -204,9 +206,16 @@ export class MemoryStore extends Context.Service<
         select(and(visibleTo(agent), eq(memoriesTable.pinned, true))),
       );
 
+      const unpinned = Effect.fn("MemoryStore.unpinned")((agent: AgentId) =>
+        select(and(visibleTo(agent), eq(memoriesTable.pinned, false)), [
+          desc(memoriesTable.lastUsedAt),
+          desc(memoriesTable.id),
+        ]),
+      );
+
       const all = select(undefined);
 
-      return { save, update, forget, read, pin, visible, pinned, all };
+      return { save, update, forget, read, pin, visible, pinned, unpinned, all };
     }),
   );
 }

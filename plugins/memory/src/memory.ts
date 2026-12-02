@@ -26,7 +26,8 @@ export class Memory extends Schema.Class<Memory, { readonly brand: unique symbol
 /** Hard caps (ADR 0003). Saves past them are rejected; nothing is evicted. */
 export const memoriesPerScope = 100;
 
-export const maxBodyLength = 1000;
+/** One page about a person, project or topic. */
+export const maxBodyLength = 8000;
 
 export const maxTitleLength = 100;
 
