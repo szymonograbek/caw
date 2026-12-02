@@ -11,7 +11,9 @@ export type SessionCloseReason =
   | "reset"
   | "profile-changed"
   | "plugins-changed"
-  | "shutdown";
+  | "shutdown"
+  /** A Background Turn's Session closes when its one Turn ends. */
+  | "finished";
 
 export type TurnOutcome = "completed" | "interrupted" | "failed";
 
@@ -28,6 +30,7 @@ export type CawEvent = Data.TaggedEnum<{
   TurnStarted: { readonly sessionId: SessionId };
   TurnEnded: { readonly sessionId: SessionId; readonly outcome: TurnOutcome };
   HarnessEventReceived: { readonly sessionId: SessionId; readonly event: HarnessEvent };
+  /** Not published for a Background Turn, which posts nothing. */
   ReplySent: {
     readonly conversationId: ConversationId;
     readonly messageIds: ReadonlyArray<ChannelMessageId>;

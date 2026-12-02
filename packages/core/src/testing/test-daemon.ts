@@ -37,6 +37,7 @@ export const testConfig = {
   maxLiveSessions: 5,
   timezone: "Europe/Warsaw",
   historyLimit: 50,
+  backgroundTurnTimeout: Duration.minutes(10),
 };
 
 /** Attachment downloads answer with the URL's text. */

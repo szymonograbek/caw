@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Option } from "effect";
-import { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
+import { Conversation, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import type { ConversationId, ExternalConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import {
   AgentId,
@@ -53,14 +53,13 @@ const setup = (messageLivesIn: ExternalConversationId) => {
         : Effect.fail(new MessageNotFound({ messageId: message })),
   });
 
-  const run = (conversationId: ConversationId, input: { messageId: string; emoji: string }) =>
-    tool.run(input, {
-      conversationId,
-      agentId: parent.agentId,
-      sessionId: SessionId.make("s"),
-    });
+  const runAs = (owner: SessionOwner, input: { messageId: string; emoji: string }) =>
+    tool.run(input, { owner, agentId: parent.agentId, sessionId: SessionId.make("s") });
 
-  return { reactions, run };
+  const run = (conversationId: ConversationId, input: { messageId: string; emoji: string }) =>
+    runAs(SessionOwner.cases.Conversation.make({ conversationId }), input);
+
+  return { reactions, run, runAs };
 };
 
 describe("react tool", () => {
@@ -100,6 +99,23 @@ describe("react tool", () => {
       const error = yield* Effect.flip(run(parent.id, { messageId: "m1", emoji: "✅" }));
 
       expect(error.message).toBe("Message m1 not found in this Conversation");
+    }),
+  );
+
+  it.effect("fails with a ToolError in a Background Turn, which has no Conversation", () =>
+    Effect.gen(function* () {
+      const { reactions, runAs } = setup(parent.externalId);
+
+      const error = yield* Effect.flip(
+        runAs(SessionOwner.cases.Background.make({ agentId: parent.agentId }), {
+          messageId: "m1",
+          emoji: "✅",
+        }),
+      );
+
+      expect(error._tag).toBe("ToolError");
+      expect(error.message).toContain("Background Turn");
+      expect(reactions).toEqual([]);
     }),
   );
 });

@@ -92,8 +92,51 @@ const agents = Effect.gen(function* () {
     : Effect.die(`Migration 2_agents broke foreign keys: ${violations.length} rows`);
 });
 
+/**
+ * Gives every Session an owner: a Conversation or, for a Background Turn, an
+ * Agent. Exactly one of the two columns is set, so a Background Turn's
+ * Session can never be a Conversation's current one. Rebuilt like
+ * `conversations` in `2_agents`, with foreign keys off.
+ */
+const sessionOwners = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`CREATE TABLE sessions_new (
+    id TEXT PRIMARY KEY,
+    conversation_id TEXT REFERENCES conversations (id),
+    agent_id TEXT REFERENCES agents (id),
+    harness TEXT NOT NULL,
+    profile TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('live', 'idle', 'lost', 'closed')),
+    resume_cursor_json TEXT,
+    runtime_payload_json TEXT,
+    forked_from_session_id TEXT REFERENCES sessions (id),
+    last_seen_at INTEGER NOT NULL,
+    CHECK ((conversation_id IS NULL) <> (agent_id IS NULL))
+  )`;
+  yield* sql`INSERT INTO sessions_new
+      (id, conversation_id, agent_id, harness, profile, status, resume_cursor_json,
+       runtime_payload_json, forked_from_session_id, last_seen_at)
+    SELECT id, conversation_id, NULL, harness, profile, status, resume_cursor_json,
+       runtime_payload_json, forked_from_session_id, last_seen_at
+    FROM sessions`;
+  yield* sql`DROP TABLE sessions`;
+  yield* sql`ALTER TABLE sessions_new RENAME TO sessions`;
+  yield* sql`CREATE INDEX sessions_by_conversation ON sessions (conversation_id, last_seen_at)`;
+
+  const violations = yield* sql`PRAGMA foreign_key_check`;
+
+  return yield* violations.length === 0
+    ? Effect.void
+    : Effect.die(`Migration 3_session_owners broke foreign keys: ${violations.length} rows`);
+});
+
 /** Core's numbered migrations, keyed `<id>_<name>`. */
-export const coreMigrations = { "1_initial": initial, "2_agents": agents };
+export const coreMigrations = {
+  "1_initial": initial,
+  "2_agents": agents,
+  "3_session_owners": sessionOwners,
+};
 
 /** Runs core's pending migrations; the Migrator records each in `effect_sql_migrations`. */
 export const runCoreMigrations = Migrator.run({ loader: Migrator.fromRecord(coreMigrations) });

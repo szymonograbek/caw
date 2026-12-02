@@ -1,7 +1,7 @@
 import type { Agent } from "@gloaming/caw-plugin-sdk/agent";
 import type { Channel } from "@gloaming/caw-plugin-sdk/channel";
 import type { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
-import { Session } from "@gloaming/caw-plugin-sdk/conversation";
+import { Session, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { defaultProfileName, Profile } from "@gloaming/caw-plugin-sdk/profile";
 import { Context, Effect, Layer, Option, Schema } from "effect";
@@ -36,6 +36,8 @@ export class SessionRouting extends Context.Service<
       conversation: Conversation,
       forkFrom: Option.Option<Conversation>,
     ) => Effect.Effect<SessionTarget, NoHarnessRegistered>;
+    /** The profile the Agent's new Sessions start on: its own, else `default`. */
+    readonly profileOf: (agent: Agent) => Effect.Effect<Profile, NoHarnessRegistered>;
   }
 >()("@caw/core/SessionRouting") {
   static readonly layer = Layer.effect(
@@ -129,7 +131,7 @@ export class SessionRouting extends Context.Service<
 
         const session = new Session({
           id: yield* newSessionId,
-          conversationId: conversation.id,
+          owner: SessionOwner.cases.Conversation.make({ conversationId: conversation.id }),
           harness: profile.harness,
           profile: profile.name,
           status: "live",
@@ -146,7 +148,7 @@ export class SessionRouting extends Context.Service<
         return { ...base, session, start };
       });
 
-      return { target };
+      return { target, profileOf: resolveProfile };
     }),
   );
 }

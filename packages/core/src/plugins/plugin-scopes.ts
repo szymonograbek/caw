@@ -9,6 +9,7 @@ import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { EventBus } from "../events/event-bus.ts";
 import { Router } from "../routing/router.ts";
+import { BackgroundTurns } from "../sessions/background-turns.ts";
 import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
 import { PluginKv } from "../store/plugin-kv.ts";
@@ -38,6 +39,7 @@ export class PluginScopes extends Context.Service<
       const conversations = yield* Conversations;
       const agents = yield* Agents;
       const control = yield* AgentControl;
+      const backgroundTurns = yield* BackgroundTurns;
       const kv = yield* PluginKv;
       const sql = yield* SqlClient.SqlClient;
       const sqlite = yield* SqliteClient.SqliteClient;
@@ -73,6 +75,7 @@ export class PluginScopes extends Context.Service<
           bindConversation: control.bindDirect,
           send: router.send,
           deliverTask: router.deliverTask,
+          runBackgroundTurn: backgroundTurns.run,
         });
 
         const context = PluginContext.of({

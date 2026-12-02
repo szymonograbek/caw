@@ -34,9 +34,21 @@ export const SessionStatus = Schema.Literals(["live", "idle", "lost", "closed"])
 
 export type SessionStatus = typeof SessionStatus.Type;
 
+/**
+ * Who a Session works for: a Conversation, whose replies it posts and whose
+ * current Session it may be, or one of an Agent's Background Turns, which
+ * posts nothing and is never any Conversation's current Session.
+ */
+export const SessionOwner = Schema.TaggedUnion({
+  Conversation: { conversationId: ConversationId },
+  Background: { agentId: AgentId },
+});
+
+export type SessionOwner = typeof SessionOwner.Type;
+
 export class Session extends Schema.Class<Session, { readonly brand: unique symbol }>("Session")({
   id: SessionId,
-  conversationId: ConversationId,
+  owner: SessionOwner,
   harness: HarnessName,
   profile: ProfileName,
   status: SessionStatus,

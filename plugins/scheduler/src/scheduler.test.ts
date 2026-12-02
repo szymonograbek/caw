@@ -76,6 +76,7 @@ const startPlugin = (core: Core) =>
         known(conversationId).pipe(
           Effect.andThen(Effect.sync(() => core.deliveries.push({ conversationId, prompt }))),
         ),
+      runBackgroundTurn: () => unused,
     });
 
     const pluginContext = Layer.succeed(PluginContext)({

@@ -6,7 +6,7 @@ import type { Agent } from "./agent.ts";
 import type { Channel } from "./channel.ts";
 import type { Conversation } from "./conversation.ts";
 import type { CawEvent } from "./events.ts";
-import type { Harness } from "./harness.ts";
+import type { Harness, HarnessError } from "./harness.ts";
 import type {
   AgentId,
   ChannelName,
@@ -134,6 +134,16 @@ export class Caw extends Context.Service<
       conversationId: ConversationId,
       prompt: string,
     ) => Effect.Effect<void, ConversationNotFound>;
+    /**
+     * Runs one Background Turn: the Agent works on `prompt` in a fresh
+     * Session, with its Workspace, profile, Memory and tools, and the Turn's
+     * text comes back here. Nothing is posted to any Channel, and no
+     * Conversation's Session changes.
+     */
+    readonly runBackgroundTurn: (
+      agentId: AgentId,
+      prompt: string,
+    ) => Effect.Effect<string, HarnessError | AgentNotFound>;
   }
 >()("@gloaming/caw-plugin-sdk/Caw") {}
 

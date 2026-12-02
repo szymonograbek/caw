@@ -73,7 +73,7 @@ const open = Effect.fn("ClaudeHarness.open")(function* (request: OpenSession) {
   const mcpServers = yield* toolServers(
     request.tools,
     {
-      conversationId: request.conversationId,
+      owner: request.owner,
       agentId: request.agentId,
       sessionId: request.sessionId,
     },

@@ -1,5 +1,6 @@
 import { Effect, Option, Schema } from "effect";
 import type { ChannelError } from "@gloaming/caw-plugin-sdk/channel";
+import { SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import type { Caw } from "@gloaming/caw-plugin-sdk/plugin";
 import type { ExternalConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import { ChannelMessageId } from "@gloaming/caw-plugin-sdk/ids";
@@ -41,8 +42,19 @@ export const reactTool = (dependencies: ReactToolDependencies): Tool =>
           });
         }
 
+        const callerConversation = yield* SessionOwner.match(context.owner, {
+          Conversation: (owner) => Effect.succeed(owner.conversationId),
+          Background: () =>
+            Effect.fail(
+              new ToolError({
+                message:
+                  "react needs a Conversation; this is a Background Turn, where nothing is posted.",
+              }),
+            ),
+        });
+
         const message = ChannelMessageId.make(messageId);
-        const conversation = yield* dependencies.conversation(context.conversationId);
+        const conversation = yield* dependencies.conversation(callerConversation);
         const reactIn = (id: ExternalConversationId) => dependencies.react(id, message, emoji);
 
         yield* reactIn(conversation.externalId).pipe(

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
+import { SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { HarnessError, HarnessEvent, SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { ChannelName, ExternalConversationId, ProfileName } from "@gloaming/caw-plugin-sdk/ids";
 import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
@@ -86,7 +87,11 @@ describe("Router", () => {
       expect(session.request.start._tag).toBe("New");
       expect(session.request.env["CAW_SESSION_ID"]).toBe(session.request.sessionId);
       expect(session.request.env["FROM_ENV"]).toBe("1");
-      expect(session.request.conversationId).toBe((yield* conversationOf("thread-m1")).id);
+      expect(session.request.owner).toEqual(
+        SessionOwner.cases.Conversation.make({
+          conversationId: (yield* conversationOf("thread-m1")).id,
+        }),
+      );
       expect(yield* inputsOf(session)).toEqual([
         expect.stringContaining('<message id="m1" sender="Ada"'),
       ]);

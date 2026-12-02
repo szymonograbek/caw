@@ -3,7 +3,7 @@ import { Array, DateTime, Effect, Layer, Option, PubSub, Queue, Stream } from "e
 import { TestClock } from "effect/testing";
 import type { ChannelMessage } from "@gloaming/caw-plugin-sdk/channel";
 import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
-import { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
+import { Conversation, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import {
   AgentId,
@@ -64,7 +64,7 @@ export const taskDelivered = (conversation: Conversation, prompt: string) =>
   CawEvent.TaskDelivered({ conversationId: conversation.id, prompt });
 
 export const inConversation = (conversation: Conversation): ToolContext => ({
-  conversationId: conversation.id,
+  owner: SessionOwner.cases.Conversation.make({ conversationId: conversation.id }),
   agentId: conversation.agentId,
   sessionId: SessionId.make(`session-${conversation.id}`),
 });
@@ -109,6 +109,7 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
       createAgent: () => unused,
       bindConversation: () => unused,
       deliverTask: () => unused,
+      runBackgroundTurn: () => unused,
     });
 
     const pluginContext = Layer.succeed(PluginContext)({

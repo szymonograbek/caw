@@ -1,14 +1,23 @@
-import { Session, SessionStatus } from "@gloaming/caw-plugin-sdk/conversation";
+import { Session, SessionOwner, SessionStatus } from "@gloaming/caw-plugin-sdk/conversation";
 import { ResumeCursor } from "@gloaming/caw-plugin-sdk/harness";
-import { ConversationId, HarnessName, ProfileName, SessionId } from "@gloaming/caw-plugin-sdk/ids";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import {
+  AgentId,
+  ConversationId,
+  HarnessName,
+  ProfileName,
+  SessionId,
+} from "@gloaming/caw-plugin-sdk/ids";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { Clock, Context, Effect, Layer, Option, Schema } from "effect";
 import { Database } from "./database.ts";
 
 const sessionsTable = sqliteTable("sessions", {
   id: text("id").primaryKey(),
-  conversationId: text("conversation_id").notNull(),
+  /** Set for a Conversation's Session; exactly one of this and `agentId` is. */
+  conversationId: text("conversation_id"),
+  /** Set for a Background Turn's Session. */
+  agentId: text("agent_id"),
   harness: text("harness").notNull(),
   profile: text("profile").notNull(),
   status: text("status").notNull(),
@@ -22,7 +31,8 @@ const CursorJson = Schema.fromJsonString(ResumeCursor);
 
 const SessionRow = Schema.Struct({
   id: SessionId,
-  conversationId: ConversationId,
+  conversationId: Schema.OptionFromNullOr(ConversationId),
+  agentId: Schema.OptionFromNullOr(AgentId),
   harness: HarnessName,
   profile: ProfileName,
   status: SessionStatus,
@@ -39,13 +49,34 @@ export interface StoredSession {
   readonly cursor: Option.Option<ResumeCursor>;
 }
 
+/** The table's CHECK sets exactly one of the two columns. */
+const ownerOf = (fields: typeof SessionRow.Type): Effect.Effect<SessionOwner> =>
+  Option.match(fields.conversationId, {
+    onSome: (conversationId) =>
+      Effect.succeed(SessionOwner.cases.Conversation.make({ conversationId })),
+    onNone: () =>
+      Option.match(fields.agentId, {
+        onSome: (agentId) => Effect.succeed(SessionOwner.cases.Background.make({ agentId })),
+        onNone: () => Effect.die(`Session ${fields.id} has no owner`),
+      }),
+  });
+
 const toStored = (row: typeof sessionsTable.$inferSelect) =>
   decodeRow(row).pipe(
-    Effect.map((fields): StoredSession => ({
-      session: new Session({ ...fields, forkedFrom: fields.forkedFromSessionId }),
-      cursor: fields.resumeCursorJson,
-    })),
     Effect.orDie,
+    Effect.flatMap((fields) =>
+      Effect.map(ownerOf(fields), (owner): StoredSession => ({
+        session: new Session({
+          id: fields.id,
+          owner,
+          harness: fields.harness,
+          profile: fields.profile,
+          status: fields.status,
+          forkedFrom: fields.forkedFromSessionId,
+        }),
+        cursor: fields.resumeCursorJson,
+      })),
+    ),
   );
 
 const firstStored = (rows: ReadonlyArray<typeof sessionsTable.$inferSelect>) =>
@@ -54,7 +85,10 @@ const firstStored = (rows: ReadonlyArray<typeof sessionsTable.$inferSelect>) =>
     onSome: (row) => Effect.asSome(toStored(row)),
   });
 
-/** The `sessions` table. A Conversation's current Session is its latest `live` or `idle` row. */
+/**
+ * The `sessions` table. A Conversation's current Session is its latest `live`
+ * or `idle` row; a Background Turn's Session belongs to no Conversation.
+ */
 export class Sessions extends Context.Service<
   Sessions,
   {
@@ -65,7 +99,10 @@ export class Sessions extends Context.Service<
     readonly saveCursor: (id: SessionId, cursor: ResumeCursor) => Effect.Effect<void>;
     /** Marks the Session as just used. */
     readonly touch: (id: SessionId) => Effect.Effect<void>;
-    /** After a crash no Session is live; each resumes on its next message. */
+    /**
+     * After a crash no Session is live: a Conversation's resumes on its next
+     * message, and a Background Turn's, which never resumes, is closed.
+     */
     readonly idleAllLive: Effect.Effect<void>;
   }
 >()("@caw/core/Sessions") {
@@ -85,7 +122,10 @@ export class Sessions extends Context.Service<
             .insert(sessionsTable)
             .values({
               id: session.id,
-              conversationId: session.conversationId,
+              ...SessionOwner.match(session.owner, {
+                Conversation: ({ conversationId }) => ({ conversationId, agentId: null }),
+                Background: ({ agentId }) => ({ conversationId: null, agentId }),
+              }),
               harness: session.harness,
               profile: session.profile,
               status: session.status,
@@ -138,11 +178,21 @@ export class Sessions extends Context.Service<
 
           yield* update(id, { lastSeenAt });
         }),
-        idleAllLive: db
-          .update(sessionsTable)
-          .set({ status: "idle" })
-          .where(eq(sessionsTable.status, "live"))
-          .pipe(Effect.orDie),
+        idleAllLive: Effect.all(
+          [
+            db
+              .update(sessionsTable)
+              .set({ status: "idle" })
+              .where(
+                and(eq(sessionsTable.status, "live"), isNotNull(sessionsTable.conversationId)),
+              ),
+            db
+              .update(sessionsTable)
+              .set({ status: "closed" })
+              .where(and(eq(sessionsTable.status, "live"), isNull(sessionsTable.conversationId))),
+          ],
+          { discard: true },
+        ).pipe(Effect.orDie),
       };
     }),
   );

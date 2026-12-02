@@ -29,12 +29,16 @@ An agent runtime that Caw drives on the user's behalf (e.g. the Claude Agent SDK
 _Avoid_: Provider, backend, model, engine
 
 **Session**:
-One resumable Harness session bound to a Conversation.
+One resumable Harness session, owned by a Conversation or by one Background Turn of an Agent.
 _Avoid_: Thread (Discord meaning), run, chat
 
 **Turn**:
 One cycle of the Harness working on input until it stops and waits for more.
 _Avoid_: Run, request, step
+
+**Background Turn**:
+One Turn a Plugin has an Agent take in a fresh Session of its own, with the Agent's Workspace, profile and Memory; its text goes back to the Plugin, nothing is posted to any Channel, and no Conversation's Session changes.
+_Avoid_: Job, offline run, headless session
 
 **Steer**:
 A message delivered into a Turn already in progress, which the agent takes into account without the Turn restarting.

@@ -1,21 +1,15 @@
 import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import type { ChannelError } from "@gloaming/caw-plugin-sdk/channel";
 import type { HarnessEvent, LiveSession } from "@gloaming/caw-plugin-sdk/harness";
-import { HarnessError } from "@gloaming/caw-plugin-sdk/harness";
 import { Context, Deferred, Effect, Layer, Match, Option, Queue, Stream } from "effect";
-import { DaemonEnvironment } from "../home/daemon-environment.ts";
-import { HostFiles } from "../home/host-files.ts";
-import { CawHome } from "../home/caw-home.ts";
 import { EventBus } from "../events/event-bus.ts";
 import { InterceptorChains } from "../plugins/interceptor-chains.ts";
-import { Registration, Registry } from "../plugins/registry.ts";
 import { MessageMap } from "../store/message-map.ts";
 import { Sessions } from "../store/sessions.ts";
+import { HarnessSessions } from "./harness-sessions.ts";
 import type { SessionInput, TurnFailure } from "./session-link.ts";
 import { DeliverySignal, HarnessSignal, SessionLink } from "./session-link.ts";
 import type { SessionTarget } from "./session-target.ts";
-
-/** Caw's core skill, a local Claude plugin telling the agent to run `caw guide`. */
 
 const none: ReadonlyArray<HarnessSignal> = [];
 
@@ -43,14 +37,11 @@ export class SessionLinks extends Context.Service<
   static readonly layer = Layer.effect(
     SessionLinks,
     Effect.gen(function* () {
-      const registry = yield* Registry;
       const chains = yield* InterceptorChains;
       const bus = yield* EventBus;
       const sessions = yield* Sessions;
       const messageMap = yield* MessageMap;
-      const home = yield* CawHome;
-      const files = yield* HostFiles;
-      const environment = yield* DaemonEnvironment;
+      const harnessSessions = yield* HarnessSessions;
 
       return {
         make: Effect.fn("SessionLinks.make")(function* (
@@ -109,58 +100,15 @@ export class SessionLinks extends Context.Service<
             });
 
           const open = Effect.gen(function* () {
-            const harness = yield* registry.harness(Option.some(profile.harness));
-
-            if (Option.isNone(harness)) {
-              return yield* new HarnessError({
-                harness: profile.harness,
-                message: `No Harness named ${profile.harness} is registered.`,
-                cause: undefined,
-              });
-            }
-
-            const setup = yield* chains.sessionOpening({
-              conversation,
+            const live = yield* harnessSessions.open({
               agent,
               session,
               profile,
-            });
-
-            const registrations = yield* registry.all;
-            const cwd = Option.getOrElse(profile.cwd, () => home.workspace(agent.id));
-
-            yield* files.ensureDirectory(cwd).pipe(Effect.orDie);
-
-            const env = { ...environment.vars, ...profile.env, ...setup.env };
-
-            const live = yield* harness.value.open({
               start: target.start,
-              conversationId: conversation.id,
-              agentId: agent.id,
-              sessionId,
-              profile,
-              cwd,
-              env: {
-                ...env,
-                // The agent runs `caw` through the shim the daemon wrote.
-                PATH: [home.binDir, ...Option.toArray(Option.fromNullishOr(env["PATH"]))].join(":"),
-                CAW_AGENT_ID: agent.id,
-                CAW_CONVERSATION_ID: conversation.id,
-                CAW_SESSION_ID: sessionId,
-              },
-              systemPrompt: [cawPrompt(target), ...setup.systemPrompt],
-              tools: setup.tools,
-              skillDirs: [
-                home.skillDir,
-                ...registrations.flatMap((entry) =>
-                  Registration.$is("SkillDir")(entry) ? [entry.path] : [],
-                ),
-              ],
-              interceptToolCall: chains.toolCall,
+              cawPrompt: cawPrompt(target),
             });
 
             yield* Deferred.succeed(opened, live);
-            yield* bus.publish(CawEvent.SessionOpened({ session, start: target.start }));
 
             return Stream.concat(
               Stream.succeed(HarnessSignal.cases.Opened.make({})),

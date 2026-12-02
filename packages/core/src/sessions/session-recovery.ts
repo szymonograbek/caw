@@ -1,5 +1,5 @@
 import type { ChannelError } from "@gloaming/caw-plugin-sdk/channel";
-import { Session } from "@gloaming/caw-plugin-sdk/conversation";
+import { Session, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import { SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { Context, Effect, Layer, Option } from "effect";
@@ -54,7 +54,7 @@ export class SessionRecovery extends Context.Service<
 
           const replacement = new Session({
             id: yield* newSessionId,
-            conversationId: conversation.id,
+            owner: SessionOwner.cases.Conversation.make({ conversationId: conversation.id }),
             harness: lost.profile.harness,
             profile: lost.profile.name,
             status: "live",

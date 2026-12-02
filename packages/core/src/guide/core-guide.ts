@@ -9,7 +9,7 @@ through Channels (Discord first). Everything beyond the core is a Plugin.
 You control Caw with the \`caw\` CLI, from a terminal or from the agent's shell.
 Inside a Session your shell already has CAW_AGENT_ID and CAW_CONVERSATION_ID,
 so commands that take --agent or --conversation default to the Agent and
-Conversation you are in.
+Conversation you are in. A background task has no CAW_CONVERSATION_ID.
 
 Commands:
   caw install                  First-run setup: Channel, Harness, plugins, service

@@ -1,3 +1,4 @@
+import { SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import type { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import { HarnessEvent } from "@gloaming/caw-plugin-sdk/harness";
 import type { ChannelName, SessionId } from "@gloaming/caw-plugin-sdk/ids";
@@ -30,18 +31,23 @@ export const trackToolCalls = Effect.fn("trackToolCalls")(function* (
   const handle = (event: CawEvent) =>
     Match.value(event).pipe(
       Match.tag("SessionOpened", ({ session }) =>
-        caw.conversation(session.conversationId).pipe(
-          Effect.flatMap((conversation) =>
-            conversation.channel === channel
-              ? Ref.update(chats, (all) =>
-                  new Map(all).set(session.id, AgentId.make(conversation.externalId)),
-                )
-              : Effect.void,
-          ),
-          Effect.catchTag("ConversationNotFound", (error) =>
-            Effect.logWarning("A Session opened in an unknown Conversation", error),
-          ),
-        ),
+        SessionOwner.match(session.owner, {
+          // A Background Turn has no chat to report to.
+          Background: () => Effect.void,
+          Conversation: ({ conversationId }) =>
+            caw.conversation(conversationId).pipe(
+              Effect.flatMap((conversation) =>
+                conversation.channel === channel
+                  ? Ref.update(chats, (all) =>
+                      new Map(all).set(session.id, AgentId.make(conversation.externalId)),
+                    )
+                  : Effect.void,
+              ),
+              Effect.catchTag("ConversationNotFound", (error) =>
+                Effect.logWarning("A Session opened in an unknown Conversation", error),
+              ),
+            ),
+        }),
       ),
       Match.tag("HarnessEventReceived", ({ sessionId, event: harnessEvent }) =>
         Effect.gen(function* () {

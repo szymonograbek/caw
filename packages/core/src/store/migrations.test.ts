@@ -3,13 +3,14 @@ import { SqliteClient } from "@effect/sql-sqlite-bun";
 import * as Migrator from "@effect/sql-sqlite-bun/SqliteMigrator";
 import { describe, expect, it } from "@effect/vitest";
 import { Agent } from "@gloaming/caw-plugin-sdk/agent";
-import { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
+import { Conversation, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import {
   AgentId,
   ChannelName,
   ConversationId,
   ExternalConversationId,
   ProfileName,
+  SessionId,
 } from "@gloaming/caw-plugin-sdk/ids";
 import { Effect, Layer, Option } from "effect";
 import { SqlClient } from "effect/sql";
@@ -18,9 +19,12 @@ import { Agents } from "./agents.ts";
 import { Conversations } from "./conversations.ts";
 import { storeLayer } from "./database.ts";
 import { coreMigrations } from "./migrations.ts";
+import { Sessions } from "./sessions.ts";
 
 const store = (filename: string) =>
-  Layer.mergeAll(Agents.layer, Conversations.layer).pipe(Layer.provideMerge(storeLayer(filename)));
+  Layer.mergeAll(Agents.layer, Conversations.layer, Sessions.layer).pipe(
+    Layer.provideMerge(storeLayer(filename)),
+  );
 
 const agent = new Agent({ id: AgentId.make("c1"), name: "fake room", profile: Option.none() });
 
@@ -95,7 +99,11 @@ describe("core migrations", () => {
 
       expect(after.agents).toEqual([agent]);
       expect(found).toEqual(Option.some(conversation));
-      expect(after.applied).toEqual([{ migration_id: 1 }, { migration_id: 2 }]);
+      expect(after.applied).toEqual([
+        { migration_id: 1 },
+        { migration_id: 2 },
+        { migration_id: 3 },
+      ]);
       expect(after.foreignKeys).toEqual([{ foreign_keys: 1 }]);
     }).pipe(Effect.scoped),
   );
@@ -131,12 +139,70 @@ describe("core migrations", () => {
         { channel_message_id: "m-1", conversation_id: "thread", session_id: "s-thread" },
         { channel_message_id: "m-2", conversation_id: "dm", session_id: "s-dm" },
       ]);
-      expect(migrated.applied).toEqual([{ migration_id: 1 }, { migration_id: 2 }]);
+      expect(migrated.applied).toEqual([
+        { migration_id: 1 },
+        { migration_id: 2 },
+        { migration_id: 3 },
+      ]);
       expect(migrated.foreignKeys).toEqual([{ foreign_keys: 1 }]);
       expect(migrated.violations).toEqual([]);
 
       // Opening the database again runs nothing and changes nothing.
       expect(yield* snapshot(filename)).toEqual(migrated);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keep every Session as its Conversation's, and allow exactly one owner per row", () =>
+    Effect.gen(function* () {
+      const home = yield* temporaryHome;
+      const filename = NodePath.join(home, "caw.db");
+
+      yield* seedBeforeAgents(filename);
+
+      yield* Effect.gen(function* () {
+        const sessions = yield* Sessions;
+        const sql = yield* SqlClient.SqlClient;
+
+        const owners = yield* Effect.forEach(["s-thread", "s-dm"], (id) =>
+          Effect.map(
+            sessions.get(SessionId.make(id)),
+            Option.map((stored) => [stored.session.owner, stored.session.status]),
+          ),
+        );
+
+        expect(owners).toEqual([
+          Option.some([
+            SessionOwner.cases.Conversation.make({ conversationId: ConversationId.make("thread") }),
+            "idle",
+          ]),
+          Option.some([
+            SessionOwner.cases.Conversation.make({ conversationId: ConversationId.make("dm") }),
+            "idle",
+          ]),
+        ]);
+
+        const insert = (id: string, conversationId: string | null, agentId: string | null) =>
+          sql`INSERT INTO sessions (id, conversation_id, agent_id, harness, profile, status, last_seen_at)
+            VALUES (${id}, ${conversationId}, ${agentId}, 'claude', 'default', 'closed', 3)`;
+
+        const neither = yield* Effect.flip(insert("s-neither", null, null));
+        const both = yield* Effect.flip(insert("s-both", "dm", "dm"));
+
+        expect(String(neither.reason.cause)).toContain("CHECK constraint failed");
+        expect(String(both.reason.cause)).toContain("CHECK constraint failed");
+
+        yield* insert("s-background", null, "dm");
+
+        expect(
+          Option.map(
+            yield* sessions.get(SessionId.make("s-background")),
+            (stored) => stored.session.owner,
+          ),
+        ).toEqual(Option.some(SessionOwner.cases.Background.make({ agentId: AgentId.make("dm") })));
+        expect(yield* sessions.current(ConversationId.make("dm"))).toEqual(
+          yield* sessions.get(SessionId.make("s-dm")),
+        );
+      }).pipe(Effect.provide(store(filename)));
     }).pipe(Effect.scoped),
   );
 });

@@ -12,6 +12,8 @@ import { Attachments } from "./routing/attachments.ts";
 import { ConversationPlaces } from "./routing/conversation-places.ts";
 import { Router } from "./routing/router.ts";
 import { SessionRouting } from "./routing/session-routing.ts";
+import { BackgroundTurns } from "./sessions/background-turns.ts";
+import { HarnessSessions } from "./sessions/harness-sessions.ts";
 import { SessionLinks } from "./sessions/session-link-live.ts";
 import { SessionPool } from "./sessions/session-pool.ts";
 import { SessionRecovery } from "./sessions/session-recovery.ts";
@@ -51,11 +53,13 @@ const foundation = Layer.mergeAll(
   EventBus.layer,
 );
 
-const sessions = SessionPool.layer.pipe(
-  Layer.provideMerge(Layer.mergeAll(SessionLinks.layer, SessionRecovery.layer)),
+const sessionWork = Layer.mergeAll(SessionLinks.layer, SessionRecovery.layer).pipe(
+  Layer.provideMerge(HarnessSessions.layer),
 );
 
-const routing = Layer.mergeAll(Router.layer, AgentControl.layer).pipe(
+const sessions = SessionPool.layer.pipe(Layer.provideMerge(sessionWork));
+
+const routing = Layer.mergeAll(Router.layer, AgentControl.layer, BackgroundTurns.layer).pipe(
   Layer.provideMerge(
     Layer.mergeAll(ConversationPlaces.layer, Attachments.layer, SessionRouting.layer),
   ),

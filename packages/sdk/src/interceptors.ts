@@ -19,8 +19,7 @@ export type InboundDecision = Data.TaggedEnum<{
 export const InboundDecision = Data.taggedEnum<InboundDecision>();
 
 export interface SessionOpeningContext {
-  readonly conversation: Conversation;
-  /** The Agent the Conversation is bound to. */
+  /** The Agent the Session works for; `session.owner` says whether a Conversation or a Background Turn. */
   readonly agent: Agent;
   readonly session: Session;
   readonly profile: Profile;

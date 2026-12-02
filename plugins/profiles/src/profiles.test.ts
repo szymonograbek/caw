@@ -38,6 +38,7 @@ const startPlugin = Effect.gen(function* () {
     bindConversation: () => unused,
     send: () => unused,
     deliverTask: () => unused,
+    runBackgroundTurn: () => unused,
   });
 
   const pluginContext = Layer.succeed(PluginContext)({

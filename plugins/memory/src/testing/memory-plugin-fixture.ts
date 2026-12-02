@@ -1,12 +1,10 @@
 import { SqliteClient } from "@effect/sql-sqlite-bun";
 import { Array, Effect, Layer, Option, PubSub, Stream } from "effect";
-import { Conversation, Session } from "@gloaming/caw-plugin-sdk/conversation";
+import { Session, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { Agent } from "@gloaming/caw-plugin-sdk/agent";
 import {
   AgentId,
-  ChannelName,
   ConversationId,
-  ExternalConversationId,
   HarnessName,
   ProfileName,
   SessionId,
@@ -46,6 +44,7 @@ export const startPlugin = Effect.gen(function* () {
     createAgent: () => unused,
     bindConversation: () => unused,
     deliverTask: () => unused,
+    runBackgroundTurn: () => unused,
   });
 
   const pluginContext = Layer.succeed(PluginContext)({
@@ -68,7 +67,7 @@ export const agentB = AgentId.make("agent-b");
 
 /** A Conversation bound to `agent`; its id is irrelevant to Memory. */
 export const inConversation = (agent: AgentId, id = `room-of-${agent}`): ToolContext => ({
-  conversationId: ConversationId.make(id),
+  owner: SessionOwner.cases.Conversation.make({ conversationId: ConversationId.make(id) }),
   agentId: agent,
   sessionId: SessionId.make(`session-${id}`),
 });
@@ -82,25 +81,17 @@ export const call =
       Effect.flatMap((tool) => tool.run(input, context)),
     );
 
-const conversationOf = (agent: AgentId) =>
-  new Conversation({
-    id: ConversationId.make(`room-of-${agent}`),
-    channel: ChannelName.make("discord"),
-    externalId: ExternalConversationId.make(`external-${agent}`),
-    parentId: Option.none(),
-    agentId: agent,
-    replyMode: "threaded",
-  });
-
-/** What the plugin adds to the system prompt of a Session opening for `agent`. */
+/**
+ * What the plugin adds to the system prompt of a Session opening for `agent`:
+ * a Background Turn's, as Memory needs only the Agent, never a Conversation.
+ */
 export const openSession = (registered: Registered, agent: AgentId) =>
   Effect.forEach(registered.interceptors.filter(Interceptor.$is("SessionOpening")), (interceptor) =>
     interceptor.handle({
-      conversation: conversationOf(agent),
       agent: new Agent({ id: agent, name: "discord room", profile: Option.none() }),
       session: new Session({
         id: SessionId.make("session-1"),
-        conversationId: conversationOf(agent).id,
+        owner: SessionOwner.cases.Background.make({ agentId: agent }),
         harness: HarnessName.make("claude"),
         profile: ProfileName.make("default"),
         status: "live",

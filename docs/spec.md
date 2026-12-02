@@ -54,6 +54,16 @@ A thread is a child Conversation bound to its parent's Agent, so it shares the W
 
 A Session is permanently bound to the Harness profile it started with. Changing an Agent's profile makes the next message in each of its Conversations start a new Session.
 
+### Background Turns
+
+A Plugin can have an Agent work without writing into any chat: `runBackgroundTurn(agentId, prompt)` runs one Turn in a fresh Session and returns the Turn's text.
+
+- The Session's owner is `Background(agentId)` instead of a Conversation, so it is never a Conversation's current Session and nothing is posted to a Channel.
+- It opens like any Session: the Agent's Workspace and profile, the Plugins' `SessionOpening` contributions (Memory, tools) and Caw's skills. The Caw system prompt says it is a background task whose output nobody sees.
+- It runs outside the live-Session pool: open, send the prompt, collect text until the Turn ends, close. It fails after 10 min (`CAW_BACKGROUND_TURN_TIMEOUT`).
+- `SessionOpened`, `TurnStarted`, `HarnessEventReceived`, `TurnEnded` and `SessionClosed` (reason `finished`) are published; `ReplySent` is not, so the Transcript does not record it. `TurnInput` and `OutboundReply` interceptors do not run.
+- Channel tools such as `react` fail with a tool error there.
+
 ### Lost Session recovery
 
 The Harness's "conversation not found" error maps to a typed error. Caw then:
@@ -114,7 +124,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
   - to run `caw guide` to learn its controls.
 
   `snapshot` stays at its default so the prompt is stable for the Session's lifetime.
-- `env` is `process.env` plus the profile env plus `CAW_AGENT_ID`, `CAW_CONVERSATION_ID` and `CAW_SESSION_ID`.
+- `env` is `process.env` plus the profile env plus `CAW_AGENT_ID`, `CAW_SESSION_ID` and, except in a Background Turn, `CAW_CONVERSATION_ID`.
 - Caw's core skill and plugin skill directories are passed as a local Claude plugin.
 
 ## Prompt caching rules
@@ -146,6 +156,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 - **Services from Context**:
   - registration of `tool`, `channel`, `harness`, `cliCommand`, `guidePage`, and `skillDir`;
   - `send(conversation, message)`;
+  - `runBackgroundTurn(agentId, prompt)` (see Background Turns);
   - `agents`, `agent(id)`, `createAgent({ name, purpose })` (as `caw agent add`) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
   - `store`;
   - an inter-plugin event bus.
@@ -165,7 +176,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 |---|---|
 | `agents` | id, name, profile |
 | `conversations` | id, channel, external_id, parent_id, agent_id, reply_mode, settings |
-| `sessions` | id, conversation_id, harness, profile, status (`live \| idle \| lost \| closed`), resume_cursor_json, runtime_payload_json, forked_from_session_id, last_seen_at |
+| `sessions` | id, conversation_id or agent_id (the owner: exactly one is set; agent_id for a Background Turn), harness, profile, status (`live \| idle \| lost \| closed`), resume_cursor_json, runtime_payload_json, forked_from_session_id, last_seen_at |
 | `message_map` | channel_message_id → conversation_id, session_id |
 | `plugins` | name, source, version, enabled, order, settings_json |
 | `plugin_kv` | plugin, key, value_json |
