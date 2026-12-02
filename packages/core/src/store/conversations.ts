@@ -1,11 +1,11 @@
 import { Conversation, ReplyMode } from "@gloaming/caw-plugin-sdk/conversation";
 import {
+  AgentId,
   ChannelName,
   ConversationId,
   ExternalConversationId,
-  ProfileName,
 } from "@gloaming/caw-plugin-sdk/ids";
-import { and, eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { Database } from "./database.ts";
@@ -15,8 +15,8 @@ const conversationsTable = sqliteTable("conversations", {
   channel: text("channel").notNull(),
   externalId: text("external_id").notNull(),
   parentId: text("parent_id"),
+  agentId: text("agent_id").notNull(),
   replyMode: text("reply_mode").notNull(),
-  profile: text("profile"),
   settingsJson: text("settings_json").notNull().default("{}"),
 });
 
@@ -25,8 +25,8 @@ const ConversationRow = Schema.Struct({
   channel: ChannelName,
   externalId: ExternalConversationId,
   parentId: Schema.OptionFromNullOr(ConversationId),
+  agentId: AgentId,
   replyMode: ReplyMode,
-  profile: Schema.OptionFromNullOr(ProfileName),
 });
 
 const decodeRow = Schema.decodeUnknownEffect(ConversationRow);
@@ -43,6 +43,10 @@ const firstConversation = (rows: ReadonlyArray<typeof conversationsTable.$inferS
     onSome: (row) => Effect.asSome(toConversation(row)),
   });
 
+/** Threads are one level below their top-level Conversation. */
+const rootOrThread = (root: ConversationId) =>
+  or(eq(conversationsTable.id, root), eq(conversationsTable.parentId, root));
+
 /** The `conversations` table: one row per Channel place Caw has seen. */
 export class Conversations extends Context.Service<
   Conversations,
@@ -53,10 +57,10 @@ export class Conversations extends Context.Service<
       externalId: ExternalConversationId,
     ) => Effect.Effect<Option.Option<Conversation>>;
     readonly insert: (conversation: Conversation) => Effect.Effect<void>;
-    readonly setProfile: (
-      id: ConversationId,
-      profile: Option.Option<ProfileName>,
-    ) => Effect.Effect<void>;
+    /** The top-level Conversation `root` and its threads. */
+    readonly withThreads: (root: ConversationId) => Effect.Effect<ReadonlyArray<Conversation>>;
+    /** Binds the top-level Conversation `root` and its threads to the Agent. */
+    readonly bindAgent: (root: ConversationId, agent: AgentId) => Effect.Effect<void>;
     readonly setReplyMode: (id: ConversationId, replyMode: ReplyMode) => Effect.Effect<void>;
   }
 >()("@caw/core/Conversations") {
@@ -100,19 +104,28 @@ export class Conversations extends Context.Service<
               channel: conversation.channel,
               externalId: conversation.externalId,
               parentId: Option.getOrNull(conversation.parentId),
+              agentId: conversation.agentId,
               replyMode: conversation.replyMode,
-              profile: Option.getOrNull(conversation.profile),
             })
             .pipe(Effect.orDie);
         }),
-        setProfile: Effect.fn("Conversations.setProfile")(function* (
-          id: ConversationId,
-          profile: Option.Option<ProfileName>,
+        withThreads: Effect.fn("Conversations.withThreads")(function* (root: ConversationId) {
+          const rows = yield* db
+            .select()
+            .from(conversationsTable)
+            .where(rootOrThread(root))
+            .pipe(Effect.orDie);
+
+          return yield* Effect.forEach(rows, toConversation);
+        }),
+        bindAgent: Effect.fn("Conversations.bindAgent")(function* (
+          root: ConversationId,
+          agent: AgentId,
         ) {
           yield* db
             .update(conversationsTable)
-            .set({ profile: Option.getOrNull(profile) })
-            .where(eq(conversationsTable.id, id))
+            .set({ agentId: agent })
+            .where(rootOrThread(root))
             .pipe(Effect.orDie);
         }),
         setReplyMode: Effect.fn("Conversations.setReplyMode")(function* (

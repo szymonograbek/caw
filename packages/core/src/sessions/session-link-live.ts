@@ -58,7 +58,7 @@ export class SessionLinks extends Context.Service<
           inputs: Queue.Queue<SessionInput>,
         ) {
           const opened = yield* Deferred.make<LiveSession>();
-          const { channel, conversation, root, session, profile } = yield* Effect.succeed(target);
+          const { channel, conversation, root, agent, session, profile } = target;
           const sessionId = session.id;
 
           const reply = Effect.fn("SessionLink.reply")(function* (text: string) {
@@ -119,9 +119,16 @@ export class SessionLinks extends Context.Service<
               });
             }
 
-            const setup = yield* chains.sessionOpening({ conversation, root, session, profile });
+            const setup = yield* chains.sessionOpening({
+              conversation,
+              root,
+              agent,
+              session,
+              profile,
+            });
+
             const registrations = yield* registry.all;
-            const cwd = Option.getOrElse(profile.cwd, () => home.workspace(root.id));
+            const cwd = Option.getOrElse(profile.cwd, () => home.workspace(agent.id));
 
             yield* files.ensureDirectory(cwd).pipe(Effect.orDie);
 
@@ -131,6 +138,7 @@ export class SessionLinks extends Context.Service<
               start: target.start,
               conversationId: conversation.id,
               rootConversationId: root.id,
+              agentId: agent.id,
               sessionId,
               profile,
               cwd,
@@ -138,6 +146,7 @@ export class SessionLinks extends Context.Service<
                 ...env,
                 // The agent runs `caw` through the shim the daemon wrote.
                 PATH: [home.binDir, ...Option.toArray(Option.fromNullishOr(env["PATH"]))].join(":"),
+                CAW_AGENT_ID: agent.id,
                 CAW_CONVERSATION_ID: conversation.id,
                 CAW_SESSION_ID: sessionId,
               },

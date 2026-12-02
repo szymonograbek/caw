@@ -5,6 +5,11 @@ export const ConversationId = Schema.String.pipe(Schema.brand("ConversationId"))
 
 export type ConversationId = typeof ConversationId.Type;
 
+/** Caw's own id for an Agent. Exposed to the agent as `CAW_AGENT_ID`. */
+export const AgentId = Schema.String.pipe(Schema.brand("AgentId"));
+
+export type AgentId = typeof AgentId.Type;
+
 /** Caw's own id for a Session. Exposed to the agent as `CAW_SESSION_ID`. */
 export const SessionId = Schema.String.pipe(Schema.brand("SessionId"));
 
@@ -37,7 +42,7 @@ export const PluginName = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]*
 
 export type PluginName = typeof PluginName.Type;
 
-/** A Harness profile's name. `default` applies when a Conversation sets none. */
+/** A Harness profile's name. `default` applies when an Agent sets none. */
 export const ProfileName = Schema.String.pipe(Schema.brand("ProfileName"));
 
 export type ProfileName = typeof ProfileName.Type;

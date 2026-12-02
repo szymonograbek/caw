@@ -2,9 +2,9 @@ import { Schema } from "effect";
 import { HarnessName, ProfileName } from "./ids.ts";
 
 /**
- * The named Harness settings a Conversation uses. A Session stays bound to
- * the profile it started with; changing a Conversation's profile makes its next
- * message start a new Session.
+ * The named Harness settings an Agent uses. A Session stays bound to the
+ * profile it started with; changing an Agent's profile makes the next message
+ * in each of its Conversations start a new Session.
  */
 export class Profile extends Schema.Class<Profile, { readonly brand: unique symbol }>("Profile")({
   name: ProfileName,

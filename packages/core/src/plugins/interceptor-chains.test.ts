@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { ChannelMessage } from "@gloaming/caw-plugin-sdk/channel";
 import { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
 import { ToolCallDecision } from "@gloaming/caw-plugin-sdk/harness";
-import { ConversationId, PluginName, SessionId } from "@gloaming/caw-plugin-sdk/ids";
+import { AgentId, ConversationId, PluginName, SessionId } from "@gloaming/caw-plugin-sdk/ids";
 import { InboundDecision, Interceptor } from "@gloaming/caw-plugin-sdk/interceptors";
 import { Effect, Layer, Option, Ref } from "effect";
 import { message } from "../testing/test-daemon.ts";
@@ -16,8 +16,8 @@ const conversation = new Conversation({
   channel: message("room", "m1", "").channel,
   externalId: message("room", "m1", "").conversation,
   parentId: Option.none(),
+  agentId: AgentId.make("c1"),
   replyMode: "threaded",
-  profile: Option.none(),
 });
 
 const register = (plugin: string, interceptor: Interceptor) =>

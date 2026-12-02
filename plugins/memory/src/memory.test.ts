@@ -6,7 +6,9 @@ import { describe, expect, it } from "@effect/vitest";
 import { Array, Effect, Layer, Option, PubSub, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { Conversation, Session } from "@gloaming/caw-plugin-sdk/conversation";
+import { Agent } from "@gloaming/caw-plugin-sdk/agent";
 import {
+  AgentId,
   ChannelName,
   ConversationId,
   ExternalConversationId,
@@ -92,8 +94,8 @@ const conversation = (id: ConversationId) =>
     channel: ChannelName.make("discord"),
     externalId: ExternalConversationId.make(`external-${id}`),
     parentId: Option.none(),
+    agentId: AgentId.make(id),
     replyMode: "threaded",
-    profile: Option.none(),
   });
 
 /** What the plugin adds to the system prompt of a Session opening under `root`. */
@@ -102,6 +104,7 @@ const openSession = (registered: Registered, root: ConversationId) =>
     interceptor.handle({
       conversation: conversation(root),
       root: conversation(root),
+      agent: new Agent({ id: AgentId.make(root), name: "discord room", profile: Option.none() }),
       session: new Session({
         id: SessionId.make("session-1"),
         conversationId: root,

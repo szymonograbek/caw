@@ -14,6 +14,7 @@ import { SessionRouting } from "./routing/session-routing.ts";
 import { SessionLinks } from "./sessions/session-link-live.ts";
 import { SessionPool } from "./sessions/session-pool.ts";
 import { SessionRecovery } from "./sessions/session-recovery.ts";
+import { Agents } from "./store/agents.ts";
 import { Conversations } from "./store/conversations.ts";
 import { storeLayer } from "./store/database.ts";
 import { MessageMap } from "./store/message-map.ts";
@@ -33,6 +34,7 @@ const database = Layer.unwrap(
 );
 
 const repositories = Layer.mergeAll(
+  Agents.layer,
   Conversations.layer,
   Sessions.layer,
   MessageMap.layer,

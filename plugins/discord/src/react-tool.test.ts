@@ -3,6 +3,7 @@ import { Effect, Exit, Option } from "effect";
 import { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
 import type { ConversationId, ExternalConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import {
+  AgentId,
   ChannelName,
   ConversationId as Id,
   ExternalConversationId as ExternalId,
@@ -17,15 +18,15 @@ const parent = new Conversation({
   channel: ChannelName.make("discord"),
   externalId: ExternalId.make("parent-channel"),
   parentId: Option.none(),
+  agentId: AgentId.make("parent"),
   replyMode: "threaded",
-  profile: Option.none(),
 });
 
 const thread = new Conversation({
   id: Id.make("thread"),
   channel: parent.channel,
   replyMode: "threaded",
-  profile: Option.none(),
+  agentId: parent.agentId,
   externalId: ExternalId.make("thread-channel"),
   parentId: Option.some(parent.id),
 });

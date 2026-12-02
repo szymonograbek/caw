@@ -15,9 +15,11 @@ const prepare = Layer.effectDiscard(
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
 
+    // Core migrations rebuild tables, which sqlite allows only with foreign keys off.
+    yield* sql`PRAGMA foreign_keys = OFF`;
+    yield* runCoreMigrations;
     yield* sql`PRAGMA foreign_keys = ON`;
     yield* sql`PRAGMA synchronous = NORMAL`;
-    yield* runCoreMigrations;
   }).pipe(Effect.orDie),
 );
 

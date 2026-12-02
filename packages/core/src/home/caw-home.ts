@@ -1,5 +1,5 @@
 import * as NodePath from "node:path";
-import type { ChannelMessageId, ConversationId } from "@gloaming/caw-plugin-sdk/ids";
+import type { AgentId, ChannelMessageId } from "@gloaming/caw-plugin-sdk/ids";
 import { Config, Context, Effect, Layer } from "effect";
 
 /**
@@ -19,8 +19,8 @@ export class CawHome extends Context.Service<
     readonly binDir: string;
     /** Caw's core skill, a Claude Code local plugin every Session loads. */
     readonly skillDir: string;
-    /** The Workspace of a top-level Conversation. */
-    readonly workspace: (root: ConversationId) => string;
+    /** The Workspace of an Agent. */
+    readonly workspace: (agent: AgentId) => string;
     /** Where one message's attachments are saved inside a Workspace. */
     readonly inbox: (workspace: string, message: ChannelMessageId) => string;
   }
@@ -37,7 +37,7 @@ export class CawHome extends Context.Service<
       pluginsDir: NodePath.join(absolute, "plugins"),
       binDir: NodePath.join(absolute, "bin"),
       skillDir: NodePath.join(absolute, "skill"),
-      workspace: (conversation) => NodePath.join(absolute, "conversations", conversation),
+      workspace: (agent) => NodePath.join(absolute, "agents", agent),
       inbox: (workspace, message) => NodePath.join(workspace, "inbox", message),
     };
   };

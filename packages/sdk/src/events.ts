@@ -1,4 +1,5 @@
 import { Data } from "effect";
+import type { Agent } from "./agent.ts";
 import type { ChannelMessage } from "./channel.ts";
 import type { Conversation, Session } from "./conversation.ts";
 import type { HarnessEvent, SessionStart } from "./harness.ts";
@@ -19,6 +20,7 @@ export type CawEvent = Data.TaggedEnum<{
   DaemonStarted: {};
   DaemonStopping: {};
   MessageReceived: { readonly conversation: Conversation; readonly message: ChannelMessage };
+  AgentCreated: { readonly agent: Agent };
   ConversationCreated: { readonly conversation: Conversation };
   SessionOpened: { readonly session: Session; readonly start: SessionStart };
   SessionClosed: { readonly sessionId: SessionId; readonly reason: SessionCloseReason };

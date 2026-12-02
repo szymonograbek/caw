@@ -3,6 +3,8 @@ import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
 import { HarnessError, HarnessEvent, SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { ChannelName, ExternalConversationId, ProfileName } from "@gloaming/caw-plugin-sdk/ids";
 import { Effect, Layer, Option, Queue, Ref } from "effect";
+import { CawHome } from "../home/caw-home.ts";
+import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
 import { Sessions } from "../store/sessions.ts";
 import { makeFakeChannel } from "../testing/fake-channel.ts";
@@ -86,6 +88,29 @@ describe("Router", () => {
       expect(yield* inputsOf(session)).toEqual([
         expect.stringContaining('<message id="m1" sender="Ada"'),
       ]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("gives a new Room one Agent, shared by its threads, whose Workspace is the cwd", () =>
+    Effect.gen(function* () {
+      const { channel, sessionAt, sentCount } = yield* setup;
+      const home = yield* CawHome;
+
+      yield* channel.say(message("room", "m1", "hello"));
+      yield* sentCount(1);
+      yield* channel.say(message("thread-m1", "m2", "more", thread("room")));
+      yield* sentCount(2);
+
+      const room = yield* conversationOf("room");
+      const roomThread = yield* conversationOf("thread-m1");
+      const agents = yield* Agents.use((all) => all.list);
+      const session = yield* sessionAt(0);
+
+      expect(agents.map((agent) => [agent.id, agent.name])).toEqual([[room.agentId, "fake room"]]);
+      expect(roomThread.agentId).toBe(room.agentId);
+      expect(session.request.agentId).toBe(room.agentId);
+      expect(session.request.cwd).toBe(home.workspace(room.agentId));
+      expect(session.request.env["CAW_AGENT_ID"]).toBe(room.agentId);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
@@ -236,10 +261,10 @@ describe("Router", () => {
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
-  it.effect("starts a new Session when the Conversation's profile changes", () =>
+  it.effect("starts a new Session when the Agent's profile changes", () =>
     Effect.gen(function* () {
       const { channel, harness, sentCount, sessionCount, sessionAt } = yield* setup;
-      const conversations = yield* Conversations;
+      const agents = yield* Agents;
       const sessions = yield* Sessions;
 
       yield* channel.say(message("dm", "m1", "one", dm));
@@ -248,7 +273,7 @@ describe("Router", () => {
       const conversation = yield* conversationOf("dm");
       const first = Option.getOrThrow(yield* sessions.current(conversation.id));
 
-      yield* conversations.setProfile(conversation.id, Option.some(ProfileName.make("work")));
+      yield* agents.setProfile(conversation.agentId, Option.some(ProfileName.make("work")));
       yield* channel.say(message("dm", "m2", "two", dm));
       yield* sessionCount(2);
 

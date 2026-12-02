@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import {
+  AgentId,
   ChannelName,
   ConversationId,
   ExternalConversationId,
@@ -22,10 +23,11 @@ export class Conversation extends Schema.Class<Conversation, { readonly brand: u
   id: ConversationId,
   channel: ChannelName,
   externalId: ExternalConversationId,
-  /** Set for threads. Workspace, profile and Memory come from the top-level parent. */
+  /** Set for threads, which are bound to their top-level parent's Agent. */
   parentId: Schema.Option(ConversationId),
+  /** The Agent that owns this Conversation's Workspace, profile and Memory. */
+  agentId: AgentId,
   replyMode: ReplyMode,
-  profile: Schema.Option(ProfileName),
 }) {}
 
 export const SessionStatus = Schema.Literals(["live", "idle", "lost", "closed"]);

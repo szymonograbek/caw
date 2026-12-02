@@ -51,10 +51,52 @@ const initial = Effect.gen(function* () {
   )`;
 });
 
-/** Core's numbered migrations; the Migrator records each in `effect_sql_migrations`. */
-export const runCoreMigrations = Migrator.run({
-  loader: Migrator.fromRecord({ "1_initial": initial }),
+/**
+ * Moves the Workspace and profile from the top-level Conversation to an Agent
+ * with the same id, and binds every Conversation to one. Threads take their
+ * parent's Agent. sqlite cannot add a required foreign key column, so
+ * `conversations` is rebuilt; this needs foreign keys off, which `storeLayer`
+ * guarantees while core migrations run.
+ */
+const agents = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`CREATE TABLE agents (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL CHECK (name <> ''),
+    profile TEXT
+  )`;
+  yield* sql`INSERT INTO agents (id, name, profile)
+    SELECT id, channel || ' ' || external_id, profile FROM conversations WHERE parent_id IS NULL`;
+  yield* sql`CREATE TABLE conversations_new (
+    id TEXT PRIMARY KEY,
+    channel TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    parent_id TEXT REFERENCES conversations (id),
+    agent_id TEXT NOT NULL REFERENCES agents (id),
+    reply_mode TEXT NOT NULL CHECK (reply_mode IN ('threaded', 'inline')),
+    settings_json TEXT NOT NULL DEFAULT '{}',
+    UNIQUE (channel, external_id)
+  )`;
+  yield* sql`INSERT INTO conversations_new
+      (id, channel, external_id, parent_id, agent_id, reply_mode, settings_json)
+    SELECT id, channel, external_id, parent_id, COALESCE(parent_id, id), reply_mode, settings_json
+    FROM conversations`;
+  yield* sql`DROP TABLE conversations`;
+  yield* sql`ALTER TABLE conversations_new RENAME TO conversations`;
+
+  const violations = yield* sql`PRAGMA foreign_key_check`;
+
+  return yield* violations.length === 0
+    ? Effect.void
+    : Effect.die(`Migration 2_agents broke foreign keys: ${violations.length} rows`);
 });
+
+/** Core's numbered migrations, keyed `<id>_<name>`. */
+export const coreMigrations = { "1_initial": initial, "2_agents": agents };
+
+/** Runs core's pending migrations; the Migrator records each in `effect_sql_migrations`. */
+export const runCoreMigrations = Migrator.run({ loader: Migrator.fromRecord(coreMigrations) });
 
 /** Runs a Plugin's migrations, recorded in its own `plugin_<name>_migrations` table. */
 export const runPluginMigrations = (plugin: PluginName, migrations: ReadonlyArray<Migration>) =>

@@ -2,6 +2,7 @@ import { BunSocketServer } from "@effect/platform-bun";
 import { CliCommandError } from "@gloaming/caw-plugin-sdk/plugin";
 import { Effect, Layer, Option } from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
+import { agentCommand } from "../commands/agent-command.ts";
 import { conversationCommand } from "../commands/conversation-command.ts";
 import { pluginCommand } from "../commands/plugin-command.ts";
 import { HostFiles } from "../home/host-files.ts";
@@ -18,7 +19,7 @@ const handlers = CawRpcs.toLayer(
     const plugins = yield* PluginHost;
     const pool = yield* SessionPool;
     const registry = yield* Registry;
-    const coreCommands = [yield* pluginCommand, yield* conversationCommand];
+    const coreCommands = [yield* pluginCommand, yield* agentCommand, yield* conversationCommand];
 
     return CawRpcs.of({
       Status: () =>

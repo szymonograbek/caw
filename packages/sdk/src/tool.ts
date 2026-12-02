@@ -5,7 +5,7 @@ import type { ConversationId, PluginName, SessionId } from "./ids.ts";
 /** Who is calling a tool. Tools act on the caller's Conversation unless told otherwise. */
 export interface ToolContext {
   readonly conversationId: ConversationId;
-  /** The top-level Conversation that owns Workspace, profile and Memory (equals `conversationId` outside threads). */
+  /** The top-level Conversation, which keys Memory (equals `conversationId` outside threads). */
   readonly rootConversationId: ConversationId;
   readonly sessionId: SessionId;
 }

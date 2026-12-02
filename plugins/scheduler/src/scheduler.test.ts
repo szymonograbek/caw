@@ -3,7 +3,12 @@ import { describe, expect, it } from "@effect/vitest";
 import { Array, Effect, Exit, Layer, Option, PubSub, Scope, Stream } from "effect";
 import { TestClock } from "effect/testing";
 import { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
-import { ChannelName, ConversationId, ExternalConversationId } from "@gloaming/caw-plugin-sdk/ids";
+import {
+  AgentId,
+  ChannelName,
+  ConversationId,
+  ExternalConversationId,
+} from "@gloaming/caw-plugin-sdk/ids";
 import type { CliCommand, CliContext, PluginMessage } from "@gloaming/caw-plugin-sdk/plugin";
 import { ConversationNotFound, Caw, PluginContext } from "@gloaming/caw-plugin-sdk/plugin";
 import scheduler from "./index.ts";
@@ -30,8 +35,8 @@ const conversationRecord = (core: Core, id: ConversationId) =>
     channel: ChannelName.make("discord"),
     externalId: ExternalConversationId.make(`external-${id}`),
     parentId: Option.fromNullishOr(core.threads.get(id)),
+    agentId: AgentId.make(core.threads.get(id) ?? id),
     replyMode: "threaded",
-    profile: Option.none(),
   });
 
 const lookupIn = (core: Core) => (id: ConversationId) =>

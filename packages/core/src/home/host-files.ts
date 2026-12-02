@@ -34,6 +34,9 @@ export class HostFiles extends Context.Service<
     readonly setMode: (path: string, mode: number) => Effect.Effect<void, HostFileError>;
     /** Creates the directory and its parents; succeeds when it exists. */
     readonly ensureDirectory: (path: string) => Effect.Effect<void, HostFileError>;
+    readonly exists: (path: string) => Effect.Effect<boolean, HostFileError>;
+    /** Moves a file or directory atomically; fails when `to` is a non-empty directory. */
+    readonly rename: (from: string, to: string) => Effect.Effect<void, HostFileError>;
     /** Removes a file or directory tree; succeeds when it is already gone. */
     readonly remove: (path: string) => Effect.Effect<void, HostFileError>;
   }
@@ -49,6 +52,12 @@ export class HostFiles extends Context.Service<
     setMode: (path, mode) => attempt("chmod", path, () => Fs.chmod(path, mode)),
     ensureDirectory: (path) =>
       attempt("mkdir", path, () => Fs.mkdir(path, { recursive: true }).then(() => undefined)),
+    exists: (path) =>
+      attempt("stat", path, () => Fs.stat(path)).pipe(
+        Effect.as(true),
+        Effect.catchIf(isMissing, () => Effect.succeed(false)),
+      ),
+    rename: (from, to) => attempt("rename", from, () => Fs.rename(from, to)),
     remove: (path) => attempt("remove", path, () => Fs.rm(path, { recursive: true, force: true })),
   });
 }

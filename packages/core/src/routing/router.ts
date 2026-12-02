@@ -113,7 +113,7 @@ export class Router extends Context.Service<
             : Option.none();
 
         const target = yield* routing.target(channel, conversation, root, forkFrom);
-        const saved = yield* attachments.save(home.workspace(root.id), message);
+        const saved = yield* attachments.save(home.workspace(target.agent.id), message);
 
         yield* messageMap.record(arrived.id, [message.messageId], Option.some(target.session.id));
         yield* pool.submit(

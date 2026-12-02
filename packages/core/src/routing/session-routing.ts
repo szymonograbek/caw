@@ -1,3 +1,4 @@
+import type { Agent } from "@gloaming/caw-plugin-sdk/agent";
 import type { Channel } from "@gloaming/caw-plugin-sdk/channel";
 import type { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
 import { Session } from "@gloaming/caw-plugin-sdk/conversation";
@@ -7,6 +8,7 @@ import { Context, Effect, Layer, Option, Schema } from "effect";
 import { Registration, Registry } from "../plugins/registry.ts";
 import { SessionPool } from "../sessions/session-pool.ts";
 import type { SessionTarget } from "../sessions/session-target.ts";
+import { Agents } from "../store/agents.ts";
 import { newSessionId } from "../store/new-ids.ts";
 import type { StoredSession } from "../store/sessions.ts";
 import { Sessions } from "../store/sessions.ts";
@@ -25,8 +27,9 @@ export class SessionRouting extends Context.Service<
   SessionRouting,
   {
     /**
-     * The Conversation's current Session when its profile still applies, else a
-     * new one: a Fork of `forkFrom`'s Session when given and resumable.
+     * The Conversation's current Session when its Agent's profile still
+     * applies, else a new one: a Fork of `forkFrom`'s Session when given and
+     * resumable.
      */
     readonly target: (
       channel: Channel,
@@ -42,11 +45,18 @@ export class SessionRouting extends Context.Service<
       const registry = yield* Registry;
       const sessions = yield* Sessions;
       const pool = yield* SessionPool;
+      const agents = yield* Agents;
 
-      const resolveProfile = Effect.fn("SessionRouting.resolveProfile")(function* (
-        root: Conversation,
-      ) {
-        const name = Option.getOrElse(root.profile, () => defaultProfileName);
+      const agentOf = (conversation: Conversation) =>
+        Effect.flatMap(agents.get(conversation.agentId), (found) =>
+          Option.match(found, {
+            onNone: () => Effect.die(`Conversation ${conversation.id} lost its Agent`),
+            onSome: Effect.succeed,
+          }),
+        );
+
+      const resolveProfile = Effect.fn("SessionRouting.resolveProfile")(function* (agent: Agent) {
+        const name = Option.getOrElse(agent.profile, () => defaultProfileName);
         const registrations = yield* registry.all;
 
         for (const entry of registrations) {
@@ -61,7 +71,7 @@ export class SessionRouting extends Context.Service<
 
         if (name !== defaultProfileName) {
           yield* Effect.logWarning("Unknown profile; using the default").pipe(
-            Effect.annotateLogs({ profile: name, conversationId: root.id }),
+            Effect.annotateLogs({ profile: name, agentId: agent.id }),
           );
         }
 
@@ -88,9 +98,10 @@ export class SessionRouting extends Context.Service<
         root: Conversation,
         forkFrom: Option.Option<Conversation>,
       ) {
-        const profile = yield* resolveProfile(root);
+        const agent = yield* agentOf(conversation);
+        const profile = yield* resolveProfile(agent);
         const current = yield* sessions.current(conversation.id);
-        const base = { channel, conversation, root, profile };
+        const base = { channel, conversation, root, agent, profile };
 
         if (Option.isSome(current) && resumable(current.value, profile)) {
           return {

@@ -7,8 +7,9 @@ const overview: GuidePage = {
 through Channels (Discord first). Everything beyond the core is a Plugin.
 
 You control Caw with the \`caw\` CLI, from a terminal or from the agent's shell.
-Inside a Session your shell already has CAW_CONVERSATION_ID, so commands that
-take --conversation default to the Conversation you are in.
+Inside a Session your shell already has CAW_AGENT_ID and CAW_CONVERSATION_ID,
+so commands that take --agent or --conversation default to the Agent and
+Conversation you are in.
 
 Commands:
   caw install                  First-run setup: Channel, Harness, plugins, service
@@ -16,7 +17,8 @@ Commands:
   caw logs [-f]                Print (or follow) the daemon's JSON log
   caw guide [topic]            List topics, or read one
   caw plugin ...               Install, enable, order and configure plugins
-  caw conversation set | show  A Conversation's profile and Reply mode
+  caw agent add | list | set   Agents: their purpose, name and profile
+  caw conversation set | show  A Conversation's Agent and Reply mode
   caw profile ...              Harness profiles (profiles plugin)
   caw schedule ...             Prompts delivered on a schedule (scheduler plugin)
   caw memory ...               Saved Memories (memory plugin)
@@ -24,12 +26,38 @@ Commands:
 Run \`caw guide\` for every topic, and \`caw <command> --help\` for flags.`,
 };
 
+const agent: GuidePage = {
+  topic: "agent",
+  summary: "Agents: what owns the Workspace, profile and purpose; adding and changing them",
+  body: `An Agent is a named, long-lived entity with a purpose. It owns the Workspace
+(the Sessions' cwd, <home>/agents/<id>/), the Harness profile and its Memories.
+Every Conversation is bound to one Agent, and several Conversations can share
+one. A new channel or DM gets an Agent of its own on its first message.
+
+The purpose is the Workspace's CLAUDE.md. Edit that file when asked to change
+what the agent is for.
+
+Commands:
+  caw agent add <name> [--purpose <text>] [--profile <name>]
+      Adds an Agent and prints its id. --purpose writes its CLAUDE.md.
+  caw agent list
+      Every Agent: id, name and profile.
+  caw agent set [--agent <id>] [--name <name>] [--profile <name>]
+      Renames the Agent or changes its profile. A Session stays bound to the
+      profile it started with, so after a profile change the next message in
+      each of its Conversations starts a new Session.
+  caw conversation set --agent <id>
+      Binds the current Conversation and its threads to another Agent.
+
+--agent defaults to the Agent of CAW_CONVERSATION_ID.`,
+};
+
 const conversation: GuidePage = {
   topic: "conversation",
-  summary: "Conversations, threads and Sessions; changing a profile or Reply mode",
-  body: `A Conversation is a Discord channel, thread or DM. A thread is a child
-Conversation: it inherits the Workspace, Harness profile and Memory of its
-top-level Conversation, so settings always live on the top-level one.
+  summary: "Conversations, threads and Sessions; changing the Agent or Reply mode",
+  body: `A Conversation is a Discord channel, thread or DM, bound to one Agent. A thread
+is a child Conversation: it is bound to its top-level Conversation's Agent and
+follows its Reply mode, so settings always change on the top-level one.
 
 Reply mode:
   threaded  Each top-level message opens a thread, which is a new Session
@@ -39,11 +67,12 @@ Reply mode:
 
 Commands:
   caw conversation show [--conversation <id>]
-      The Conversation's Reply mode, profile and current Session.
-  caw conversation set [--conversation <id>] [--profile <name>]
+      The Conversation's Reply mode, Agent, profile and current Session.
+  caw conversation set [--conversation <id>] [--agent <id>]
                         [--reply-mode threaded|inline]
-      A Session stays bound to the profile it started with, so after a profile
-      change the next message starts a new Session.
+      --agent binds the Conversation and its threads to that Agent (see
+      \`caw guide agent\`) and closes their Sessions: a Session runs in its
+      Agent's Workspace, so the next message starts a new one.
 
 --conversation defaults to CAW_CONVERSATION_ID.`,
 };
@@ -92,4 +121,10 @@ Run \`caw install --help\` for every flag.`,
 };
 
 /** Core's own `caw guide` pages, listed before every Plugin's. */
-export const coreGuide: ReadonlyArray<GuidePage> = [overview, install, conversation, plugins];
+export const coreGuide: ReadonlyArray<GuidePage> = [
+  overview,
+  install,
+  agent,
+  conversation,
+  plugins,
+];

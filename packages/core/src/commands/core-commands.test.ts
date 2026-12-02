@@ -1,15 +1,22 @@
 import * as NodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
-import { ChannelName, ConversationId, ExternalConversationId } from "@gloaming/caw-plugin-sdk/ids";
+import {
+  AgentId,
+  ChannelName,
+  ConversationId,
+  ExternalConversationId,
+} from "@gloaming/caw-plugin-sdk/ids";
 import { Effect, Exit, Layer, Option, Ref } from "effect";
 import { writeAgentFiles } from "../home/agent-files.ts";
 import { CawHome } from "../home/caw-home.ts";
+import { HostFiles } from "../home/host-files.ts";
 import { DaemonLifecycle } from "../rpc/daemon-lifecycle.ts";
 import { CawClient } from "../rpc/rpc-client.ts";
 import { rpcServerLayer } from "../rpc/rpc-server.ts";
 import { Conversations } from "../store/conversations.ts";
 import { makeFakeChannel } from "../testing/fake-channel.ts";
+import type { FakeHarness } from "../testing/fake-harness.ts";
 import { makeFakeHarness } from "../testing/fake-harness.ts";
 import {
   eventually,
@@ -17,7 +24,6 @@ import {
   startPlugins,
   temporaryHome,
   testCoreLayer,
-  thread,
 } from "../testing/test-daemon.ts";
 
 const server = Layer.unwrap(
@@ -41,6 +47,16 @@ const caw = (argv: ReadonlyArray<string>, conversationId = Option.none<string>()
       }),
     ).pipe(Effect.provide(CawClient.layer(home.socket)));
   });
+
+const dm = ConversationPlace.Direct();
+
+const conversationOf = (externalId: string) =>
+  Conversations.use((all) =>
+    all.find(ChannelName.make("fake"), ExternalConversationId.make(externalId)),
+  ).pipe(Effect.flatMap(Effect.fromOption));
+
+const sessionCount = (harness: FakeHarness, count: number) =>
+  eventually(Effect.map(Ref.get(harness.sessions), (all) => all.length >= count));
 
 const failure = (text: string) => Exit.fail(expect.objectContaining({ message: text }));
 
@@ -99,32 +115,94 @@ describe("core CLI commands", () => {
 
       expect(shown).toContain(`Thread of ${room.id} (fake room)`);
       expect(shown).toContain("Reply mode: threaded");
+      expect(shown).toContain(`Agent: ${room.agentId} (fake room)`);
       expect(shown).toContain("Profile: default (not set)");
       expect(shown).toMatch(/Session: \S+ \(live, profile default\)/);
 
-      expect(
-        yield* caw(
-          ["conversation", "set", "--profile", "fast", "--reply-mode", "inline"],
-          inThread,
-        ),
-      ).toBe(
-        [
-          `Profile of ${room.id} is now fast; its next message starts a new Session.`,
-          `Reply mode of ${room.id} is now inline.`,
-        ].join("\n"),
+      expect(yield* caw(["conversation", "set", "--reply-mode", "inline"], inThread)).toBe(
+        `Reply mode of ${room.id} is now inline.`,
+      );
+      expect(yield* caw(["conversation", "show", "--conversation", room.id])).toContain(
+        "Reply mode: inline",
+      );
+    }).pipe(Effect.provide(server), Effect.scoped),
+  );
+
+  it.effect("adds an Agent with a purpose and binds two Conversations to its Workspace", () =>
+    Effect.gen(function* () {
+      const channel = yield* makeFakeChannel;
+      const harness = yield* makeFakeHarness;
+      const home = yield* CawHome;
+
+      yield* startPlugins(channel, harness);
+      yield* DaemonLifecycle.use((daemon) => daemon.markReady);
+      yield* channel.say(message("dm-a", "m1", "hi", dm));
+      yield* channel.say(message("dm-b", "m2", "hi", dm));
+      yield* sessionCount(harness, 2);
+
+      const id = AgentId.make(
+        yield* caw(["agent", "add", "Research", "--purpose", "Find papers."]),
       );
 
-      // The thread's next message starts a new Session bound to the new profile.
-      yield* channel.say(message("thread-m1", "m2", "again", thread("room")));
-      yield* eventually(Effect.map(Ref.get(harness.sessions), (all) => all.length === 2));
+      const purpose = yield* HostFiles.use((files) =>
+        files.readText(NodePath.join(home.workspace(id), "CLAUDE.md")),
+      );
 
-      const after = yield* caw(["conversation", "show", "--conversation", room.id]);
+      expect(purpose).toEqual(Option.some("Find papers.\n"));
+      expect(yield* caw(["agent", "list"])).toContain(`${id}  Research  default`);
 
-      expect(after).toContain("Reply mode: inline");
-      expect(after).toContain("Profile: fast");
+      const dmA = yield* conversationOf("dm-a");
+      const dmB = yield* conversationOf("dm-b");
+
+      expect(yield* caw(["conversation", "set", "--agent", id], Option.some(dmA.id))).toBe(
+        `Conversation ${dmA.id} and its threads are now bound to agent ${id} (Research); their next message starts a new Session.`,
+      );
+      yield* caw(["conversation", "set", "--conversation", dmB.id, "--agent", id]);
+
+      // Binding closed the old Sessions, so both start anew in the shared Workspace.
+      yield* channel.say(message("dm-a", "m3", "again", dm));
+      yield* channel.say(message("dm-b", "m4", "again", dm));
+      yield* sessionCount(harness, 4);
+
+      const opened = (yield* Ref.get(harness.sessions)).map(({ request }) => request);
+
+      expect(opened.slice(2).map((request) => [request.start._tag, request.cwd])).toEqual([
+        ["New", home.workspace(id)],
+        ["New", home.workspace(id)],
+      ]);
+      expect(yield* caw(["conversation", "show"], Option.some(dmB.id))).toContain(
+        `Agent: ${id} (Research)`,
+      );
+    }).pipe(Effect.provide(server), Effect.scoped),
+  );
+
+  it.effect("starts a new Session after the Agent's profile changes", () =>
+    Effect.gen(function* () {
+      const channel = yield* makeFakeChannel;
+      const harness = yield* makeFakeHarness;
+
+      yield* startPlugins(channel, harness);
+      yield* DaemonLifecycle.use((daemon) => daemon.markReady);
+      yield* channel.say(message("dm", "m1", "hi", dm));
+      yield* eventually(Effect.map(Ref.get(channel.sent), (sent) => sent.length === 1));
+
+      const inDm = Option.some((yield* conversationOf("dm")).id);
+      const agentId = (yield* conversationOf("dm")).agentId;
+
+      expect(yield* caw(["agent", "set", "--profile", "fast", "--name", "Helper"], inDm)).toBe(
+        [
+          `Name of ${agentId} is now Helper.`,
+          `Profile of ${agentId} is now fast; the next message in each of its conversations starts a new Session.`,
+        ].join("\n"),
+      );
+      expect(yield* caw(["agent", "list"])).toBe(`${agentId}  Helper  fast`);
+
+      yield* channel.say(message("dm", "m2", "again", dm));
+      yield* sessionCount(harness, 2);
 
       const [, second] = yield* Ref.get(harness.sessions);
 
+      expect(second?.request.start._tag).toBe("New");
       expect(second?.request.profile.name).toBe("fast");
     }).pipe(Effect.provide(server), Effect.scoped),
   );
@@ -138,7 +216,7 @@ describe("core CLI commands", () => {
       yield* writeAgentFiles(["/opt/caw/bin/caw"]);
       yield* startPlugins(channel, harness);
       yield* DaemonLifecycle.use((daemon) => daemon.markReady);
-      yield* channel.say(message("dm", "m1", "hi", ConversationPlace.Direct()));
+      yield* channel.say(message("dm", "m1", "hi", dm));
       yield* eventually(Effect.map(Ref.get(harness.sessions), (all) => all.length === 1));
 
       const [session] = yield* Ref.get(harness.sessions);

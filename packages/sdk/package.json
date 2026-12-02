@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./ids": "./src/ids.ts",
+    "./agent": "./src/agent.ts",
     "./channel": "./src/channel.ts",
     "./harness": "./src/harness.ts",
     "./tool": "./src/tool.ts",
