@@ -6,9 +6,11 @@ import { Option } from "effect";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { agentRouter, AppRoute, homeRouter, routeLocale } from "./route.ts";
 import { problemCopy } from "./runtime/api-problem.ts";
+import { agentCrowGround } from "./features/agents/agent-crow.ts";
 import { brand } from "./ui/brand.ts";
 import { button, iconButton } from "./ui/button.ts";
 import { className } from "./ui/class-name.ts";
+import { crow } from "./ui/crow.ts";
 import { navList } from "./ui/nav-list.ts";
 import { skeleton } from "./ui/skeleton.ts";
 import { color, font, space } from "./ui/tokens.stylex.ts";
@@ -78,6 +80,10 @@ const agentsView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>): Html =>
                 label: agent.name,
                 href: agentRouter({ locale: routeLocale(model.route), agentId: agent.id }),
                 isCurrent: Option.exists(currentAgentId(model), (agentId) => agentId === agent.id),
+                leading: crow(
+                  { ground: agentCrowGround(agents, agent.id), size: "Small", isCalling: false },
+                  h,
+                ),
               })),
             },
             h,

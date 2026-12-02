@@ -4,7 +4,14 @@ import { Array, Option, String } from "effect";
 import type { Update } from "foldkit";
 import { modifyFields } from "foldkit/struct";
 import type { CawApi } from "../../runtime/caw-api.ts";
-import { CatchUp, LoadHistory, PostMessage, RunSessionCommand, ScrollToNewest } from "./command.ts";
+import {
+  CatchUp,
+  LoadHistory,
+  PostMessage,
+  RunSessionCommand,
+  ScrollToNewest,
+  WaitForLoadingGrace,
+} from "./command.ts";
 import { lastSeq, mergeMessages } from "./domain/transcript.ts";
 import { Message, OutMessage } from "./message.ts";
 import type { Conversation, Model, SessionCommand, ToolCall } from "./model.ts";
@@ -14,10 +21,13 @@ type UpdateReturn = Update.ReturnWithOutMessage<Model, Message, OutMessage, CawA
 
 type ConversationReturn = Update.Return<Conversation, Message, CawApi>;
 
-/** Opens an Agent's chat: its history loads first, then the live stream starts. */
+/**
+ * Opens an Agent's chat: its history loads first, then the live stream starts.
+ * A placeholder shows only if the history outlasts the grace.
+ */
 export const init = (agentId: AgentId): Update.Return<Model, Message, CawApi> => ({
-  model: { agentId, page: Page.Loading() },
-  commands: [LoadHistory({ agentId })],
+  model: { agentId, page: Page.Opening() },
+  commands: [LoadHistory({ agentId }), WaitForLoadingGrace()],
 });
 
 const openConversation = (messages: ReadonlyArray<WebMessage>): Conversation => ({
@@ -36,6 +46,7 @@ const inConversation = (
   handle: (conversation: Conversation) => ConversationReturn,
 ): UpdateReturn =>
   Page.match(model.page, {
+    Opening: () => ({ model }),
     Loading: () => ({ model }),
     Failed: () => ({ model }),
     Open: ({ conversation }) => {
@@ -145,6 +156,11 @@ export const update = (model: Model, message: Message): UpdateReturn =>
     }),
     FailedLoadHistory: ({ problem }) => ({
       model: modifyFields(model, { page: () => Page.Failed({ problem }) }),
+    }),
+    ElapsedLoadingGrace: () => ({
+      model: Page.guards.Opening(model.page)
+        ? modifyFields(model, { page: () => Page.Loading() })
+        : model,
     }),
     ClickedRetryLoad: () => init(model.agentId),
     UpdatedDraft: ({ value }) =>

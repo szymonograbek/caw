@@ -10,6 +10,7 @@ import { update } from "./update.ts";
 
 const openConversation = (chat: Model): Conversation =>
   Page.match(chat.page, {
+    Opening: () => expect.fail("the chat is still opening"),
     Loading: () => expect.fail("the chat is still loading"),
     Failed: () => expect.fail("the chat failed to load"),
     Open: ({ conversation: open }) => open,
@@ -176,6 +177,29 @@ describe("session commands", () => {
       given(openChat({})),
       message(Message.ClickedMenu()),
       expectOutMessage(OutMessage.RequestedNavigation()),
+    );
+  });
+});
+
+describe("opening", () => {
+  test("opening a chat shows no placeholder until the history has taken a while", () => {
+    story(
+      update,
+      given({ agentId, page: Page.Opening() }),
+      model((chat) => expect(chat.page).toEqual(Page.Opening())),
+      message(Message.ElapsedLoadingGrace()),
+      model((chat) => expect(chat.page).toEqual(Page.Loading())),
+    );
+  });
+
+  test("history that arrives within the grace opens the chat with no placeholder in between", () => {
+    story(
+      update,
+      given({ agentId, page: Page.Opening() }),
+      message(Message.SucceededLoadHistory({ messages: [chatMessage(1, "person", "Hello")] })),
+      Command.resolve(ScrollToNewest, Message.CompletedScrollToNewest()),
+      message(Message.ElapsedLoadingGrace()),
+      model((chat) => expect(seqs(chat)).toEqual([1])),
     );
   });
 });

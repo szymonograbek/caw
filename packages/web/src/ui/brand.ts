@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { className } from "./class-name.ts";
+import { crow } from "./crow.ts";
 import { breakpoint, color, font, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
@@ -18,11 +19,6 @@ const styles = stylex.create({
     color: color.text,
     display: "flex",
     flexGrow: 1,
-  },
-  logo: {
-    imageRendering: "pixelated",
-    height: size.logo,
-    width: size.logo,
   },
   wordmark: {
     fontSize: font.sizeLg,
@@ -44,7 +40,7 @@ export const brand = <Message>(
       h.a(
         [h.Href(config.homeHref), h.Class(className(styles.link))],
         [
-          h.img([h.Src("/icon.svg"), h.Alt(""), h.Class(className(styles.logo))]),
+          crow({ ground: "Crimson", size: "Small", isCalling: false }, h),
           h.span([h.Class(className(styles.wordmark))], [config.name]),
         ],
       ),

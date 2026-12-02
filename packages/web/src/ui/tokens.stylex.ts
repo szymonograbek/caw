@@ -1,25 +1,42 @@
 import * as stylex from "@stylexjs/stylex";
 
 export const color = stylex.defineVars({
-  page: "light-dark(#ffffff, #0a0a0a)",
-  sidebar: "light-dark(#f6f6f6, #111111)",
-  surface: "light-dark(#ffffff, #1a1a1a)",
-  raised: "light-dark(#efefef, #262626)",
-  hover: "light-dark(#ebebeb, #1f1f1f)",
-  selected: "light-dark(#e4e4e4, #232323)",
-  code: "light-dark(#f5f5f5, #141414)",
-  border: "light-dark(#e3e3e3, #262626)",
-  borderStrong: "light-dark(#cfcfcf, #3a3a3a)",
-  text: "light-dark(#0d0d0d, #f2f2f2)",
-  muted: "light-dark(#6b6b6b, #8a8a8a)",
-  faint: "light-dark(#9a9a9a, #5c5c5c)",
-  inverse: "light-dark(#0d0d0d, #ffffff)",
-  onInverse: "light-dark(#ffffff, #0d0d0d)",
+  // Greys lean toward the crow's crimson (hue 30) so the neutrals and the brand read as one.
+  page: "light-dark(oklch(0.99 0.003 30), oklch(0.185 0.006 30))",
+  sidebar: "light-dark(oklch(0.965 0.005 30), oklch(0.155 0.006 30))",
+  surface: "light-dark(oklch(1 0 0), oklch(0.24 0.008 30))",
+  raised: "light-dark(oklch(0.94 0.006 30), oklch(0.24 0.008 30))",
+  hover: "light-dark(oklch(0.945 0.006 30), oklch(0.21 0.007 30))",
+  selected: "light-dark(oklch(0.925 0.007 30), oklch(0.26 0.009 30))",
+  code: "light-dark(oklch(0.97 0.004 30), oklch(0.155 0.006 30))",
+  border: "light-dark(oklch(0.9 0.006 30), oklch(0.28 0.008 30))",
+  borderStrong: "light-dark(oklch(0.8 0.008 30), oklch(0.38 0.01 30))",
+  text: "light-dark(oklch(0.21 0.01 25), oklch(0.95 0.006 60))",
+  muted: "light-dark(oklch(0.46 0.012 30), oklch(0.74 0.01 40))",
+  faint: "light-dark(oklch(0.55 0.012 30), oklch(0.62 0.01 40))",
+  inverse: "light-dark(oklch(0.21 0.01 25), oklch(0.95 0.006 60))",
+  onInverse: "light-dark(oklch(0.99 0.003 30), oklch(0.185 0.006 30))",
+  /** The crimson of the Caw crow: Send, and the agent at work. */
+  accent: "#d31f2e",
+  onAccent: "oklch(0.99 0.005 30)",
   danger: "light-dark(#b42318, #ff7a70)",
   dangerSurface: "light-dark(#fdecea, #2a1513)",
   overlay: "light-dark(rgb(0 0 0 / 0.32), rgb(0 0 0 / 0.64))",
-  focus: "light-dark(#3b82f6, #7aa7ff)",
+  focus: "light-dark(oklch(0.52 0.19 25), oklch(0.76 0.13 25))",
   transparent: "transparent",
+});
+
+/** The crow mark: its body, the sheen on its head and beak, its eye, and the grounds an Agent's crow stands on. */
+export const crowColor = stylex.defineVars({
+  body: "#120b0c",
+  sheen: "#3a2629",
+  eye: "#f6e7dc",
+  crimson: "#d31f2e",
+  pine: "#2f6f5e",
+  ochre: "#c98a1b",
+  cobalt: "#3b5bb5",
+  plum: "#7a3b78",
+  teal: "#2a7f8f",
 });
 
 export const space = stylex.defineVars({
@@ -42,8 +59,8 @@ export const size = stylex.defineVars({
   dialog: "440px",
   icon: "20px",
   iconSmall: "16px",
-  logo: "28px",
-  heroLogo: "56px",
+  crowSmall: "28px",
+  crowLarge: "72px",
   control: "36px",
   composerMaxHeight: "40vh",
   composerMinHeight: "24px",
@@ -64,17 +81,17 @@ export const radius = stylex.defineVars({
 });
 
 export const font = stylex.defineVars({
-  sans: 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"',
+  sans: '"Hanken Grotesk Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji"',
   mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
   sizeInlineCode: "0.9em",
-  sizeXs: "12px",
-  sizeSm: "13px",
-  sizeMd: "15px",
-  sizeLg: "17px",
-  sizeXl: "22px",
-  sizeXxl: "28px",
+  sizeXs: "13px",
+  sizeSm: "14px",
+  sizeMd: "16px",
+  sizeLg: "18px",
+  sizeXl: "24px",
+  sizeXxl: "30px",
   lineTight: "1.3",
-  lineBody: "1.65",
+  lineBody: "1.6",
   weightRegular: "400",
   weightMedium: "500",
   weightSemibold: "600",
@@ -88,9 +105,7 @@ export const shadow = stylex.defineVars({
 
 export const motion = stylex.defineVars({
   fast: "120ms",
-  slow: "1.2s",
-  staggerSecond: "0.15s",
-  staggerThird: "0.3s",
+  call: "1.6s",
   ease: "cubic-bezier(0.2, 0, 0, 1)",
 });
 
@@ -100,6 +115,7 @@ export const layer = stylex.defineConsts({
 });
 
 export const opacity = stylex.defineVars({
+  hidden: "0",
   disabled: "0.4",
   dim: "0.3",
   full: "1",

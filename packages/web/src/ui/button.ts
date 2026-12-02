@@ -16,14 +16,13 @@ const styles = stylex.create({
     gap: space.sm,
     paddingInline: space.md,
     alignItems: "center",
-    cursor: { default: "pointer", ":disabled": "default" },
+    cursor: "pointer",
     display: "inline-flex",
     flexShrink: 0,
     fontFamily: font.sans,
     fontSize: font.sizeSm,
     fontWeight: font.weightMedium,
     justifyContent: "center",
-    opacity: { default: null, ":disabled": opacity.disabled },
     outlineColor: { default: null, ":focus-visible": color.focus },
     outlineOffset: { default: null, ":focus-visible": space.xxs },
     outlineStyle: { default: null, ":focus-visible": "solid" },
@@ -34,13 +33,17 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     minHeight: size.control,
   },
+  // Foldkit marks a disabled button with aria-disabled, which `:disabled` does not match.
+  disabled: {
+    cursor: "default",
+    opacity: opacity.disabled,
+  },
   primary: {
     backgroundColor: color.inverse,
     color: color.onInverse,
   },
   secondary: {
-    borderColor: color.border,
-    backgroundColor: { default: color.transparent, ":hover": color.hover },
+    backgroundColor: { default: color.raised, ":hover": color.selected },
     color: color.text,
   },
   ghost: {
@@ -56,12 +59,23 @@ const styles = stylex.create({
     paddingInline: space.none,
     minWidth: size.control,
   },
-  send: {
+  round: {
     borderRadius: radius.full,
     paddingInline: space.none,
+    minWidth: size.control,
+  },
+  send: {
+    backgroundColor: color.accent,
+    color: color.onAccent,
+  },
+  sendDisabled: {
+    backgroundColor: color.selected,
+    color: color.faint,
+    cursor: "default",
+  },
+  stop: {
     backgroundColor: color.inverse,
     color: color.onInverse,
-    minWidth: size.control,
   },
 });
 
@@ -94,7 +108,12 @@ export const button = <Message>(
           [
             ...attributes.button,
             h.Class(
-              className(styles.base, variantStyle[config.variant], config.isWide && styles.wide),
+              className(
+                styles.base,
+                variantStyle[config.variant],
+                config.isWide && styles.wide,
+                config.isDisabled && styles.disabled,
+              ),
             ),
           ],
           [
@@ -120,7 +139,10 @@ export const submitButton = <Message>(
       isDisabled: config.isDisabled,
       toView: (attributes) =>
         h.button(
-          [...attributes.button, h.Class(className(styles.base, styles.primary))],
+          [
+            ...attributes.button,
+            h.Class(className(styles.base, styles.primary, config.isDisabled && styles.disabled)),
+          ],
           [config.label],
         ),
     },
@@ -134,7 +156,7 @@ export const iconButton = <Message>(
     icon: IconName;
     onClick: Message;
     isDisabled: boolean;
-    variant: "Ghost" | "Send";
+    variant: "Ghost" | "Send" | "Stop";
   }>,
   h: HtmlBuilder<Message>,
 ): Html =>
@@ -151,7 +173,11 @@ export const iconButton = <Message>(
             h.Class(
               className(
                 styles.base,
-                config.variant === "Send" ? styles.send : [styles.ghost, styles.iconOnly],
+                config.variant === "Ghost"
+                  ? [styles.ghost, styles.iconOnly]
+                  : [styles.round, config.variant === "Send" ? styles.send : styles.stop],
+                config.isDisabled &&
+                  (config.variant === "Send" ? styles.sendDisabled : styles.disabled),
               ),
             ),
           ],

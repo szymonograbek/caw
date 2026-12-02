@@ -6,6 +6,7 @@ import { UrlRequest } from "foldkit/navigation";
 import { modifyFields } from "foldkit/struct";
 import { toString as urlToString } from "foldkit/url";
 import type { AgentSummary } from "./features/agents/domain/agent.ts";
+import { Page as ChatPage } from "./features/chat/model.ts";
 import * as Chat from "./features/chat/update.ts";
 import { OutMessage as ChatOutMessage } from "./features/chat/message.ts";
 import type { Message as ChatMessage } from "./features/chat/message.ts";
@@ -37,14 +38,34 @@ const openChat =
       return { model };
     }
 
+    // A chat still opening has nothing of its own on screen, so the one before it stays.
+    const leaving = Option.filter(
+      model.maybeChat,
+      (chat) => !ChatPage.guards.Opening(chat.page),
+    ).pipe(Option.orElse(() => model.maybeLeavingChat));
+
     return Update.foldChildInit(Chat.init(agentId), {
-      toParentModel: (chat) => modifyFields(model, { maybeChat: () => Option.some(chat) }),
+      toParentModel: (chat) =>
+        modifyFields(model, {
+          maybeChat: () => Option.some(chat),
+          maybeLeavingChat: () => leaving,
+        }),
       toParentMessage: toGotChatMessage,
     });
   };
 
 const closeChat: Step = (model) => ({
-  model: modifyFields(model, { maybeChat: () => Option.none() }),
+  model: modifyFields(model, {
+    maybeChat: () => Option.none(),
+    maybeLeavingChat: () => Option.none(),
+  }),
+});
+
+/** Once the open chat shows something of its own, the leaving one goes. */
+const settleChat: Step = (model) => ({
+  model: Option.exists(model.maybeChat, (chat) => ChatPage.guards.Opening(chat.page))
+    ? model
+    : modifyFields(model, { maybeLeavingChat: () => Option.none() }),
 });
 
 /** Opens the chat of the route's Agent, keeps it when the Agent is the same, and drops it elsewhere. */
@@ -92,6 +113,7 @@ export const init: Runtime.RoutingApplicationInit<Model, Message, void, CawApi> 
       sidebar: "Collapsed",
       newAgent: NewAgent.init(),
       maybeChat: Option.none(),
+      maybeLeavingChat: Option.none(),
     },
     [goTo(route), (model) => ({ model, commands: [LoadAgents()] })],
   );
@@ -167,6 +189,7 @@ export const update = (model: Model, message: Message): UpdateReturn =>
     ClickedDismissSidebar: () => ({
       model: modifyFields(model, { sidebar: () => "Collapsed" as const }),
     }),
-    GotChatMessage: ({ message: chatMessage }) => foldChat(model, chatMessage),
+    GotChatMessage: ({ message: chatMessage }) =>
+      Update.combine(model, [(current) => foldChat(current, chatMessage), settleChat]),
     GotNewAgentMessage: ({ message: newAgentMessage }) => foldNewAgent(model, newAgentMessage),
   });

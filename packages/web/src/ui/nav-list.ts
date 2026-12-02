@@ -28,18 +28,23 @@ const styles = stylex.create({
   },
   link: {
     borderRadius: radius.md,
-    overflow: "hidden",
+    gap: space.md,
     paddingBlock: space.sm,
     paddingInline: space.sm,
     textDecoration: "none",
+    alignItems: "center",
     backgroundColor: { default: color.transparent, ":hover": color.hover },
     color: { default: color.muted, ":hover": color.text },
-    display: "block",
-    fontSize: font.sizeSm,
-    lineHeight: font.lineBody,
+    display: "flex",
+    fontSize: font.sizeMd,
+    fontWeight: font.weightMedium,
+    lineHeight: font.lineTight,
     outlineColor: { default: null, ":focus-visible": color.focus },
     outlineStyle: { default: null, ":focus-visible": "solid" },
     outlineWidth: { default: null, ":focus-visible": size.focusRing },
+  },
+  label: {
+    overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
@@ -54,9 +59,11 @@ export interface NavItem {
   readonly label: string;
   readonly href: string;
   readonly isCurrent: boolean;
+  /** A picture before the label, such as the Agent's crow. */
+  readonly leading: Html;
 }
 
-/** A titled list of links; the current one is highlighted and marked `aria-current`. */
+/** A titled list of links, each led by a picture; the current one is highlighted and marked `aria-current`. */
 export const navList = <Message>(
   config: Readonly<{ heading: string; items: ReadonlyArray<NavItem> }>,
   h: HtmlBuilder<Message>,
@@ -84,7 +91,7 @@ export const navList = <Message>(
                       h.Title(item.label),
                       h.Class(className(styles.link, isCurrent && styles.current)),
                     ],
-                    [item.label],
+                    [item.leading, h.span([h.Class(className(styles.label))], [item.label])],
                   ),
                 ],
               ),

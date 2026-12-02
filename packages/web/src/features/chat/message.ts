@@ -6,6 +6,7 @@ import { ApiProblem } from "../../runtime/api-problem.ts";
 export const Message = defineMessageUnion({
   SucceededLoadHistory: { messages: Schema.Array(WebMessage) },
   FailedLoadHistory: { problem: ApiProblem },
+  ElapsedLoadingGrace: {},
   ClickedRetryLoad: {},
   UpdatedDraft: { value: Schema.String },
   SubmittedDraft: {},

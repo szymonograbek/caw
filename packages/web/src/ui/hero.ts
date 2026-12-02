@@ -5,7 +5,7 @@ import { color, font, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   hero: {
-    gap: space.md,
+    gap: space.lg,
     marginInline: "auto",
     paddingInline: space.lg,
     alignItems: "center",
@@ -15,11 +15,6 @@ const styles = stylex.create({
     textAlign: "center",
     maxWidth: size.readingColumn,
     width: size.full,
-  },
-  logo: {
-    imageRendering: "pixelated",
-    height: size.heroLogo,
-    width: size.heroLogo,
   },
   title: {
     margin: space.none,
@@ -46,16 +41,21 @@ const styles = stylex.create({
   },
 });
 
-/** The centered welcome: the Caw icon, a heading, a line under it, then what to do next. */
+/** The centered welcome under the page's title bar: a picture, a heading, a line under it, then what to do next. */
 export const hero = <Message>(
-  config: Readonly<{ title: string; subtitle: string; content: ReadonlyArray<Html | string> }>,
+  config: Readonly<{
+    art: Html;
+    title: string;
+    subtitle: string;
+    content: ReadonlyArray<Html | string>;
+  }>,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.section(
     [h.Class(className(styles.hero))],
     [
-      h.img([h.Src("/icon.svg"), h.Alt(""), h.Class(className(styles.logo))]),
-      h.h1([h.Class(className(styles.title))], [config.title]),
+      config.art,
+      h.h2([h.Class(className(styles.title))], [config.title]),
       h.p([h.Class(className(styles.subtitle))], [config.subtitle]),
       h.div([h.Class(className(styles.content))], config.content),
     ],
