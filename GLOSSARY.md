@@ -11,7 +11,7 @@ An integration with a chat platform through which messages arrive and replies ar
 _Avoid_: Adapter, connector, platform, transport
 
 **Conversation**:
-One addressable place inside a Channel where messages are exchanged: a Discord text channel, thread, or DM.
+One addressable place inside a Channel where messages are exchanged: a Discord text channel, thread, or DM. Each Conversation is bound to one Agent.
 _Avoid_: Chat, room, Discord channel (when meaning the concept)
 
 **Reply mode**:
@@ -19,6 +19,10 @@ How a Conversation maps messages to Sessions: `threaded` (each top-level message
 _Avoid_: Session mode, thread policy
 
 ### Agents
+
+**Agent**:
+A named, long-lived entity with a purpose, which owns a Workspace, a Harness profile and its Memories; any number of Conversations can be bound to it.
+_Avoid_: Bot, assistant, persona
 
 **Harness**:
 An agent runtime that Caw drives on the user's behalf (e.g. the Claude Agent SDK).
@@ -41,11 +45,11 @@ A new Session that starts from a copy of another Session's history; the original
 _Avoid_: Branch, clone
 
 **Harness profile**:
-The named set of Harness settings (environment, flags, config directory) a Conversation uses; each Session is permanently tied to the profile it started with.
+The named set of Harness settings (environment, flags, config directory) an Agent uses; each Session is permanently tied to the profile it started with.
 _Avoid_: Config, account, flags
 
 **Workspace**:
-The directory a Conversation's Sessions run in, holding its instructions and memory.
+The directory an Agent's Sessions run in, holding its purpose (`CLAUDE.md`) and files.
 _Avoid_: Cwd, project, folder
 
 ### Extension
@@ -65,7 +69,7 @@ _Avoid_: Hook, middleware, filter
 ### Built-in plugins
 
 **Memory**:
-A short, durable fact the agent saved about a Conversation or globally; pinned Memories are always in context, the rest are looked up on demand.
+A short, durable fact the agent saved for one Agent or globally; pinned Memories are always in context, the rest are looked up on demand.
 _Avoid_: Note, fact, knowledge
 
 **Schedule**:

@@ -18,6 +18,16 @@ A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent 
 - **Stack**: Bun, Effect v4. Distributed as an npm package (`bun add -g caw`), or compiled into a single `caw` binary (`bun run install:global`). Caw runs the Claude Code installed on the host (`claude` on `PATH`), not a bundled copy.
 - **State**: everything under `~/.caw/` (DB, plugins, Workspaces, logs, `.env`), so migrating machines is a folder copy.
 
+## Agents
+
+An Agent is a named, long-lived entity with a purpose (ADR 0004). It owns the Workspace, the Harness profile and its Memories. Each Conversation binds to one Agent; several Conversations, in any Channels, may bind to the same one.
+
+- A top-level Conversation nobody bound creates its own Agent, named after the place, on its first message.
+- A thread binds to its parent's Agent.
+- The purpose is the Workspace's `CLAUDE.md`, written by `caw agent add --purpose` and edited by the agent when asked.
+- Each Conversation keeps its own Session; the Agent's Sessions share the Workspace and Memory.
+- `/new` starts a fresh Session and keeps the Agent's Workspace and Memory. Long Sessions stay continuous because the Harness compacts them.
+
 ## Conversations and Sessions
 
 ### Reply mode
@@ -31,7 +41,7 @@ Every message triggers a reply; no mention is needed. `/new` resets the Conversa
 
 ### Hierarchy
 
-A thread is a child Conversation. Workspace, Harness profile, and Memory belong to the top-level Conversation and are inherited by threads (required for Forks: same cwd and config dir).
+A thread is a child Conversation bound to its parent's Agent, so it shares the Workspace, Harness profile and Memory (required for Forks: same cwd and config dir).
 
 ### Live Sessions
 
@@ -42,7 +52,7 @@ A thread is a child Conversation. Workspace, Harness profile, and Memory belong 
 
 ### Harness profile binding
 
-A Session is permanently bound to the Harness profile it started with. Changing a Conversation's profile makes its next message start a new Session.
+A Session is permanently bound to the Harness profile it started with. Changing an Agent's profile makes the next message in each of its Conversations start a new Session.
 
 ### Lost Session recovery
 
@@ -104,7 +114,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
   - to run `caw guide` to learn its controls.
 
   `snapshot` stays at its default so the prompt is stable for the Session's lifetime.
-- `env` is `process.env` plus the profile env plus `CAW_CONVERSATION_ID` and `CAW_SESSION_ID`.
+- `env` is `process.env` plus the profile env plus `CAW_AGENT_ID`, `CAW_CONVERSATION_ID` and `CAW_SESSION_ID`.
 - Caw's core skill and plugin skill directories are passed as a local Claude plugin.
 
 ## Prompt caching rules
@@ -152,7 +162,8 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 
 | Table | Contents |
 |---|---|
-| `conversations` | id, channel, external_id, parent_id, reply_mode, profile, settings |
+| `agents` | id, name, profile |
+| `conversations` | id, channel, external_id, parent_id, agent_id, reply_mode, settings |
 | `sessions` | id, conversation_id, harness, profile, status (`live \| idle \| lost \| closed`), resume_cursor_json, runtime_payload_json, forked_from_session_id, last_seen_at |
 | `message_map` | channel_message_id → conversation_id, session_id |
 | `plugins` | name, source, version, enabled, order, settings_json |
@@ -179,6 +190,7 @@ There is no event log, projection, or message table: the Channel is the history.
   - `guide [topic]`
   - `plugin add | remove | enable | disable | order | list | set`
   - `profile add | list | remove`
+  - `agent add | list | set`
   - `conversation set | show`
   - `schedule add | list | remove`
   - `memory export`
@@ -201,13 +213,13 @@ The Claude Agent SDK Harness (see above).
 ### profiles
 
 - `caw profile add <name> --harness claude --env K=V … [--model] [--effort] [--cwd] [--settings-sources]`.
-- `caw conversation set --profile <name>`.
+- `caw agent set [--agent <id>] --profile <name>`.
 - A `default` profile applies when none is set.
 - The profile's cwd overrides the Workspace default.
 
 ### memory (ADR 0003)
 
-- Rows: scope (`global | conversation`), title, body, pinned, created_at, last_used_at.
+- Rows: scope (`global | agent`), title, body, pinned, created_at, last_used_at.
 - Tools: `memory_save`, `memory_update`, `memory_forget`, `memory_list` (titles only), `memory_read`, `memory_pin`.
 - Pinned Memories are injected at `SessionOpening` within a ~2000-char budget.
 - Hard caps: 100 per scope, 1000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
@@ -221,7 +233,7 @@ The Claude Agent SDK Harness (see above).
 
 ## Workspace
 
-- Default `~/.caw/conversations/<top-level-id>/`: the Sessions' cwd, the Conversation's CLAUDE.md, and `inbox/`.
+- Default `~/.caw/agents/<agent-id>/`: the Sessions' cwd, the Agent's CLAUDE.md (its purpose), and `inbox/`.
 - Overridable by the profile's cwd.
 
 ## Security (ADR 0001)
