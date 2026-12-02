@@ -1,12 +1,14 @@
+import type { Agent } from "@gloaming/caw-plugin-sdk/agent";
 import type { Channel } from "@gloaming/caw-plugin-sdk/channel";
 import type { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
-import { Session } from "@gloaming/caw-plugin-sdk/conversation";
+import { Session, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { defaultProfileName, Profile } from "@gloaming/caw-plugin-sdk/profile";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { Registration, Registry } from "../plugins/registry.ts";
 import { SessionPool } from "../sessions/session-pool.ts";
 import type { SessionTarget } from "../sessions/session-target.ts";
+import { Agents } from "../store/agents.ts";
 import { newSessionId } from "../store/new-ids.ts";
 import type { StoredSession } from "../store/sessions.ts";
 import { Sessions } from "../store/sessions.ts";
@@ -25,15 +27,17 @@ export class SessionRouting extends Context.Service<
   SessionRouting,
   {
     /**
-     * The Conversation's current Session when its profile still applies, else a
-     * new one: a Fork of `forkFrom`'s Session when given and resumable.
+     * The Conversation's current Session when its Agent's profile still
+     * applies, else a new one: a Fork of `forkFrom`'s Session when given and
+     * resumable.
      */
     readonly target: (
       channel: Channel,
       conversation: Conversation,
-      root: Conversation,
       forkFrom: Option.Option<Conversation>,
     ) => Effect.Effect<SessionTarget, NoHarnessRegistered>;
+    /** The profile the Agent's new Sessions start on: its own, else `default`. */
+    readonly profileOf: (agent: Agent) => Effect.Effect<Profile, NoHarnessRegistered>;
   }
 >()("@caw/core/SessionRouting") {
   static readonly layer = Layer.effect(
@@ -42,11 +46,18 @@ export class SessionRouting extends Context.Service<
       const registry = yield* Registry;
       const sessions = yield* Sessions;
       const pool = yield* SessionPool;
+      const agents = yield* Agents;
 
-      const resolveProfile = Effect.fn("SessionRouting.resolveProfile")(function* (
-        root: Conversation,
-      ) {
-        const name = Option.getOrElse(root.profile, () => defaultProfileName);
+      const agentOf = (conversation: Conversation) =>
+        Effect.flatMap(agents.get(conversation.agentId), (found) =>
+          Option.match(found, {
+            onNone: () => Effect.die(`Conversation ${conversation.id} lost its Agent`),
+            onSome: Effect.succeed,
+          }),
+        );
+
+      const resolveProfile = Effect.fn("SessionRouting.resolveProfile")(function* (agent: Agent) {
+        const name = Option.getOrElse(agent.profile, () => defaultProfileName);
         const registrations = yield* registry.all;
 
         for (const entry of registrations) {
@@ -61,7 +72,7 @@ export class SessionRouting extends Context.Service<
 
         if (name !== defaultProfileName) {
           yield* Effect.logWarning("Unknown profile; using the default").pipe(
-            Effect.annotateLogs({ profile: name, conversationId: root.id }),
+            Effect.annotateLogs({ profile: name, agentId: agent.id }),
           );
         }
 
@@ -85,12 +96,12 @@ export class SessionRouting extends Context.Service<
       const target = Effect.fn("SessionRouting.target")(function* (
         channel: Channel,
         conversation: Conversation,
-        root: Conversation,
         forkFrom: Option.Option<Conversation>,
       ) {
-        const profile = yield* resolveProfile(root);
+        const agent = yield* agentOf(conversation);
+        const profile = yield* resolveProfile(agent);
         const current = yield* sessions.current(conversation.id);
-        const base = { channel, conversation, root, profile };
+        const base = { channel, conversation, agent, profile };
 
         if (Option.isSome(current) && resumable(current.value, profile)) {
           return {
@@ -120,7 +131,7 @@ export class SessionRouting extends Context.Service<
 
         const session = new Session({
           id: yield* newSessionId,
-          conversationId: conversation.id,
+          owner: SessionOwner.cases.Conversation.make({ conversationId: conversation.id }),
           harness: profile.harness,
           profile: profile.name,
           status: "live",
@@ -137,7 +148,7 @@ export class SessionRouting extends Context.Service<
         return { ...base, session, start };
       });
 
-      return { target };
+      return { target, profileOf: resolveProfile };
     }),
   );
 }

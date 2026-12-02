@@ -40,7 +40,7 @@ case "${1:-}" in
     [ -n "${2:-}" ] || { echo "usage: setup <token-file>" >&2; exit 2; }
     sh "$root/scripts/dev-setup.sh" >/dev/null
     caw install --yes --channel discord --discord-token-file "$2" \
-      --harness claude --model sonnet --plugins memory,scheduler,profiles
+      --harness claude --model sonnet --plugins memory,scheduler,profiles --no-service
     ;;
   launch)
     if caw status >/dev/null 2>&1; then echo "Already running:"; caw status; exit 0; fi

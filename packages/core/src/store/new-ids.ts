@@ -1,4 +1,4 @@
-import { ConversationId, SessionId } from "@gloaming/caw-plugin-sdk/ids";
+import { AgentId, ConversationId, SessionId } from "@gloaming/caw-plugin-sdk/ids";
 import { Effect, Random } from "effect";
 
 const hex = (byte: number) => byte.toString(16).padStart(2, "0");
@@ -18,6 +18,8 @@ const uuid = Effect.gen(function* () {
     digits.slice(20),
   ].join("-");
 });
+
+export const newAgentId = Effect.map(uuid, (id) => AgentId.make(id));
 
 export const newConversationId = Effect.map(uuid, (id) => ConversationId.make(id));
 

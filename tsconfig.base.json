@@ -32,6 +32,7 @@
           "effect/rpc",
           "effect/socket",
           "effect/cli",
+          "effect/crypto",
           "effect/http",
           "effect/FileSystem",
           "effect/Path",

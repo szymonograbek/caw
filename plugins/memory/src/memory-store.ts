@@ -1,7 +1,7 @@
-import { and, asc, count, eq, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-bun";
 import { Array, Context, DateTime, Effect, Layer, Option } from "effect";
-import { ConversationId } from "@gloaming/caw-plugin-sdk/ids";
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { memoriesTable } from "./memories-table.ts";
 import type { MemoryId } from "./memory.ts";
 import {
@@ -21,12 +21,9 @@ type MemoryRow = typeof memoriesTable.$inferSelect;
 const decodeRow = (row: MemoryRow): Memory =>
   new Memory({
     id: MemoryIdSchema.make(row.id),
-    scope: Option.match(Option.fromNullishOr(row.conversationId), {
+    scope: Option.match(Option.fromNullishOr(row.agentId), {
       onNone: () => MemoryScope.cases.Global.make({}),
-      onSome: (conversationId) =>
-        MemoryScope.cases.Conversation.make({
-          conversationId: ConversationId.make(conversationId),
-        }),
+      onSome: (agentId) => MemoryScope.cases.Agent.make({ agentId: AgentId.make(agentId) }),
     }),
     title: row.title,
     body: row.body,
@@ -37,24 +34,24 @@ const decodeRow = (row: MemoryRow): Memory =>
 
 const scopeColumns = (scope: MemoryScope) =>
   MemoryScope.match(scope, {
-    Global: () => ({ scope: "global" as const, conversationId: null }),
-    Conversation: ({ conversationId }) => ({ scope: "conversation" as const, conversationId }),
+    Global: () => ({ scope: "global" as const, agentId: null }),
+    Agent: ({ agentId }) => ({ scope: "agent" as const, agentId }),
   });
 
 const inScope = (scope: MemoryScope) =>
   MemoryScope.match(scope, {
-    Global: () => isNull(memoriesTable.conversationId),
-    Conversation: ({ conversationId }) => eq(memoriesTable.conversationId, conversationId),
+    Global: () => isNull(memoriesTable.agentId),
+    Agent: ({ agentId }) => eq(memoriesTable.agentId, agentId),
   });
 
-/** What a top-level Conversation can see: global Memories and its own. */
-const visibleTo = (root: ConversationId) =>
-  or(isNull(memoriesTable.conversationId), eq(memoriesTable.conversationId, root));
+/** What an Agent can see: global Memories and its own. */
+const visibleTo = (agent: AgentId) =>
+  or(isNull(memoriesTable.agentId), eq(memoriesTable.agentId, agent));
 
-/** Global first, then by Conversation, oldest first: a stable order for prompts and listings. */
+/** Global first, then by Agent, oldest first: a stable order for prompts and listings. */
 const memoryOrder = [
-  isNotNull(memoriesTable.conversationId),
-  asc(memoriesTable.conversationId),
+  isNotNull(memoriesTable.agentId),
+  asc(memoriesTable.agentId),
   asc(memoriesTable.createdAt),
   asc(memoriesTable.id),
 ];
@@ -74,7 +71,7 @@ export interface MemoryChanges {
   readonly body: Option.Option<string>;
 }
 
-/** Memories in the core database. `root` is always a top-level Conversation. */
+/** Memories in the core database. Each method acts on what `agent` can see. */
 export class MemoryStore extends Context.Service<
   MemoryStore,
   {
@@ -83,20 +80,22 @@ export class MemoryStore extends Context.Service<
       draft: MemoryDraft,
     ) => Effect.Effect<Memory, MemoryScopeFull | MemoryTooLong>;
     readonly update: (
-      root: ConversationId,
+      agent: AgentId,
       id: MemoryId,
       changes: MemoryChanges,
     ) => Effect.Effect<Memory, MemoryNotFound | MemoryTooLong>;
-    readonly forget: (root: ConversationId, id: MemoryId) => Effect.Effect<void, MemoryNotFound>;
+    readonly forget: (agent: AgentId, id: MemoryId) => Effect.Effect<void, MemoryNotFound>;
     /** Marks the Memory used, so `lastUsedAt` shows what the agent still relies on. */
-    readonly read: (root: ConversationId, id: MemoryId) => Effect.Effect<Memory, MemoryNotFound>;
+    readonly read: (agent: AgentId, id: MemoryId) => Effect.Effect<Memory, MemoryNotFound>;
     readonly pin: (
-      root: ConversationId,
+      agent: AgentId,
       id: MemoryId,
       pinned: boolean,
     ) => Effect.Effect<Memory, MemoryNotFound>;
-    readonly visible: (root: ConversationId) => Effect.Effect<ReadonlyArray<Memory>>;
-    readonly pinned: (root: ConversationId) => Effect.Effect<ReadonlyArray<Memory>>;
+    readonly visible: (agent: AgentId) => Effect.Effect<ReadonlyArray<Memory>>;
+    readonly pinned: (agent: AgentId) => Effect.Effect<ReadonlyArray<Memory>>;
+    /** Unpinned Memories the Agent can see, most recently used first. */
+    readonly unpinned: (agent: AgentId) => Effect.Effect<ReadonlyArray<Memory>>;
     readonly all: Effect.Effect<ReadonlyArray<Memory>>;
   }
 >()("@caw/plugin-memory/MemoryStore") {
@@ -106,15 +105,11 @@ export class MemoryStore extends Context.Service<
       const db = yield* SqliteDrizzle.makeWithDefaults();
       const nowMillis = Effect.map(DateTime.now, DateTime.toEpochMillis);
 
-      const updateVisible = (
-        root: ConversationId,
-        id: MemoryId,
-        set: Partial<Omit<MemoryRow, "id">>,
-      ) =>
+      const updateVisible = (agent: AgentId, id: MemoryId, set: Partial<Omit<MemoryRow, "id">>) =>
         db
           .update(memoriesTable)
           .set(set)
-          .where(and(eq(memoriesTable.id, id), visibleTo(root)))
+          .where(and(eq(memoriesTable.id, id), visibleTo(agent)))
           .returning()
           .pipe(
             Effect.orDie,
@@ -155,7 +150,7 @@ export class MemoryStore extends Context.Service<
       });
 
       const update = Effect.fn("MemoryStore.update")(function* (
-        root: ConversationId,
+        agent: AgentId,
         id: MemoryId,
         changes: MemoryChanges,
       ) {
@@ -168,56 +163,59 @@ export class MemoryStore extends Context.Service<
 
         const now = yield* nowMillis;
 
-        return yield* updateVisible(root, id, {
+        return yield* updateVisible(agent, id, {
           ...Option.match(changes.title, { onNone: () => ({}), onSome: (title) => ({ title }) }),
           ...Option.match(changes.body, { onNone: () => ({}), onSome: (body) => ({ body }) }),
           lastUsedAt: now,
         });
       });
 
-      const forget = Effect.fn("MemoryStore.forget")(function* (
-        root: ConversationId,
-        id: MemoryId,
-      ) {
+      const forget = Effect.fn("MemoryStore.forget")(function* (agent: AgentId, id: MemoryId) {
         const removed = yield* db
           .delete(memoriesTable)
-          .where(and(eq(memoriesTable.id, id), visibleTo(root)))
+          .where(and(eq(memoriesTable.id, id), visibleTo(agent)))
           .returning({ id: memoriesTable.id })
           .pipe(Effect.orDie);
 
         yield* removed.length === 0 ? Effect.fail(new MemoryNotFound({ id })) : Effect.void;
       });
 
-      const read = Effect.fn("MemoryStore.read")(function* (root: ConversationId, id: MemoryId) {
+      const read = Effect.fn("MemoryStore.read")(function* (agent: AgentId, id: MemoryId) {
         const now = yield* nowMillis;
 
-        return yield* updateVisible(root, id, { lastUsedAt: now });
+        return yield* updateVisible(agent, id, { lastUsedAt: now });
       });
 
-      const pin = Effect.fn("MemoryStore.pin")(
-        (root: ConversationId, id: MemoryId, pinned: boolean) =>
-          updateVisible(root, id, { pinned }),
+      const pin = Effect.fn("MemoryStore.pin")((agent: AgentId, id: MemoryId, pinned: boolean) =>
+        updateVisible(agent, id, { pinned }),
       );
 
-      const select = (where: ReturnType<typeof visibleTo>) =>
+      const select = (where: ReturnType<typeof visibleTo>, order = memoryOrder) =>
         db
           .select()
           .from(memoriesTable)
           .where(where)
-          .orderBy(...memoryOrder)
+          .orderBy(...order)
           .pipe(Effect.orDie, Effect.map(Array.map(decodeRow)));
 
-      const visible = Effect.fn("MemoryStore.visible")((root: ConversationId) =>
-        select(visibleTo(root)),
+      const visible = Effect.fn("MemoryStore.visible")((agent: AgentId) =>
+        select(visibleTo(agent)),
       );
 
-      const pinned = Effect.fn("MemoryStore.pinned")((root: ConversationId) =>
-        select(and(visibleTo(root), eq(memoriesTable.pinned, true))),
+      const pinned = Effect.fn("MemoryStore.pinned")((agent: AgentId) =>
+        select(and(visibleTo(agent), eq(memoriesTable.pinned, true))),
+      );
+
+      const unpinned = Effect.fn("MemoryStore.unpinned")((agent: AgentId) =>
+        select(and(visibleTo(agent), eq(memoriesTable.pinned, false)), [
+          desc(memoriesTable.lastUsedAt),
+          desc(memoriesTable.id),
+        ]),
       );
 
       const all = select(undefined);
 
-      return { save, update, forget, read, pin, visible, pinned, all };
+      return { save, update, forget, read, pin, visible, pinned, unpinned, all };
     }),
   );
 }

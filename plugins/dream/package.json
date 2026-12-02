@@ -1,0 +1,22 @@
+{
+  "name": "@caw/plugin-dream",
+  "version": "1.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@gloaming/caw-plugin-sdk": "workspace:*",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@effect/sql-sqlite-bun": "4.1.4",
+    "@effect/vitest": "4.1.4"
+  },
+  "caw": {
+    "name": "dream",
+    "version": "1.0.1"
+  }
+}

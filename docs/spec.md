@@ -9,7 +9,7 @@ A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent 
 ## Architecture
 
 - **Core**: daemon lifecycle, Channel and Harness interfaces, sqlite store, routing, plugin SDK (Events + Interceptors), CLI RPC, Guide.
-- **Built-in plugins**: `discord`, `claude`, `memory`, `scheduler`, `profiles`.
+- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `profiles`, `web`.
 - **Repo**: Bun workspaces monorepo.
   - `packages/sdk` — public plugin API (types, Event union, Interceptor types, services). The only thing plugins import.
   - `packages/core` — daemon, store, routing, RPC.
@@ -17,6 +17,16 @@ A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent 
   - `plugins/*` — built-in plugins.
 - **Stack**: Bun, Effect v4. Distributed as an npm package (`bun add -g caw`), or compiled into a single `caw` binary (`bun run install:global`). Caw runs the Claude Code installed on the host (`claude` on `PATH`), not a bundled copy.
 - **State**: everything under `~/.caw/` (DB, plugins, Workspaces, logs, `.env`), so migrating machines is a folder copy.
+
+## Agents
+
+An Agent is a named, long-lived entity with a purpose (ADR 0004). It owns the Workspace, the Harness profile and its Memories. Each Conversation binds to one Agent; several Conversations, in any Channels, may bind to the same one.
+
+- A top-level Conversation nobody bound creates its own Agent, named after the place, on its first message.
+- A thread binds to its parent's Agent.
+- The purpose is the Workspace's `CLAUDE.md`, written by `caw agent add --purpose` and edited by the agent when asked.
+- Each Conversation keeps its own Session; the Agent's Sessions share the Workspace and Memory.
+- `/new` starts a fresh Session and keeps the Agent's Workspace and Memory. Long Sessions stay continuous because the Harness compacts them.
 
 ## Conversations and Sessions
 
@@ -31,7 +41,7 @@ Every message triggers a reply; no mention is needed. `/new` resets the Conversa
 
 ### Hierarchy
 
-A thread is a child Conversation. Workspace, Harness profile, and Memory belong to the top-level Conversation and are inherited by threads (required for Forks: same cwd and config dir).
+A thread is a child Conversation bound to its parent's Agent, so it shares the Workspace, Harness profile and Memory (required for Forks: same cwd and config dir).
 
 ### Live Sessions
 
@@ -42,7 +52,17 @@ A thread is a child Conversation. Workspace, Harness profile, and Memory belong 
 
 ### Harness profile binding
 
-A Session is permanently bound to the Harness profile it started with. Changing a Conversation's profile makes its next message start a new Session.
+A Session is permanently bound to the Harness profile it started with. Changing an Agent's profile makes the next message in each of its Conversations start a new Session.
+
+### Background Turns
+
+A Plugin can have an Agent work without writing into any chat: `runBackgroundTurn(agentId, prompt)` runs one Turn in a fresh Session and returns the Turn's text.
+
+- The Session's owner is `Background(agentId)` instead of a Conversation, so it is never a Conversation's current Session and nothing is posted to a Channel.
+- It opens like any Session: the Agent's Workspace and profile, the Plugins' `SessionOpening` contributions (Memory, tools) and Caw's skills. The Caw system prompt says it is a background task whose output nobody sees.
+- It runs outside the live-Session pool: open, send the prompt, collect text until the Turn ends, close. It fails after 10 min (`CAW_BACKGROUND_TURN_TIMEOUT`).
+- `SessionOpened`, `TurnStarted`, `HarnessEventReceived`, `TurnEnded` and `SessionClosed` (reason `finished`) are published; `ReplySent` is not, so the Transcript does not record it. `TurnInput` and `OutboundReply` interceptors do not run.
+- Channel tools such as `react` fail with a tool error there.
 
 ### Lost Session recovery
 
@@ -104,7 +124,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
   - to run `caw guide` to learn its controls.
 
   `snapshot` stays at its default so the prompt is stable for the Session's lifetime.
-- `env` is `process.env` plus the profile env plus `CAW_CONVERSATION_ID` and `CAW_SESSION_ID`.
+- `env` is `process.env` plus the profile env plus `CAW_AGENT_ID`, `CAW_SESSION_ID` and, except in a Background Turn, `CAW_CONVERSATION_ID`.
 - Caw's core skill and plugin skill directories are passed as a local Claude plugin.
 
 ## Prompt caching rules
@@ -136,6 +156,8 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 - **Services from Context**:
   - registration of `tool`, `channel`, `harness`, `cliCommand`, `guidePage`, and `skillDir`;
   - `send(conversation, message)`;
+  - `runBackgroundTurn(agentId, prompt)` (see Background Turns);
+  - `agents`, `agent(id)`, `createAgent({ name, purpose })` (as `caw agent add`) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
   - `store`;
   - an inter-plugin event bus.
 - **No guard rails** beyond typing; plugins may break things.
@@ -152,13 +174,14 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 
 | Table | Contents |
 |---|---|
-| `conversations` | id, channel, external_id, parent_id, reply_mode, profile, settings |
-| `sessions` | id, conversation_id, harness, profile, status (`live \| idle \| lost \| closed`), resume_cursor_json, runtime_payload_json, forked_from_session_id, last_seen_at |
+| `agents` | id, name, profile |
+| `conversations` | id, channel, external_id, parent_id, agent_id, reply_mode, settings |
+| `sessions` | id, conversation_id or agent_id (the owner: exactly one is set; agent_id for a Background Turn), harness, profile, status (`live \| idle \| lost \| closed`), resume_cursor_json, runtime_payload_json, forked_from_session_id, last_seen_at |
 | `message_map` | channel_message_id → conversation_id, session_id |
 | `plugins` | name, source, version, enabled, order, settings_json |
 | `plugin_kv` | plugin, key, value_json |
 
-There is no event log, projection, or message table: the Channel is the history.
+Core keeps no event log, projection, or message table: the Channel is the history. The `transcript` plugin keeps a searchable copy of what was said, per Agent.
 
 ## Control surface (ADR 0002)
 
@@ -179,9 +202,11 @@ There is no event log, projection, or message table: the Channel is the history.
   - `guide [topic]`
   - `plugin add | remove | enable | disable | order | list | set`
   - `profile add | list | remove`
+  - `agent add | list | set`
   - `conversation set | show`
   - `schedule add | list | remove`
   - `memory export`
+  - `dream run | status`
 - Logs are structured JSON in `~/.caw/logs/caw.log`. No telemetry.
 
 ## Built-in plugins
@@ -201,17 +226,38 @@ The Claude Agent SDK Harness (see above).
 ### profiles
 
 - `caw profile add <name> --harness claude --env K=V … [--model] [--effort] [--cwd] [--settings-sources]`.
-- `caw conversation set --profile <name>`.
+- `caw agent set [--agent <id>] --profile <name>`.
 - A `default` profile applies when none is set.
 - The profile's cwd overrides the Workspace default.
 
 ### memory (ADR 0003)
 
-- Rows: scope (`global | conversation`), title, body, pinned, created_at, last_used_at.
+- Rows: scope (`global | agent`), title, body, pinned, created_at, last_used_at.
 - Tools: `memory_save`, `memory_update`, `memory_forget`, `memory_list` (titles only), `memory_read`, `memory_pin`.
+- One Memory is a page about one person, project or topic; the agent updates it rather than saving a near-duplicate.
 - Pinned Memories are injected at `SessionOpening` within a ~2000-char budget.
-- Hard caps: 100 per scope, 1000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
+- A Memory index follows them: the titles of the Agent's and global unpinned Memories, most recently used first, within a ~1500-char budget, plus how many were left out.
+- Hard caps: 100 per scope, 8000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
 - `caw memory export` writes markdown.
+
+### transcript
+
+- The Transcript is everything said in an Agent's Conversations: people's messages (`MessageReceived`), the agent's replies (`ReplySent`) and scheduled tasks (`TaskDelivered`, published by core when it delivers one).
+- Rows in `plugin_transcript_entries`: agent_id, seq, conversation_id, kind (`message | reply | task`), author (the person's name, `agent`, or `schedule`), text, at. Seq runs 1, 2, 3… per Agent with no gaps, across all its Conversations.
+- An FTS5 index over the text, kept in sync by a trigger.
+- Tools: `transcript_search(query, limit ≤ 20)`, best bm25 match first, an exact phrase above scattered words; `transcript_read(from, count ≤ 50)`, full text in order, where `from` is a seq or an ISO 8601 time (the first entry at or after it). Both see only the calling Agent's entries.
+- The query is reduced to its words, so FTS syntax is searched as text and never fails to parse.
+- The Guide page `transcript` tells the agent to search before saying it does not remember something said earlier. Nothing is added at `SessionOpening`.
+
+### dream
+
+- A Dream is a Background Turn that tidies one Agent's Memories from its Transcript, so the chat Session spends no context on it.
+- Its fixed prompt tells the agent to read the Transcript since its last Dream began (`transcript_read` with that time, or from seq 1 before the first), compare it with its Memories, then merge duplicates, correct what the Transcript contradicts, forget what is stale, keep one Memory per person, project or topic, pin only what every Conversation needs within the pin budget, and end with a short summary of the changes.
+- Activity is a `MessageReceived`, `ReplySent` or `TaskDelivered` in one of the Agent's Conversations. The plugin's key-value store keeps each Agent's latest activity and the time its last successful Dream began; a Dream's own Turn posts nothing, so it is never activity.
+- Every hour the plugin runs a Dream, one Agent after another, for each Agent with activity after its last Dream began (or any activity before its first) whose last Dream began at least `everyHours` ago (default 24). `enabled=false` stops this; `caw dream run` still works.
+- At most one Dream runs per Agent: a manual run during one fails with "already dreaming" and the schedule skips the Agent.
+- The time is stored only after the Dream succeeds, and it is the time the Dream began, so what is said during a Dream makes the next one due.
+- `caw dream run [--agent <id>]` (default: the Agent of `CAW_CONVERSATION_ID`) runs one now and prints its summary. `caw dream status` lists each Agent's last Dream and last activity.
 
 ### scheduler
 
@@ -219,9 +265,26 @@ The Claude Agent SDK Harness (see above).
 - When it fires, it is delivered as a `<task>` message following the Conversation's Reply mode: a new thread when `threaded`, the main Session when `inline`.
 - Missed runs: at most one catch-up per Schedule, and only if the missed run was due within the last 24h.
 
+### web
+
+- A Channel for a custom UI: a JSON API served on `127.0.0.1`. Port from the plugin's `port` setting; `0` (default) picks a free port at each start.
+- Each Agent has one web chat: a `Direct` place with `externalId = agentId`, so it is always `inline` and never opens threads.
+- Auth: a bearer token, generated on first start and kept in the plugin's key-value store. A request without it gets 401. `caw web` prints the URL and the token.
+- Messages live in `plugin_web_messages` (`agent_id`, `seq` per Agent, `role` `person | agent`, `text`, `at`, `channel_message_id`); `history()` reads them, so lost-Session recovery works.
+- Markup is Markdown. Reactions are not kept.
+
+  | Route | Does |
+  |---|---|
+  | `GET /agents` | `[{ id, name }]` |
+  | `POST /agents {name, purpose?}` | `createAgent`, then binds its web chat |
+  | `GET /agents/:id/messages?after=<seq>&limit=<n>` | stored messages, oldest first |
+  | `POST /agents/:id/messages {text}` | stores the person's message (author from the `person` setting, default `you`) and delivers it |
+  | `POST /agents/:id/new`, `/stop` | `/new`, `/stop`; answers `{ text }` |
+  | `GET /agents/:id/stream` | Server-Sent Events: `Message`, `Typing`, `ToolCall` |
+
 ## Workspace
 
-- Default `~/.caw/conversations/<top-level-id>/`: the Sessions' cwd, the Conversation's CLAUDE.md, and `inbox/`.
+- Default `~/.caw/agents/<agent-id>/`: the Sessions' cwd, the Agent's CLAUDE.md (its purpose), and `inbox/`.
 - Overridable by the profile's cwd.
 
 ## Security (ADR 0001)

@@ -10,6 +10,8 @@ export class DaemonConfig extends Context.Service<
     readonly timezone: string;
     /** How many Channel messages a lost Session's replacement gets as `<channel-history>`. */
     readonly historyLimit: number;
+    /** How long a Background Turn may run before it fails. */
+    readonly backgroundTurnTimeout: Duration.Duration;
   }
 >()("@caw/core/DaemonConfig") {
   static readonly layer = Layer.effect(
@@ -29,7 +31,11 @@ export class DaemonConfig extends Context.Service<
 
       const historyLimit = yield* Config.Int("CAW_HISTORY_LIMIT").pipe(Config.withDefault(50));
 
-      return { idleTimeout, maxLiveSessions, timezone, historyLimit };
+      const backgroundTurnTimeout = yield* Config.Duration("CAW_BACKGROUND_TURN_TIMEOUT").pipe(
+        Config.withDefault(Duration.minutes(10)),
+      );
+
+      return { idleTimeout, maxLiveSessions, timezone, historyLimit, backgroundTurnTimeout };
     }),
   );
 }

@@ -11,7 +11,7 @@ An integration with a chat platform through which messages arrive and replies ar
 _Avoid_: Adapter, connector, platform, transport
 
 **Conversation**:
-One addressable place inside a Channel where messages are exchanged: a Discord text channel, thread, or DM.
+One addressable place inside a Channel where messages are exchanged: a Discord text channel, thread, or DM. Each Conversation is bound to one Agent.
 _Avoid_: Chat, room, Discord channel (when meaning the concept)
 
 **Reply mode**:
@@ -20,17 +20,25 @@ _Avoid_: Session mode, thread policy
 
 ### Agents
 
+**Agent**:
+A named, long-lived entity with a purpose, which owns a Workspace, a Harness profile and its Memories; any number of Conversations can be bound to it.
+_Avoid_: Bot, assistant, persona
+
 **Harness**:
 An agent runtime that Caw drives on the user's behalf (e.g. the Claude Agent SDK).
 _Avoid_: Provider, backend, model, engine
 
 **Session**:
-One resumable Harness session bound to a Conversation.
+One resumable Harness session, owned by a Conversation or by one Background Turn of an Agent.
 _Avoid_: Thread (Discord meaning), run, chat
 
 **Turn**:
 One cycle of the Harness working on input until it stops and waits for more.
 _Avoid_: Run, request, step
+
+**Background Turn**:
+One Turn a Plugin has an Agent take in a fresh Session of its own, with the Agent's Workspace, profile and Memory; its text goes back to the Plugin, nothing is posted to any Channel, and no Conversation's Session changes.
+_Avoid_: Job, offline run, headless session
 
 **Steer**:
 A message delivered into a Turn already in progress, which the agent takes into account without the Turn restarting.
@@ -41,11 +49,11 @@ A new Session that starts from a copy of another Session's history; the original
 _Avoid_: Branch, clone
 
 **Harness profile**:
-The named set of Harness settings (environment, flags, config directory) a Conversation uses; each Session is permanently tied to the profile it started with.
+The named set of Harness settings (environment, flags, config directory) an Agent uses; each Session is permanently tied to the profile it started with.
 _Avoid_: Config, account, flags
 
 **Workspace**:
-The directory a Conversation's Sessions run in, holding its instructions and memory.
+The directory an Agent's Sessions run in, holding its purpose (`CLAUDE.md`) and files.
 _Avoid_: Cwd, project, folder
 
 ### Extension
@@ -65,8 +73,16 @@ _Avoid_: Hook, middleware, filter
 ### Built-in plugins
 
 **Memory**:
-A short, durable fact the agent saved about a Conversation or globally; pinned Memories are always in context, the rest are looked up on demand.
+One durable page the agent keeps about a person, project or topic, for one Agent or globally; pinned Memories are always in context, the rest are listed by title and read on demand.
 _Avoid_: Note, fact, knowledge
+
+**Transcript**:
+Everything said in an Agent's Conversations (people's messages, the agent's replies and scheduled tasks), numbered in one series per Agent and searchable by the agent after compaction has dropped it from context.
+_Avoid_: History, log, chat log
+
+**Dream**:
+An offline Background Turn that reads an Agent's Transcript since its last Dream and rewrites its Memories to match: merging duplicates, correcting what the Transcript contradicts, forgetting what is stale and keeping pins within budget.
+_Avoid_: Consolidation job, reflection, sleep
 
 **Schedule**:
 A recurring or one-off prompt delivered to a Conversation at a set time.

@@ -2,6 +2,7 @@ import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import { Effect, Layer } from "effect";
 import { EventBus } from "./events/event-bus.ts";
 import { writeAgentFiles } from "./home/agent-files.ts";
+import { moveLegacyWorkspaces } from "./home/legacy-workspaces.ts";
 import { hostCoreLayer } from "./host-core-layer.ts";
 import { daemonLoggerLayer } from "./logging/daemon-logger.ts";
 import type { LoadedPlugin } from "./plugins/loaded-plugin.ts";
@@ -25,6 +26,7 @@ const serve = Effect.fn("Daemon.serve")(function* (options: DaemonOptions) {
   const lifecycle = yield* DaemonLifecycle;
 
   yield* writeAgentFiles(options.cli).pipe(Effect.orDie);
+  yield* moveLegacyWorkspaces().pipe(Effect.orDie);
   yield* sessions.idleAllLive;
   yield* plugins.start(options.builtins);
   yield* lifecycle.markReady;

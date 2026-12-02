@@ -1,6 +1,7 @@
 import type { Effect, Scope, Stream } from "effect";
 import { Data, Schema } from "effect";
-import type { ConversationId, HarnessName, SessionId } from "./ids.ts";
+import type { SessionOwner } from "./conversation.ts";
+import type { AgentId, HarnessName, SessionId } from "./ids.ts";
 import type { Profile } from "./profile.ts";
 import type { ToolGroup } from "./tool.ts";
 
@@ -69,13 +70,16 @@ export interface ToolCallRequest {
 
 export interface OpenSession {
   readonly start: SessionStart;
-  readonly conversationId: ConversationId;
-  /** The top-level Conversation that owns Workspace, profile and Memory (equals `conversationId` outside threads). */
-  readonly rootConversationId: ConversationId;
+  readonly owner: SessionOwner;
+  /** The Agent that owns the Workspace, profile and Memory. */
+  readonly agentId: AgentId;
   readonly sessionId: SessionId;
   readonly profile: Profile;
   readonly cwd: string;
-  /** Merged env: process env, profile env, plugin env, `CAW_CONVERSATION_ID`, `CAW_SESSION_ID`. */
+  /**
+   * Merged env: process env, profile env, plugin env, `CAW_AGENT_ID`,
+   * `CAW_SESSION_ID`, and `CAW_CONVERSATION_ID` unless it is a Background Turn.
+   */
   readonly env: Readonly<Record<string, string>>;
   /** Appended after the Harness's own system prompt, in order. Fixed for the Session's lifetime. */
   readonly systemPrompt: ReadonlyArray<string>;

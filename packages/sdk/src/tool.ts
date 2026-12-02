@@ -1,12 +1,17 @@
 import { Effect, Schema } from "effect";
 import type * as JsonSchema from "effect/JsonSchema";
-import type { ConversationId, PluginName, SessionId } from "./ids.ts";
+import type { SessionOwner } from "./conversation.ts";
+import type { AgentId, PluginName, SessionId } from "./ids.ts";
 
 /** Who is calling a tool. Tools act on the caller's Conversation unless told otherwise. */
 export interface ToolContext {
-  readonly conversationId: ConversationId;
-  /** The top-level Conversation that owns Workspace, profile and Memory (equals `conversationId` outside threads). */
-  readonly rootConversationId: ConversationId;
+  /**
+   * The calling Session's owner. In a Background Turn there is no
+   * Conversation, so a tool that acts on one fails with a `ToolError`.
+   */
+  readonly owner: SessionOwner;
+  /** The Agent the Session works for, which owns its Workspace and Memory. */
+  readonly agentId: AgentId;
   readonly sessionId: SessionId;
 }
 

@@ -44,7 +44,10 @@ interface Runner {
   readonly ended: Deferred.Deferred<void>;
 }
 
-const statusAfterClose = (reason: SessionCloseReason): SessionStatus =>
+/** Background Turns run outside the pool, so it never closes a Session as `finished`. */
+type PoolCloseReason = Exclude<SessionCloseReason, "finished">;
+
+const statusAfterClose = (reason: PoolCloseReason): SessionStatus =>
   reason === "reset" || reason === "profile-changed" ? "closed" : "idle";
 
 /**
@@ -59,8 +62,8 @@ export class SessionPool extends Context.Service<
     /** Interrupts the running Turn, if any. */
     readonly interrupt: (session: SessionId) => Effect.Effect<void>;
     /** Closes a Session, live or not, and records why. */
-    readonly close: (session: SessionId, reason: SessionCloseReason) => Effect.Effect<void>;
-    readonly closeAll: (reason: SessionCloseReason) => Effect.Effect<void>;
+    readonly close: (session: SessionId, reason: PoolCloseReason) => Effect.Effect<void>;
+    readonly closeAll: (reason: PoolCloseReason) => Effect.Effect<void>;
     readonly live: Effect.Effect<ReadonlyArray<SessionId>>;
   }
 >()("@caw/core/SessionPool") {
@@ -88,7 +91,7 @@ export class SessionPool extends Context.Service<
       const remove = (runner: Runner) =>
         Ref.update(runners, (all) => all.filter((entry) => entry !== runner));
 
-      const closeRunner = (runner: Runner, reason: SessionCloseReason) =>
+      const closeRunner = (runner: Runner, reason: PoolCloseReason) =>
         runner.machine
           .send(SessionEvents.Close({ reason }))
           .pipe(Effect.ignore, Effect.andThen(Deferred.await(runner.ended)));
@@ -199,7 +202,7 @@ export class SessionPool extends Context.Service<
           }),
         );
 
-      const closeAll = (reason: SessionCloseReason) =>
+      const closeAll = (reason: PoolCloseReason) =>
         lock.withPermit(
           Effect.flatMap(
             Ref.get(runners),

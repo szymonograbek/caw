@@ -32,8 +32,13 @@ const startPlugin = Effect.gen(function* () {
     events: Stream.empty,
     bus: yield* PubSub.unbounded<PluginMessage>(),
     conversation: () => unused,
+    agents: unused,
+    agent: () => unused,
+    createAgent: () => unused,
+    bindConversation: () => unused,
     send: () => unused,
     deliverTask: () => unused,
+    runBackgroundTurn: () => unused,
   });
 
   const pluginContext = Layer.succeed(PluginContext)({

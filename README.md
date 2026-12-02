@@ -61,13 +61,17 @@ If Claude Code loses a conversation, Caw starts a new one, gives it the recent c
 
 ## What else Caw can do
 
-Claude Code learns these features by itself, so you can ask for them in the chat. Each one also has a `caw` command.
+Claude Code learns these features by itself, so you can ask for them in the chat. Most also have a `caw` command.
 
 - **Reminders and recurring tasks.** Ask "every weekday at 9, summarize my open pull requests", and Caw posts the result on schedule. Use `caw schedule add`, `caw schedule list`, and `caw schedule remove` to manage schedules yourself.
-- **Memory.** Ask Caw to remember something, and it keeps a short note for this conversation or for all of them. Caw loads pinned notes whenever a conversation starts. Run `caw memory export` to save all notes as Markdown.
-- **Profiles.** A profile sets the model, the effort level, the working folder, and environment variables for Claude Code. Create one with `caw profile add`, then use it in a conversation with `caw conversation set --profile <name>`.
+- **Agents.** An agent has a name, a job and its own memory and working folder. Create one with `caw agent add <name> --purpose "<its job>"`, then point a channel at it with `caw conversation set --agent <id>`. Several channels can share one agent. A channel you never set up gets an agent of its own.
+- **Memory.** Ask Caw to remember something, and it keeps one page per person, project or topic, for this agent or for all of them. Pinned pages and a list of the other page titles load whenever a conversation starts. Run `caw memory export` to save every page as Markdown.
+- **Transcript.** Caw records every message to and from an agent, so it can search what was said months ago, after its chat context has dropped it.
+- **Dreaming.** Once a day, each agent that had new messages reviews its transcript and tidies its memory: it merges duplicate pages, corrects facts that changed and forgets stale ones. Nothing is posted. Run `caw dream run` to do it now.
+- **Web chat.** The `web` plugin serves a local HTTP API with one continuous chat per agent, for a custom app. Run `caw web` to print its address and access token.
+- **Profiles.** A profile sets the model, the effort level, the working folder, and environment variables for Claude Code. Create one with `caw profile add`, then give it to an agent with `caw agent set --profile <name>`.
 
-Each channel and each DM gets its own working folder in `~/.caw/conversations/`, and its threads share that folder. A profile can set a different folder.
+Each agent gets its own working folder in `~/.caw/agents/`, and its `CLAUDE.md` holds the agent's job. Threads share their channel's folder. A profile can set a different folder.
 
 ## Manage the daemon
 

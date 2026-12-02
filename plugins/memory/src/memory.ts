@@ -1,14 +1,14 @@
 import { Schema } from "effect";
-import { ConversationId } from "@gloaming/caw-plugin-sdk/ids";
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 
 export const MemoryId = Schema.Int.pipe(Schema.brand("MemoryId"));
 
 export type MemoryId = typeof MemoryId.Type;
 
-/** A Memory belongs to every Conversation, or to one top-level Conversation and its threads. */
+/** A Memory belongs to every Agent, or to one Agent and every Conversation bound to it. */
 export const MemoryScope = Schema.TaggedUnion({
   Global: {},
-  Conversation: { conversationId: ConversationId },
+  Agent: { agentId: AgentId },
 });
 
 export type MemoryScope = typeof MemoryScope.Type;
@@ -26,14 +26,15 @@ export class Memory extends Schema.Class<Memory, { readonly brand: unique symbol
 /** Hard caps (ADR 0003). Saves past them are rejected; nothing is evicted. */
 export const memoriesPerScope = 100;
 
-export const maxBodyLength = 1000;
+/** One page about a person, project or topic. */
+export const maxBodyLength = 8000;
 
 export const maxTitleLength = 100;
 
 export const scopeLabel = (scope: MemoryScope): string =>
   MemoryScope.match(scope, {
     Global: () => "global",
-    Conversation: () => "conversation",
+    Agent: () => "agent",
   });
 
 export class MemoryNotFound extends Schema.TaggedError<

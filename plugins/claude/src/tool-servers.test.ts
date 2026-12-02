@@ -1,12 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Schema } from "effect";
-import { ConversationId, PluginName, SessionId } from "@gloaming/caw-plugin-sdk/ids";
+import { SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
+import { AgentId, ConversationId, PluginName, SessionId } from "@gloaming/caw-plugin-sdk/ids";
 import { makeTool } from "@gloaming/caw-plugin-sdk/tool";
 import { toolServers } from "./tool-servers.ts";
 
 const context = {
-  conversationId: ConversationId.make("c-1"),
-  rootConversationId: ConversationId.make("c-1"),
+  owner: SessionOwner.cases.Conversation.make({ conversationId: ConversationId.make("c-1") }),
+  agentId: AgentId.make("a-1"),
   sessionId: SessionId.make("s-1"),
 };
 

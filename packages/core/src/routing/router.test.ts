@@ -1,8 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
+import { SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { HarnessError, HarnessEvent, SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { ChannelName, ExternalConversationId, ProfileName } from "@gloaming/caw-plugin-sdk/ids";
-import { Effect, Layer, Option, Queue, Ref } from "effect";
+import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
+import { Effect, Fiber, Layer, Option, Queue, Ref, Stream } from "effect";
+import { EventBus } from "../events/event-bus.ts";
+import { CawHome } from "../home/caw-home.ts";
+import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
 import { Sessions } from "../store/sessions.ts";
 import { makeFakeChannel } from "../testing/fake-channel.ts";
@@ -82,10 +87,37 @@ describe("Router", () => {
       expect(session.request.start._tag).toBe("New");
       expect(session.request.env["CAW_SESSION_ID"]).toBe(session.request.sessionId);
       expect(session.request.env["FROM_ENV"]).toBe("1");
-      expect(session.request.rootConversationId).not.toBe(session.request.conversationId);
+      expect(session.request.owner).toEqual(
+        SessionOwner.cases.Conversation.make({
+          conversationId: (yield* conversationOf("thread-m1")).id,
+        }),
+      );
       expect(yield* inputsOf(session)).toEqual([
         expect.stringContaining('<message id="m1" sender="Ada"'),
       ]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("gives a new Room one Agent, shared by its threads, whose Workspace is the cwd", () =>
+    Effect.gen(function* () {
+      const { channel, sessionAt, sentCount } = yield* setup;
+      const home = yield* CawHome;
+
+      yield* channel.say(message("room", "m1", "hello"));
+      yield* sentCount(1);
+      yield* channel.say(message("thread-m1", "m2", "more", thread("room")));
+      yield* sentCount(2);
+
+      const room = yield* conversationOf("room");
+      const roomThread = yield* conversationOf("thread-m1");
+      const agents = yield* Agents.use((all) => all.list);
+      const session = yield* sessionAt(0);
+
+      expect(agents.map((agent) => [agent.id, agent.name])).toEqual([[room.agentId, "fake room"]]);
+      expect(roomThread.agentId).toBe(room.agentId);
+      expect(session.request.agentId).toBe(room.agentId);
+      expect(session.request.cwd).toBe(home.workspace(room.agentId));
+      expect(session.request.env["CAW_AGENT_ID"]).toBe(room.agentId);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
@@ -138,7 +170,7 @@ describe("Router", () => {
 
       expect(yield* Ref.get(channel.threads)).toEqual([]);
       expect(fork.request.start).toEqual(SessionStart.Fork({ cursor: main.request.sessionId }));
-      expect(fork.request.rootConversationId).toBe(roomConversation.id);
+      expect(fork.request.agentId).toBe(roomConversation.agentId);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
@@ -236,10 +268,10 @@ describe("Router", () => {
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
-  it.effect("starts a new Session when the Conversation's profile changes", () =>
+  it.effect("starts a new Session when the Agent's profile changes", () =>
     Effect.gen(function* () {
       const { channel, harness, sentCount, sessionCount, sessionAt } = yield* setup;
-      const conversations = yield* Conversations;
+      const agents = yield* Agents;
       const sessions = yield* Sessions;
 
       yield* channel.say(message("dm", "m1", "one", dm));
@@ -248,7 +280,7 @@ describe("Router", () => {
       const conversation = yield* conversationOf("dm");
       const first = Option.getOrThrow(yield* sessions.current(conversation.id));
 
-      yield* conversations.setProfile(conversation.id, Option.some(ProfileName.make("work")));
+      yield* agents.setProfile(conversation.agentId, Option.some(ProfileName.make("work")));
       yield* channel.say(message("dm", "m2", "two", dm));
       yield* sessionCount(2);
 
@@ -277,6 +309,14 @@ describe("Router", () => {
         ConversationPlace.Room(),
       );
 
+      const bus = yield* EventBus;
+
+      const delivered = yield* bus.events.pipe(
+        Stream.filter(CawEvent.$is("TaskDelivered")),
+        Stream.runHead,
+        Effect.forkChild({ startImmediately: true }),
+      );
+
       yield* router.deliverTask(roomConversation.id, "Water the plants");
       yield* sessionCount(1);
       yield* inputCount(0, 1);
@@ -295,6 +335,14 @@ describe("Router", () => {
           /^<context timezone="Europe\/Warsaw"\/>\n<task current_time="[^"]+">Water the plants<\/task>$/,
         ),
       ]);
+      expect(yield* Fiber.join(delivered)).toEqual(
+        Option.some(
+          CawEvent.TaskDelivered({
+            conversationId: (yield* conversationOf("thread-sent-1")).id,
+            prompt: "Water the plants",
+          }),
+        ),
+      );
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 });

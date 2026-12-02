@@ -2,11 +2,19 @@ import type { Effect, Layer, Option, PubSub, Scope, Stream } from "effect";
 import { Context, Schema } from "effect";
 import type { SqliteClient } from "@effect/sql-sqlite-bun";
 import type { SqlClient, SqlError } from "effect/sql";
+import type { Agent } from "./agent.ts";
 import type { Channel } from "./channel.ts";
 import type { Conversation } from "./conversation.ts";
 import type { CawEvent } from "./events.ts";
-import type { Harness } from "./harness.ts";
-import type { ConversationId, PluginName, ProfileName } from "./ids.ts";
+import type { Harness, HarnessError } from "./harness.ts";
+import type {
+  AgentId,
+  ChannelName,
+  ConversationId,
+  ExternalConversationId,
+  PluginName,
+  ProfileName,
+} from "./ids.ts";
 import type { Interceptor } from "./interceptors.ts";
 import type { Profile } from "./profile.ts";
 import type { PluginSetup } from "./setup.ts";
@@ -65,6 +73,18 @@ export class ConversationNotFound extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ConversationNotFound", { conversationId: Schema.String }) {}
 
+export class AgentNotFound extends Schema.TaggedError<
+  AgentNotFound,
+  { readonly brand: unique symbol }
+>()("AgentNotFound", { agentId: Schema.String }) {}
+
+/** What `createAgent` needs; the Agent starts on the `default` profile. */
+export interface NewAgent {
+  readonly name: Agent["name"];
+  /** Written to the Workspace's `CLAUDE.md`. */
+  readonly purpose: Option.Option<string>;
+}
+
 /**
  * Core's services for Plugins. Every `register*` lasts for the calling scope:
  * a Plugin's registrations disappear when the Plugin is disabled.
@@ -86,6 +106,21 @@ export class Caw extends Context.Service<
     readonly conversation: (
       id: ConversationId,
     ) => Effect.Effect<Conversation, ConversationNotFound>;
+    /** Every Agent, ordered by name. */
+    readonly agents: Effect.Effect<ReadonlyArray<Agent>>;
+    readonly agent: (id: AgentId) => Effect.Effect<Agent, AgentNotFound>;
+    /** Adds an Agent, as `caw agent add` does. */
+    readonly createAgent: (agent: NewAgent) => Effect.Effect<Agent>;
+    /**
+     * Finds or creates the top-level, `inline` Conversation at a Channel place
+     * and binds it to the Agent. Rebinding it from another Agent closes its
+     * Sessions, as `caw conversation set --agent` does.
+     */
+    readonly bindConversation: (
+      channel: ChannelName,
+      externalId: ExternalConversationId,
+      agentId: AgentId,
+    ) => Effect.Effect<Conversation, AgentNotFound>;
     /** Posts a message to a Conversation outside any Turn. */
     readonly send: (
       conversationId: ConversationId,
@@ -99,6 +134,16 @@ export class Caw extends Context.Service<
       conversationId: ConversationId,
       prompt: string,
     ) => Effect.Effect<void, ConversationNotFound>;
+    /**
+     * Runs one Background Turn: the Agent works on `prompt` in a fresh
+     * Session, with its Workspace, profile, Memory and tools, and the Turn's
+     * text comes back here. Nothing is posted to any Channel, and no
+     * Conversation's Session changes.
+     */
+    readonly runBackgroundTurn: (
+      agentId: AgentId,
+      prompt: string,
+    ) => Effect.Effect<string, HarnessError | AgentNotFound>;
   }
 >()("@gloaming/caw-plugin-sdk/Caw") {}
 

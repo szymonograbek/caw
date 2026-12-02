@@ -1,5 +1,6 @@
 import type { Effect } from "effect";
 import { Data } from "effect";
+import type { Agent } from "./agent.ts";
 import type { ChannelMessage } from "./channel.ts";
 import type { Conversation, Session } from "./conversation.ts";
 import type { ToolCallDecision, ToolCallRequest } from "./harness.ts";
@@ -18,9 +19,8 @@ export type InboundDecision = Data.TaggedEnum<{
 export const InboundDecision = Data.taggedEnum<InboundDecision>();
 
 export interface SessionOpeningContext {
-  readonly conversation: Conversation;
-  /** The top-level Conversation (equals `conversation` outside threads). */
-  readonly root: Conversation;
+  /** The Agent the Session works for; `session.owner` says whether a Conversation or a Background Turn. */
+  readonly agent: Agent;
   readonly session: Session;
   readonly profile: Profile;
 }
