@@ -12,7 +12,9 @@
     "./rpc-client": "./src/rpc/rpc-client.ts",
     "./guide": "./src/guide/guide.ts",
     "./offline-host": "./src/plugins/offline-host.ts",
-    "./plugin-state": "./src/plugins/plugin-state.ts"
+    "./plugin-state": "./src/plugins/plugin-state.ts",
+    "./testing/test-daemon": "./src/testing/test-daemon.ts",
+    "./testing/fake-harness": "./src/testing/fake-harness.ts"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.4",

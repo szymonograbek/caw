@@ -6,8 +6,8 @@ import { CliCommandError } from "@gloaming/caw-plugin-sdk/plugin";
 import { defaultProfileName } from "@gloaming/caw-plugin-sdk/profile";
 import { Console, Effect, Option } from "effect";
 import { Command, Flag } from "effect/cli";
+import { AgentControl } from "../agents/agent-control.ts";
 import { ConversationPlaces } from "../routing/conversation-places.ts";
-import { SessionPool } from "../sessions/session-pool.ts";
 import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
 import { Sessions } from "../store/sessions.ts";
@@ -29,7 +29,7 @@ export const conversationCommand = Effect.gen(function* () {
   const agents = yield* Agents;
   const places = yield* ConversationPlaces;
   const sessions = yield* Sessions;
-  const pool = yield* SessionPool;
+  const control = yield* AgentControl;
 
   /** The named Conversation, or the one the invoking Session runs in. */
   const resolve = Effect.fn("ConversationCommand.resolve")(function* (
@@ -61,29 +61,14 @@ export const conversationCommand = Effect.gen(function* () {
     return found.value;
   });
 
-  /**
-   * A Session's cwd and Memory belong to the Agent it opened under, so
-   * rebinding closes the current Sessions; each Conversation's next message
-   * starts a new one.
-   */
   const bind = Effect.fn("ConversationCommand.bind")(function* (root: Conversation, id: AgentId) {
-    const agent = yield* agents.get(id);
+    const agent = yield* control
+      .rebind(root, id)
+      .pipe(
+        Effect.catchTag("AgentNotFound", () => failWith(`No agent ${id}. Run \`caw agent list\`.`)),
+      );
 
-    if (Option.isNone(agent)) {
-      return yield* failWith(`No agent ${id}. Run \`caw agent list\`.`);
-    }
-
-    yield* conversations.bindAgent(root.id, id);
-
-    for (const conversation of yield* conversations.withThreads(root.id)) {
-      const current = yield* sessions.current(conversation.id);
-
-      if (Option.isSome(current)) {
-        yield* pool.close(current.value.session.id, "reset");
-      }
-    }
-
-    return `Conversation ${root.id} and its threads are now bound to agent ${id} (${agent.value.name}); their next message starts a new Session.`;
+    return `Conversation ${root.id} and its threads are now bound to agent ${id} (${agent.name}); their next message starts a new Session.`;
   });
 
   const set = Command.make(

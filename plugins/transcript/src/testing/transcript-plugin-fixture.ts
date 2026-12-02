@@ -104,6 +104,10 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
           Effect.mapError(() => new ConversationNotFound({ conversationId: id })),
         ),
       send: () => unused,
+      agents: unused,
+      agent: () => unused,
+      createAgent: () => unused,
+      bindConversation: () => unused,
       deliverTask: () => unused,
     });
 

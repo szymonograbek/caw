@@ -41,6 +41,10 @@ export const startPlugin = Effect.gen(function* () {
     bus: yield* PubSub.unbounded<PluginMessage>(),
     conversation: () => unused,
     send: () => unused,
+    agents: unused,
+    agent: () => unused,
+    createAgent: () => unused,
+    bindConversation: () => unused,
     deliverTask: () => unused,
   });
 

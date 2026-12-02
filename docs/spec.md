@@ -146,6 +146,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 - **Services from Context**:
   - registration of `tool`, `channel`, `harness`, `cliCommand`, `guidePage`, and `skillDir`;
   - `send(conversation, message)`;
+  - `agents`, `agent(id)`, `createAgent({ name, purpose })` (as `caw agent add`) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
   - `store`;
   - an inter-plugin event bus.
 - **No guard rails** beyond typing; plugins may break things.
@@ -241,6 +242,23 @@ The Claude Agent SDK Harness (see above).
 - A Schedule is a cron expression or a one-off time, plus a target Conversation and a prompt. It is created via `caw schedule add` (by the user or the agent).
 - When it fires, it is delivered as a `<task>` message following the Conversation's Reply mode: a new thread when `threaded`, the main Session when `inline`.
 - Missed runs: at most one catch-up per Schedule, and only if the missed run was due within the last 24h.
+
+### web
+
+- A Channel for a custom UI: a JSON API served on `127.0.0.1`. Port from the plugin's `port` setting; `0` (default) picks a free port at each start.
+- Each Agent has one web chat: a `Direct` place with `externalId = agentId`, so it is always `inline` and never opens threads.
+- Auth: a bearer token, generated on first start and kept in the plugin's key-value store. A request without it gets 401. `caw web` prints the URL and the token.
+- Messages live in `plugin_web_messages` (`agent_id`, `seq` per Agent, `role` `person | agent`, `text`, `at`, `channel_message_id`); `history()` reads them, so lost-Session recovery works.
+- Markup is Markdown. Reactions are not kept.
+
+  | Route | Does |
+  |---|---|
+  | `GET /agents` | `[{ id, name }]` |
+  | `POST /agents {name, purpose?}` | `createAgent`, then binds its web chat |
+  | `GET /agents/:id/messages?after=<seq>&limit=<n>` | stored messages, oldest first |
+  | `POST /agents/:id/messages {text}` | stores the person's message (author from the `person` setting, default `you`) and delivers it |
+  | `POST /agents/:id/new`, `/stop` | `/new`, `/stop`; answers `{ text }` |
+  | `GET /agents/:id/stream` | Server-Sent Events: `Message`, `Typing`, `ToolCall` |
 
 ## Workspace
 

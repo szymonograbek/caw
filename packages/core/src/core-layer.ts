@@ -1,4 +1,5 @@
 import { Effect, Layer } from "effect";
+import { AgentControl } from "./agents/agent-control.ts";
 import { EventBus } from "./events/event-bus.ts";
 import { HostFiles } from "./home/host-files.ts";
 import { CawHome } from "./home/caw-home.ts";
@@ -54,7 +55,7 @@ const sessions = SessionPool.layer.pipe(
   Layer.provideMerge(Layer.mergeAll(SessionLinks.layer, SessionRecovery.layer)),
 );
 
-const routing = Router.layer.pipe(
+const routing = Layer.mergeAll(Router.layer, AgentControl.layer).pipe(
   Layer.provideMerge(
     Layer.mergeAll(ConversationPlaces.layer, Attachments.layer, SessionRouting.layer),
   ),

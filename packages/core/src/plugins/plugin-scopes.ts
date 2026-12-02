@@ -3,11 +3,13 @@ import type { Channel } from "@gloaming/caw-plugin-sdk/channel";
 import type { ConversationId, PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import type { PluginServices } from "@gloaming/caw-plugin-sdk/plugin";
 import { ConversationNotFound, Caw, PluginContext } from "@gloaming/caw-plugin-sdk/plugin";
+import { AgentControl } from "../agents/agent-control.ts";
 import type { Scope } from "effect";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { EventBus } from "../events/event-bus.ts";
 import { Router } from "../routing/router.ts";
+import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
 import { PluginKv } from "../store/plugin-kv.ts";
 import { runPluginMigrations } from "../store/migrations.ts";
@@ -34,6 +36,8 @@ export class PluginScopes extends Context.Service<
       const router = yield* Router;
       const bus = yield* EventBus;
       const conversations = yield* Conversations;
+      const agents = yield* Agents;
+      const control = yield* AgentControl;
       const kv = yield* PluginKv;
       const sql = yield* SqlClient.SqlClient;
       const sqlite = yield* SqliteClient.SqliteClient;
@@ -61,6 +65,12 @@ export class PluginScopes extends Context.Service<
           events: bus.events,
           bus: bus.pluginMessages,
           conversation,
+          agents: agents.list,
+          agent: control.find,
+          // A Channel cannot recover from a Workspace it cannot write, so that fails as a defect.
+          createAgent: ({ name, purpose }) =>
+            control.create({ name, purpose, profile: Option.none() }).pipe(Effect.orDie),
+          bindConversation: control.bindDirect,
           send: router.send,
           deliverTask: router.deliverTask,
         });

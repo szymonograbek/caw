@@ -5,6 +5,7 @@ import memory from "@caw/plugin-memory";
 import profiles from "@caw/plugin-profiles";
 import scheduler from "@caw/plugin-scheduler";
 import transcript from "@caw/plugin-transcript";
+import web from "@caw/plugin-web";
 
 /** The Plugins that ship with Caw, in their default Plugin order. */
 export const builtins = [
@@ -14,4 +15,5 @@ export const builtins = [
   fromDefinition(transcript),
   fromDefinition(scheduler),
   fromDefinition(profiles),
+  fromDefinition(web),
 ];

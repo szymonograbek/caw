@@ -15,9 +15,13 @@ import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
 import { newAgentId, newConversationId } from "../store/new-ids.ts";
 
-/** Where a new Conversation sits: top-level with an Agent of its own, or a thread under `parent`. */
+/**
+ * Where a new Conversation sits: top-level with an Agent of its own,
+ * top-level and inline bound to an existing Agent, or a thread under `parent`.
+ */
 type Placement = Data.TaggedEnum<{
   TopLevel: { readonly replyMode: ReplyMode };
+  BoundDirect: { readonly agentId: AgentId };
   Thread: { readonly parent: Conversation };
 }>;
 
@@ -43,6 +47,16 @@ export class ConversationPlaces extends Context.Service<
       channel: ChannelName,
       externalId: ExternalConversationId,
       place: ConversationPlace,
+    ) => Effect.Effect<Conversation>;
+    /**
+     * Like `resolve` for a Direct place, except that a new Conversation is
+     * bound to `agentId` instead of an Agent of its own. An existing one keeps
+     * its binding.
+     */
+    readonly resolveDirect: (
+      channel: ChannelName,
+      externalId: ExternalConversationId,
+      agentId: AgentId,
     ) => Effect.Effect<Conversation>;
     /** The top-level Conversation, whose Reply mode its threads follow. */
     readonly root: (conversation: Conversation) => Effect.Effect<Conversation>;
@@ -89,6 +103,8 @@ export class ConversationPlaces extends Context.Service<
               agentId,
               replyMode,
             })),
+          BoundDirect: ({ agentId }) =>
+            Effect.succeed<Binding>({ parentId: Option.none(), agentId, replyMode: "inline" }),
           Thread: ({ parent }) =>
             Effect.succeed<Binding>({
               parentId: Option.some(parent.id),
@@ -139,7 +155,14 @@ export class ConversationPlaces extends Context.Service<
             ),
         });
 
-      return { resolve, root };
+      const resolveDirect = (
+        channel: ChannelName,
+        externalId: ExternalConversationId,
+        agentId: AgentId,
+      ): Effect.Effect<Conversation> =>
+        findOrCreate(channel, externalId, Placement.BoundDirect({ agentId }));
+
+      return { resolve, resolveDirect, root };
     }),
   );
 }

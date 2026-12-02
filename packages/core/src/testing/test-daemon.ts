@@ -19,8 +19,10 @@ import { DaemonConfig } from "../home/daemon-config.ts";
 import { DaemonEnvironment } from "../home/daemon-environment.ts";
 import { HostFiles } from "../home/host-files.ts";
 import { CawHome } from "../home/caw-home.ts";
+import type { LoadedPlugin } from "../plugins/loaded-plugin.ts";
 import { fromDefinition } from "../plugins/loaded-plugin.ts";
 import { PluginHost } from "../plugins/plugin-host.ts";
+import { Registry } from "../plugins/registry.ts";
 import type { FakeChannel } from "./fake-channel.ts";
 import type { FakeHarness } from "./fake-harness.ts";
 
@@ -56,8 +58,8 @@ export const testCoreLayer = (home: string, config: typeof testConfig = testConf
     ),
   );
 
-/** A built-in Plugin that registers the fake Channel and Harness, and serves every profile name. */
-const fakePlugin = (channel: FakeChannel, harness: FakeHarness) =>
+/** A built-in Plugin that registers the fake Harness and Channel, if any, and serves every profile name. */
+const fakePlugin = (harness: FakeHarness, channel: Option.Option<FakeChannel>) =>
   fromDefinition(
     definePlugin({
       name: PluginName.make("fake"),
@@ -84,14 +86,31 @@ const fakePlugin = (channel: FakeChannel, harness: FakeHarness) =>
                 }),
               ),
             );
-            yield* caw.registerChannel(channel.channel);
+            yield* Option.match(channel, {
+              onNone: () => Effect.void,
+              onSome: (fake) => caw.registerChannel(fake.channel),
+            });
           }),
         ),
     }),
   );
 
 export const startPlugins = (channel: FakeChannel, harness: FakeHarness) =>
-  PluginHost.use((host) => host.start([fakePlugin(channel, harness)]));
+  PluginHost.use((host) => host.start([fakePlugin(harness, Option.some(channel))]));
+
+/** Starts the fake Harness, then `plugins`, such as a Channel Plugin under test. */
+export const startHarnessWith = (harness: FakeHarness, plugins: ReadonlyArray<LoadedPlugin>) =>
+  PluginHost.use((host) => host.start([fakePlugin(harness, Option.none()), ...plugins]));
+
+/** Runs `caw <name> ...args` with the command a Plugin registered, outside any Session. */
+export const runCliCommand = (name: string, args: ReadonlyArray<string> = []) =>
+  Effect.flatMap(
+    Registry.use((registry) => registry.cliCommand(name)),
+    Option.match({
+      onNone: () => Effect.die(`No command ${name}`),
+      onSome: (command) => command.run(args, { conversationId: Option.none(), cwd: "/" }),
+    }),
+  );
 
 /** Waits, on the real clock, until `check` holds (2 s at most). */
 export const eventually = <E, R>(check: Effect.Effect<boolean, E, R>) =>

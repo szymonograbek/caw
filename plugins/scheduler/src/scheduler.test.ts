@@ -67,6 +67,10 @@ const startPlugin = (core: Core) =>
       events: Stream.empty,
       bus: yield* PubSub.unbounded<PluginMessage>(),
       conversation: known,
+      agents: unused,
+      agent: () => unused,
+      createAgent: () => unused,
+      bindConversation: () => unused,
       send: () => unused,
       deliverTask: (conversationId, prompt) =>
         known(conversationId).pipe(

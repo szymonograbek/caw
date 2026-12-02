@@ -295,6 +295,7 @@ describe("caw install", () => {
         { name: "transcript", enabled: 0 },
         { name: "scheduler", enabled: 0 },
         { name: "profiles", enabled: 1 },
+        { name: "web", enabled: 0 },
       ]);
 
       const contents = yield* Effect.promise(() => Fs.readFile(plist, "utf8"));
