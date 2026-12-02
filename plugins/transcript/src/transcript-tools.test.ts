@@ -35,14 +35,14 @@ describe("transcript", () => {
       yield* recorded(agentA, 4);
       yield* recorded(agentB, 1);
 
-      const read = yield* call(inConversation(web))("transcript_read", { fromSeq: 1 });
+      const read = yield* call(inConversation(web))("transcript_read", { from: 1 });
 
       const fromThree = yield* call(inConversation(web))("transcript_read", {
-        fromSeq: 3,
+        from: 3,
         count: 1,
       });
 
-      const pastTheEnd = yield* call(inConversation(web))("transcript_read", { fromSeq: 9 });
+      const pastTheEnd = yield* call(inConversation(web))("transcript_read", { from: 9 });
 
       expect(read).toBe(
         [
@@ -69,7 +69,7 @@ describe("transcript", () => {
       expect(yield* tool("transcript_search", { query: "vault code" })).toBe(
         "Nothing in the transcript matches.",
       );
-      expect(yield* tool("transcript_read", { fromSeq: 1 })).toBe(
+      expect(yield* tool("transcript_read", { from: 1 })).toBe(
         "The transcript has no entries from #1 on.",
       );
       expect(yield* call(inConversation(elsewhere))("transcript_search", { query: "vault" })).toBe(
@@ -147,7 +147,37 @@ describe("transcript", () => {
 
       expect(lineCount(yield* tool("transcript_search", { query: "kettle" }))).toBe(10);
       expect(lineCount(yield* tool("transcript_search", { query: "kettle", limit: 3 }))).toBe(3);
-      expect(lineCount(yield* tool("transcript_read", { fromSeq: 1 }))).toBe(20);
+      expect(lineCount(yield* tool("transcript_read", { from: 1 }))).toBe(20);
+    }).pipe(Effect.provide(sqlite)),
+  );
+
+  it.effect("reads from the first entry at or after an ISO time", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-20T08:00:00Z")));
+      const { call, publish, recorded } = yield* startPlugin([discord]);
+      const tool = call(inConversation(discord));
+
+      yield* publish(said(discord, "Ada", "My favorite color is blue"));
+      yield* recorded(agentA, 1);
+      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-20T09:00:00Z")));
+      yield* publish(said(discord, "Ada", "It is green now"), replied(discord, "Noted."));
+      yield* recorded(agentA, 3);
+
+      expect(yield* tool("transcript_read", { from: "2026-11-20T08:30:00Z" })).toBe(
+        ["#2 2026-11-20 09:00 Ada: It is green now", "#3 2026-11-20 09:00 agent: Noted."].join(
+          "\n",
+        ),
+      );
+      expect(yield* tool("transcript_read", { from: "2026-11-20T09:00:00Z", count: 1 })).toBe(
+        "#2 2026-11-20 09:00 Ada: It is green now",
+      );
+      expect(yield* tool("transcript_read", { from: "2026-11-20T09:30:00Z" })).toBe(
+        "The transcript has no entries since 2026-11-20T09:30:00.000Z.",
+      );
+
+      const unreadable = yield* Effect.flip(tool("transcript_read", { from: "yesterday" }));
+
+      expect(unreadable.message).toContain("Invalid input");
     }).pipe(Effect.provide(sqlite)),
   );
 });

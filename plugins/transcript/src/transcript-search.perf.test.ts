@@ -90,7 +90,7 @@ describe("transcript_search bench", () => {
           95,
         );
 
-        expect(yield* search("transcript_read", { fromSeq: entries, count: 1 })).toMatch(
+        expect(yield* search("transcript_read", { from: entries, count: 1 })).toMatch(
           new RegExp(`^#${entries} `),
         );
         expect(p95, `transcript_search p95: ${p95.toFixed(2)} ms`).toBeLessThan(p95Budget);

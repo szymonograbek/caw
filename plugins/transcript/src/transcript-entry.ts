@@ -7,6 +7,15 @@ export const TranscriptSeq = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).
 
 export type TranscriptSeq = typeof TranscriptSeq.Type;
 
+/** Where reading starts: an entry's seq, or the first entry at or after a time. */
+export const TranscriptStart = Schema.Union([TranscriptSeq, Schema.DateTimeUtcFromString]);
+
+export type TranscriptStart = typeof TranscriptStart.Type;
+
+/** `from #<seq> on` or `since <ISO time>`. */
+export const describeStart = (start: TranscriptStart): string =>
+  DateTime.isDateTime(start) ? `since ${DateTime.formatIso(start)}` : `from #${start} on`;
+
 /** What was said: a person's message, the agent's reply, or a scheduled task's prompt. */
 export const EntryKind = Schema.Literals(["message", "reply", "task"]);
 

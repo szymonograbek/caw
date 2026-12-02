@@ -13,8 +13,9 @@ the Transcript.
 Tools:
   transcript_search  Full-text search, best match first (query, optional limit
                      up to 20). Entries with the exact phrase rank first.
-  transcript_read    Entries in order with full text (fromSeq, optional count up
-                     to 50); use it to read around a search hit.
+  transcript_read    Entries in order with full text (from: a #seq, or an ISO
+                     time to start at the first entry since then; optional
+                     count up to 50); use it to read around a search hit.
 
 Each line reads \`#<seq> <YYYY-MM-DD HH:mm> <author>: <text>\`. Times are UTC.
 The author is the person's name, \`agent\` for your replies and \`schedule\` for

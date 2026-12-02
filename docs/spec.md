@@ -9,7 +9,7 @@ A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent 
 ## Architecture
 
 - **Core**: daemon lifecycle, Channel and Harness interfaces, sqlite store, routing, plugin SDK (Events + Interceptors), CLI RPC, Guide.
-- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `scheduler`, `profiles`.
+- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `profiles`, `web`.
 - **Repo**: Bun workspaces monorepo.
   - `packages/sdk` — public plugin API (types, Event union, Interceptor types, services). The only thing plugins import.
   - `packages/core` — daemon, store, routing, RPC.
@@ -206,6 +206,7 @@ Core keeps no event log, projection, or message table: the Channel is the histor
   - `conversation set | show`
   - `schedule add | list | remove`
   - `memory export`
+  - `dream run | status`
 - Logs are structured JSON in `~/.caw/logs/caw.log`. No telemetry.
 
 ## Built-in plugins
@@ -244,9 +245,19 @@ The Claude Agent SDK Harness (see above).
 - The Transcript is everything said in an Agent's Conversations: people's messages (`MessageReceived`), the agent's replies (`ReplySent`) and scheduled tasks (`TaskDelivered`, published by core when it delivers one).
 - Rows in `plugin_transcript_entries`: agent_id, seq, conversation_id, kind (`message | reply | task`), author (the person's name, `agent`, or `schedule`), text, at. Seq runs 1, 2, 3… per Agent with no gaps, across all its Conversations.
 - An FTS5 index over the text, kept in sync by a trigger.
-- Tools: `transcript_search(query, limit ≤ 20)`, best bm25 match first, an exact phrase above scattered words; `transcript_read(fromSeq, count ≤ 50)`, full text in order. Both see only the calling Agent's entries.
+- Tools: `transcript_search(query, limit ≤ 20)`, best bm25 match first, an exact phrase above scattered words; `transcript_read(from, count ≤ 50)`, full text in order, where `from` is a seq or an ISO 8601 time (the first entry at or after it). Both see only the calling Agent's entries.
 - The query is reduced to its words, so FTS syntax is searched as text and never fails to parse.
 - The Guide page `transcript` tells the agent to search before saying it does not remember something said earlier. Nothing is added at `SessionOpening`.
+
+### dream
+
+- A Dream is a Background Turn that tidies one Agent's Memories from its Transcript, so the chat Session spends no context on it.
+- Its fixed prompt tells the agent to read the Transcript since its last Dream began (`transcript_read` with that time, or from seq 1 before the first), compare it with its Memories, then merge duplicates, correct what the Transcript contradicts, forget what is stale, keep one Memory per person, project or topic, pin only what every Conversation needs within the pin budget, and end with a short summary of the changes.
+- Activity is a `MessageReceived`, `ReplySent` or `TaskDelivered` in one of the Agent's Conversations. The plugin's key-value store keeps each Agent's latest activity and the time its last successful Dream began; a Dream's own Turn posts nothing, so it is never activity.
+- Every hour the plugin runs a Dream, one Agent after another, for each Agent with activity after its last Dream began (or any activity before its first) whose last Dream began at least `everyHours` ago (default 24). `enabled=false` stops this; `caw dream run` still works.
+- At most one Dream runs per Agent: a manual run during one fails with "already dreaming" and the schedule skips the Agent.
+- The time is stored only after the Dream succeeds, and it is the time the Dream began, so what is said during a Dream makes the next one due.
+- `caw dream run [--agent <id>]` (default: the Agent of `CAW_CONVERSATION_ID`) runs one now and prints its summary. `caw dream status` lists each Agent's last Dream and last activity.
 
 ### scheduler
 

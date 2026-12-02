@@ -11,6 +11,7 @@
     "@caw/core": "workspace:*",
     "@caw/plugin-claude": "workspace:*",
     "@caw/plugin-discord": "workspace:*",
+    "@caw/plugin-dream": "workspace:*",
     "@caw/plugin-memory": "workspace:*",
     "@caw/plugin-profiles": "workspace:*",
     "@caw/plugin-scheduler": "workspace:*",

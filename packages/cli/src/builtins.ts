@@ -1,6 +1,7 @@
 import { fromDefinition } from "@caw/core/loaded-plugin";
 import claude from "@caw/plugin-claude";
 import discord from "@caw/plugin-discord";
+import dream from "@caw/plugin-dream";
 import memory from "@caw/plugin-memory";
 import profiles from "@caw/plugin-profiles";
 import scheduler from "@caw/plugin-scheduler";
@@ -16,4 +17,5 @@ export const builtins = [
   fromDefinition(scheduler),
   fromDefinition(profiles),
   fromDefinition(web),
+  fromDefinition(dream),
 ];

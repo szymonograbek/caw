@@ -134,7 +134,7 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
     const recorded = (agent: AgentId, count: number) =>
       eventually(
         call(inConversation(conversationOf(agent, "any")))("transcript_read", {
-          fromSeq: 1,
+          from: 1,
           count: 50,
         }).pipe(
           Effect.map(

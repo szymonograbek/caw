@@ -2,7 +2,7 @@ import { and, asc, eq, gte, sql } from "drizzle-orm";
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-bun";
 import { Array, Clock, Context, DateTime, Effect, Layer } from "effect";
 import type { AgentId, ConversationId } from "@gloaming/caw-plugin-sdk/ids";
-import type { EntryKind, TranscriptLine } from "./transcript-entry.ts";
+import type { EntryKind, TranscriptLine, TranscriptStart } from "./transcript-entry.ts";
 import { TranscriptSeq } from "./transcript-entry.ts";
 import { entriesIndex, entriesTable } from "./transcript-table.ts";
 
@@ -45,7 +45,7 @@ export class TranscriptStore extends Context.Service<
     /** Up to `count` entries from `from` on, in order, with full text. */
     readonly read: (
       agent: AgentId,
-      from: TranscriptSeq,
+      from: TranscriptStart,
       count: number,
     ) => Effect.Effect<ReadonlyArray<TranscriptLine>>;
   }
@@ -87,7 +87,7 @@ export class TranscriptStore extends Context.Service<
       );
 
       const read = Effect.fn("TranscriptStore.read")(
-        (agent: AgentId, from: TranscriptSeq, count: number) =>
+        (agent: AgentId, from: TranscriptStart, count: number) =>
           db
             .select({
               seq: entriesTable.seq,
@@ -96,7 +96,14 @@ export class TranscriptStore extends Context.Service<
               at: entriesTable.at,
             })
             .from(entriesTable)
-            .where(and(eq(entriesTable.agentId, agent), gte(entriesTable.seq, from)))
+            .where(
+              and(
+                eq(entriesTable.agentId, agent),
+                DateTime.isDateTime(from)
+                  ? gte(entriesTable.at, DateTime.toEpochMillis(from))
+                  : gte(entriesTable.seq, from),
+              ),
+            )
             .orderBy(asc(entriesTable.seq))
             .limit(count)
             .pipe(Effect.orDie, Effect.map(Array.map(toLine))),

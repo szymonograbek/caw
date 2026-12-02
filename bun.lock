@@ -28,6 +28,7 @@
         "@caw/core": "workspace:*",
         "@caw/plugin-claude": "workspace:*",
         "@caw/plugin-discord": "workspace:*",
+        "@caw/plugin-dream": "workspace:*",
         "@caw/plugin-memory": "workspace:*",
         "@caw/plugin-profiles": "workspace:*",
         "@caw/plugin-scheduler": "workspace:*",
@@ -87,6 +88,18 @@
         "effect": "4.1.4",
       },
       "devDependencies": {
+        "@effect/vitest": "4.1.4",
+      },
+    },
+    "plugins/dream": {
+      "name": "@caw/plugin-dream",
+      "version": "1.0.1",
+      "dependencies": {
+        "@gloaming/caw-plugin-sdk": "workspace:*",
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@effect/sql-sqlite-bun": "4.1.4",
         "@effect/vitest": "4.1.4",
       },
     },
@@ -186,6 +199,8 @@
     "@caw/plugin-claude": ["@caw/plugin-claude@workspace:plugins/claude"],
 
     "@caw/plugin-discord": ["@caw/plugin-discord@workspace:plugins/discord"],
+
+    "@caw/plugin-dream": ["@caw/plugin-dream@workspace:plugins/dream"],
 
     "@caw/plugin-memory": ["@caw/plugin-memory@workspace:plugins/memory"],
 

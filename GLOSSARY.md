@@ -80,6 +80,10 @@ _Avoid_: Note, fact, knowledge
 Everything said in an Agent's Conversations (people's messages, the agent's replies and scheduled tasks), numbered in one series per Agent and searchable by the agent after compaction has dropped it from context.
 _Avoid_: History, log, chat log
 
+**Dream**:
+An offline Background Turn that reads an Agent's Transcript since its last Dream and rewrites its Memories to match: merging duplicates, correcting what the Transcript contradicts, forgetting what is stale and keeping pins within budget.
+_Avoid_: Consolidation job, reflection, sleep
+
 **Schedule**:
 A recurring or one-off prompt delivered to a Conversation at a set time.
 _Avoid_: Cron, job, task, reminder

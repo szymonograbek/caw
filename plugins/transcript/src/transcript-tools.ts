@@ -3,7 +3,7 @@ import type { Tool } from "@gloaming/caw-plugin-sdk/tool";
 import { makeTool, ToolError } from "@gloaming/caw-plugin-sdk/tool";
 import { toMatchExpression } from "./search-query.ts";
 import type { TranscriptLine } from "./transcript-entry.ts";
-import { formatLine, TranscriptSeq } from "./transcript-entry.ts";
+import { describeStart, formatLine, TranscriptStart } from "./transcript-entry.ts";
 import { TranscriptStore } from "./transcript-store.ts";
 
 const countBetween = (max: number, fallback: number, description: string) =>
@@ -45,18 +45,21 @@ export const transcriptTools = Effect.gen(function* () {
   const read = makeTool({
     name: "transcript_read",
     description:
-      "Read your transcript in order from one entry on, with full text: what came before or after a search hit.",
+      "Read your transcript in order with full text, from one entry or from a moment on: what came before or after a search hit, or everything since a time.",
     parameters: Schema.Struct({
-      fromSeq: TranscriptSeq.annotate({ description: "The first entry's #seq" }),
+      from: TranscriptStart.annotate({
+        description:
+          "Where to start: an entry's #seq (a number), or an ISO 8601 time such as 2026-11-20T08:00:00Z to start at the first entry at or after it",
+      }),
       count: countBetween(50, 20, "How many entries to read, 1 to 50 (default 20)"),
     }),
-    handler: ({ fromSeq, count }, context) =>
+    handler: ({ from, count }, context) =>
       store
-        .read(context.agentId, fromSeq, count)
+        .read(context.agentId, from, count)
         .pipe(
           Effect.map((found) =>
             found.length === 0
-              ? `The transcript has no entries from #${fromSeq} on.`
+              ? `The transcript has no entries ${describeStart(from)}.`
               : lines(found),
           ),
         ),
