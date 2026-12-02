@@ -13,9 +13,8 @@ import {
 import { MemoryStore } from "./memory-store.ts";
 import { pinnedBudget, renderPinned } from "./pinned-memories.ts";
 
-const ScopeParam = Schema.Literals(["global", "conversation"]).annotate({
-  description:
-    "`conversation` (this top-level Conversation and its threads) or `global` (every Conversation)",
+const ScopeParam = Schema.Literals(["global", "agent"]).annotate({
+  description: "`agent` (you, in every Conversation bound to you) or `global` (every Agent)",
 });
 
 const IdParam = MemoryId.annotate({ description: "The Memory's id, as memory_list shows it" });
@@ -23,12 +22,12 @@ const IdParam = MemoryId.annotate({ description: "The Memory's id, as memory_lis
 const toScope = (scope: typeof ScopeParam.Type, context: ToolContext): MemoryScope =>
   scope === "global"
     ? MemoryScope.cases.Global.make({})
-    : MemoryScope.cases.Conversation.make({ conversationId: context.rootConversationId });
+    : MemoryScope.cases.Agent.make({ agentId: context.agentId });
 
 const scopeName = (scope: MemoryScope): string =>
   MemoryScope.match(scope, {
     Global: () => "The global scope",
-    Conversation: () => "This Conversation",
+    Agent: () => "This Agent",
   });
 
 const describeMemory = (memory: Memory): string =>
@@ -52,7 +51,7 @@ const scopeFull = (error: MemoryScopeFull) =>
     message: `${scopeName(error.scope)} already holds ${memoriesPerScope} Memories, the cap. Merge related Memories with memory_update or remove stale ones with memory_forget, then save again.`,
   });
 
-/** The agent's Memory tools. Conversation scope always means the top-level Conversation. */
+/** The agent's Memory tools. Agent scope means the Agent the calling Conversation is bound to. */
 export const memoryTools = Effect.gen(function* () {
   const store = yield* MemoryStore;
 
@@ -84,7 +83,7 @@ export const memoryTools = Effect.gen(function* () {
       body: Schema.OptionFromOptionalKey(Schema.String),
     }),
     handler: ({ id, ...changes }, context) =>
-      store.update(context.rootConversationId, id, changes).pipe(
+      store.update(context.agentId, id, changes).pipe(
         Effect.map((memory) => `Updated ${describeMemory(memory)}.`),
         Effect.catchTags({
           MemoryNotFound: (error) => Effect.fail(notFound(error)),
@@ -98,7 +97,7 @@ export const memoryTools = Effect.gen(function* () {
     description: "Delete a Memory for good.",
     parameters: Schema.Struct({ id: IdParam }),
     handler: ({ id }, context) =>
-      store.forget(context.rootConversationId, id).pipe(
+      store.forget(context.agentId, id).pipe(
         Effect.map(() => `Forgot Memory #${id}.`),
         Effect.catchTag("MemoryNotFound", (error) => Effect.fail(notFound(error))),
       ),
@@ -107,11 +106,11 @@ export const memoryTools = Effect.gen(function* () {
   const list = makeTool({
     name: "memory_list",
     description:
-      "List the ids and titles of every Memory visible here: global ones and this Conversation's.",
+      "List the ids and titles of every Memory visible here: global ones and this Agent's.",
     parameters: Schema.Struct({}),
     handler: (_, context) =>
       store
-        .visible(context.rootConversationId)
+        .visible(context.agentId)
         .pipe(
           Effect.map((memories) =>
             memories.length === 0 ? "No Memories yet." : memories.map(describeMemory).join("\n"),
@@ -124,7 +123,7 @@ export const memoryTools = Effect.gen(function* () {
     description: "Read a Memory's full body.",
     parameters: Schema.Struct({ id: IdParam }),
     handler: ({ id }, context) =>
-      store.read(context.rootConversationId, id).pipe(
+      store.read(context.agentId, id).pipe(
         Effect.map((memory) => `${describeMemory(memory)}\n\n${memory.body}`),
         Effect.catchTag("MemoryNotFound", (error) => Effect.fail(notFound(error))),
       ),
@@ -136,8 +135,8 @@ export const memoryTools = Effect.gen(function* () {
     parameters: Schema.Struct({ id: IdParam, pinned: Schema.Boolean }),
     handler: ({ id, pinned }, context) =>
       Effect.gen(function* () {
-        const memory = yield* store.pin(context.rootConversationId, id, pinned);
-        const nowPinned = yield* store.pinned(context.rootConversationId);
+        const memory = yield* store.pin(context.agentId, id, pinned);
+        const nowPinned = yield* store.pinned(context.agentId);
         const { omitted } = renderPinned(nowPinned);
 
         const overflow =

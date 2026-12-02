@@ -20,8 +20,6 @@ export const InboundDecision = Data.taggedEnum<InboundDecision>();
 
 export interface SessionOpeningContext {
   readonly conversation: Conversation;
-  /** The top-level Conversation (equals `conversation` outside threads). */
-  readonly root: Conversation;
   /** The Agent the Conversation is bound to. */
   readonly agent: Agent;
   readonly session: Session;

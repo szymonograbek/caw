@@ -9,8 +9,6 @@ export interface SessionTarget {
   readonly channel: Channel;
   /** Where replies go. */
   readonly conversation: Conversation;
-  /** The top-level Conversation (equals `conversation` outside threads). */
-  readonly root: Conversation;
   /** The Agent the Conversation is bound to: owns the Workspace and profile. */
   readonly agent: Agent;
   readonly session: Session;

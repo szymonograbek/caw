@@ -74,7 +74,7 @@ const open = Effect.fn("ClaudeHarness.open")(function* (request: OpenSession) {
     request.tools,
     {
       conversationId: request.conversationId,
-      rootConversationId: request.rootConversationId,
+      agentId: request.agentId,
       sessionId: request.sessionId,
     },
     runPromise,

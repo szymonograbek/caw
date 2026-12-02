@@ -58,7 +58,7 @@ export class SessionLinks extends Context.Service<
           inputs: Queue.Queue<SessionInput>,
         ) {
           const opened = yield* Deferred.make<LiveSession>();
-          const { channel, conversation, root, agent, session, profile } = target;
+          const { channel, conversation, agent, session, profile } = target;
           const sessionId = session.id;
 
           const reply = Effect.fn("SessionLink.reply")(function* (text: string) {
@@ -121,7 +121,6 @@ export class SessionLinks extends Context.Service<
 
             const setup = yield* chains.sessionOpening({
               conversation,
-              root,
               agent,
               session,
               profile,
@@ -137,7 +136,6 @@ export class SessionLinks extends Context.Service<
             const live = yield* harness.value.open({
               start: target.start,
               conversationId: conversation.id,
-              rootConversationId: root.id,
               agentId: agent.id,
               sessionId,
               profile,

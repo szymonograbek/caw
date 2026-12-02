@@ -84,7 +84,7 @@ describe("Router", () => {
       expect(session.request.start._tag).toBe("New");
       expect(session.request.env["CAW_SESSION_ID"]).toBe(session.request.sessionId);
       expect(session.request.env["FROM_ENV"]).toBe("1");
-      expect(session.request.rootConversationId).not.toBe(session.request.conversationId);
+      expect(session.request.conversationId).toBe((yield* conversationOf("thread-m1")).id);
       expect(yield* inputsOf(session)).toEqual([
         expect.stringContaining('<message id="m1" sender="Ada"'),
       ]);
@@ -163,7 +163,7 @@ describe("Router", () => {
 
       expect(yield* Ref.get(channel.threads)).toEqual([]);
       expect(fork.request.start).toEqual(SessionStart.Fork({ cursor: main.request.sessionId }));
-      expect(fork.request.rootConversationId).toBe(roomConversation.id);
+      expect(fork.request.agentId).toBe(roomConversation.agentId);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 

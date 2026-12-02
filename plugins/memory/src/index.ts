@@ -20,8 +20,8 @@ const pluginLayer = Layer.effectDiscard(
     yield* caw.registerCliCommand(command);
     yield* caw.registerInterceptor(
       Interceptor.SessionOpening({
-        handle: ({ root }) =>
-          store.pinned(root.id).pipe(
+        handle: ({ agent }) =>
+          store.pinned(agent.id).pipe(
             Effect.map((pinned) => ({
               systemPrompt: Option.toArray(renderPinned(pinned).section),
               tools: [],

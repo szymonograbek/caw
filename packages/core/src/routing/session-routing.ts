@@ -34,7 +34,6 @@ export class SessionRouting extends Context.Service<
     readonly target: (
       channel: Channel,
       conversation: Conversation,
-      root: Conversation,
       forkFrom: Option.Option<Conversation>,
     ) => Effect.Effect<SessionTarget, NoHarnessRegistered>;
   }
@@ -95,13 +94,12 @@ export class SessionRouting extends Context.Service<
       const target = Effect.fn("SessionRouting.target")(function* (
         channel: Channel,
         conversation: Conversation,
-        root: Conversation,
         forkFrom: Option.Option<Conversation>,
       ) {
         const agent = yield* agentOf(conversation);
         const profile = yield* resolveProfile(agent);
         const current = yield* sessions.current(conversation.id);
-        const base = { channel, conversation, root, agent, profile };
+        const base = { channel, conversation, agent, profile };
 
         if (Option.isSome(current) && resumable(current.value, profile)) {
           return {

@@ -5,7 +5,7 @@ import { MemoryScope } from "./memory.ts";
 const heading = (scope: MemoryScope): string =>
   MemoryScope.match(scope, {
     Global: () => "## Global",
-    Conversation: ({ conversationId }) => `## Conversation ${conversationId}`,
+    Agent: ({ agentId }) => `## Agent ${agentId}`,
   });
 
 const renderMemory = (memory: Memory): string =>

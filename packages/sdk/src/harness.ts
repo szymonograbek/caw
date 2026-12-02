@@ -70,9 +70,7 @@ export interface ToolCallRequest {
 export interface OpenSession {
   readonly start: SessionStart;
   readonly conversationId: ConversationId;
-  /** The top-level Conversation, which still keys Memory (equals `conversationId` outside threads). */
-  readonly rootConversationId: ConversationId;
-  /** The Agent that owns the Workspace and profile. */
+  /** The Agent that owns the Workspace, profile and Memory. */
   readonly agentId: AgentId;
   readonly sessionId: SessionId;
   readonly profile: Profile;

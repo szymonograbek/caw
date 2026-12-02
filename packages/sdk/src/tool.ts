@@ -1,12 +1,12 @@
 import { Effect, Schema } from "effect";
 import type * as JsonSchema from "effect/JsonSchema";
-import type { ConversationId, PluginName, SessionId } from "./ids.ts";
+import type { AgentId, ConversationId, PluginName, SessionId } from "./ids.ts";
 
 /** Who is calling a tool. Tools act on the caller's Conversation unless told otherwise. */
 export interface ToolContext {
   readonly conversationId: ConversationId;
-  /** The top-level Conversation, which keys Memory (equals `conversationId` outside threads). */
-  readonly rootConversationId: ConversationId;
+  /** The Agent the Conversation is bound to, which owns its Workspace and Memory. */
+  readonly agentId: AgentId;
   readonly sessionId: SessionId;
 }
 

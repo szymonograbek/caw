@@ -56,7 +56,7 @@ const setup = (messageLivesIn: ExternalConversationId) => {
   const run = (conversationId: ConversationId, input: { messageId: string; emoji: string }) =>
     tool.run(input, {
       conversationId,
-      rootConversationId: parent.id,
+      agentId: parent.agentId,
       sessionId: SessionId.make("s"),
     });
 

@@ -112,7 +112,7 @@ export class Router extends Context.Service<
             ? Option.some(root)
             : Option.none();
 
-        const target = yield* routing.target(channel, conversation, root, forkFrom);
+        const target = yield* routing.target(channel, conversation, forkFrom);
         const saved = yield* attachments.save(home.workspace(target.agent.id), message);
 
         yield* messageMap.record(arrived.id, [message.messageId], Option.some(target.session.id));
@@ -191,7 +191,6 @@ export class Router extends Context.Service<
 
         const channel = found.value;
         const now = yield* DateTime.now;
-        const root = yield* places.root(scheduled);
         const text = formatInput(config.timezone, [formatTask(prompt, now, config.timezone)]);
 
         const posted = opensThread(scheduled)
@@ -207,7 +206,7 @@ export class Router extends Context.Service<
           ? yield* openThread(channel, scheduled, announcement.value, threadName(prompt))
           : scheduled;
 
-        const target = yield* routing.target(channel, conversation, root, Option.none());
+        const target = yield* routing.target(channel, conversation, Option.none());
 
         yield* pool.submit(
           target,

@@ -9,8 +9,8 @@ export const memoryGuide: GuidePage = {
 Memories outlive Sessions. Save them with your memory tools, not in files.
 
 Scopes:
-  conversation  This top-level Conversation and all of its threads.
-  global        Every Conversation.
+  agent   This Agent, in every Conversation bound to it and their threads.
+  global  Every Agent.
 
 Tools:
   memory_save    Save a Memory (scope, title, body, optional pinned).
