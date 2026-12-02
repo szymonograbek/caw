@@ -6,7 +6,7 @@ import { ApiProblem } from "../../../runtime/api-problem.ts";
 import { page, pageId } from "../page-fixture.ts";
 import { Message } from "./message.ts";
 import type { Model } from "./model.ts";
-import { Draft, draftText, Mode, PageState } from "./model.ts";
+import { Draft, draftText, PageState } from "./model.ts";
 import { init, update } from "./update.ts";
 
 /**
@@ -25,7 +25,6 @@ const Event = Schema.Union([
   Schema.TaggedStruct("Changed", {}),
   Schema.TaggedStruct("WorkChanged", { work: PageWork }),
   Schema.TaggedStruct("RetriedSave", {}),
-  Schema.TaggedStruct("SwitchedMode", { mode: Mode }),
 ]);
 
 /**
@@ -50,7 +49,6 @@ const messageOf = (event: Event): Message =>
       Changed: () => Message.ChangedPage(),
       WorkChanged: ({ work }) => Message.ChangedWork({ work }),
       RetriedSave: () => Message.ClickedRetrySave(),
-      SwitchedMode: ({ mode }) => Message.ClickedMode({ mode }),
     }),
   );
 

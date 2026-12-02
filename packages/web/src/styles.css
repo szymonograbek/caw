@@ -1,3 +1,6 @@
+/* The Page editor's third-party stylesheet sits in this layer, below StyleX's, so StyleX overrides it. */
+@layer crepe;
+
 /* The UI face, Hanken Grotesk, served from the package rather than a font CDN, so the local client calls nobody. */
 @import "@fontsource-variable/hanken-grotesk/wght.css";
 

@@ -259,10 +259,6 @@ msgstr "Page content"
 msgid "Pages"
 msgstr "Pages"
 
-#: src/features/pages/editor/view.ts
-msgid "Preview"
-msgstr "Preview"
-
 #: src/features/new-agent/view.ts
 msgid "Purpose"
 msgstr "Purpose"
@@ -364,10 +360,6 @@ msgstr "Try again"
 msgid "Unsaved changes"
 msgstr "Unsaved changes"
 
-#: src/features/pages/editor/view.ts
-msgid "View"
-msgstr "View"
-
 #: src/features/dashboard/view.ts
 msgid "What went wrong"
 msgstr "What went wrong"
@@ -379,10 +371,6 @@ msgstr "Where this page sits"
 #: src/sidebar-view.ts
 msgid "Workspace"
 msgstr "Workspace"
-
-#: src/features/pages/editor/view.ts
-msgid "Write"
-msgstr "Write"
 
 #: src/features/pages/list/view.ts
 msgid "Write down what you need"

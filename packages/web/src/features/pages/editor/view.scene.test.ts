@@ -1,18 +1,18 @@
 import { PageId, PageWork } from "@caw/plugin-web/page";
 import {
   click,
+  CustomElement,
   expect,
   expectOutMessage,
   given,
-  label,
-  placeholder,
   role,
   scene,
+  selector,
   text,
-  type,
   withViewInputs,
 } from "foldkit/scene";
 import { describe, test } from "vitest";
+import { pageEditorElement } from "../../../ui/page-editor/page-editor.ts";
 import { openPage, pageId, shopping, syncedPage } from "../page-fixture.ts";
 import { OutMessage } from "./message.ts";
 import type { Model } from "./model.ts";
@@ -33,6 +33,7 @@ const subpageLink = {
 const inputs = {
   locale: "en" as const,
   mainAgentName: "Caw",
+  agents: [],
   listedTitle: "Homelab PC research",
   ancestors: [],
   subpages: [],
@@ -40,6 +41,8 @@ const inputs = {
 };
 
 const editorView = withViewInputs(view, inputs);
+
+const editorElement = selector(pageEditorElement.tag);
 
 const withWork = (editor: Model, work: PageWork): Model =>
   PageState.match(editor.state, {
@@ -68,31 +71,29 @@ describe("a Page", () => {
     scene(
       { update, view: editorView() },
       given(syncedPage("")),
-      expect(label("Page content")).toHaveAttr("placeholder", emptyHint),
+      expect(editorElement).toHaveAttr("placeholder", emptyHint),
+      expect(editorElement).toHaveAttr("label", "Page content"),
       expect(text("Saved")).toExist(),
-      click(role("button", { name: "Preview" })),
-      expect(role("button", { name: "Preview" })).toHaveAttr("aria-pressed", "true"),
-      expect(text(emptyHint)).toExist(),
     );
   });
 
-  test("typing marks the text unsaved", () => {
+  test("the editor shows the Page's Markdown as Caw has it", () => {
+    scene(
+      { update, view: editorView() },
+      given(syncedPage("## Candidates\n\n- RTX 4060\n")),
+      expect(editorElement).toHaveAttr("markdown", "## Candidates\n\n- RTX 4060\n"),
+    );
+  });
+
+  test("an edit in the editor marks the text unsaved and stays on screen", () => {
     scene(
       { update, view: editorView() },
       given(syncedPage("")),
-      type(label("Page content"), "Find a GPU."),
-      expect(label("Page content")).toHaveValue("Find a GPU."),
+      CustomElement.emit(pageEditorElement, editorElement, "changed-markdown", {
+        markdown: "Find a GPU.\n",
+      }),
       expect(text("Unsaved changes")).toExist(),
-    );
-  });
-
-  test("the preview renders the Markdown", () => {
-    scene(
-      { update, view: editorView() },
-      given(syncedPage("## Candidates\n\n- RTX 4060")),
-      click(role("button", { name: "Preview" })),
-      expect(role("heading", { name: "Candidates" })).toExist(),
-      expect(role("listitem")).toHaveText("RTX 4060"),
+      expect(editorElement).toHaveAttr("markdown", "Find a GPU.\n"),
     );
   });
 
@@ -136,8 +137,7 @@ describe("a Page", () => {
       { update, view: editorView() },
       given({ pageId, state: PageState.Failed({ problem: "NotFound" }) }),
       expect(role("heading", { name: "This page did not open" })).toExist(),
-      expect(label("Page content")).not.toExist(),
-      expect(placeholder(emptyHint)).not.toExist(),
+      expect(editorElement).not.toExist(),
     );
   });
 });

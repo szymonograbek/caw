@@ -27,7 +27,6 @@ const openDocument = (page: Page): Document => ({
   parentId: page.parentId,
   work: page.work,
   draft: Draft.Synced({ text: page.content, reload: Refresh.Idle() }),
-  mode: "Write",
 });
 
 /** Applies `handle` to the open Page; before it has loaded there is nothing to change. */
@@ -240,8 +239,6 @@ export const update = (model: Model, message: Message): UpdateReturn =>
           SaveFailed: ({ base, draft }) => startSave(model.pageId, document, base, draft),
         }),
       ),
-    ClickedMode: ({ mode }) =>
-      inDocument(model, (document) => ({ model: modifyFields(document, { mode: () => mode }) })),
     ClickedAddSubpage: () => ({
       model,
       outMessage: OutMessage.RequestedSubpage({ parentId: model.pageId }),

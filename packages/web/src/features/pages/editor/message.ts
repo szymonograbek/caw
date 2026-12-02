@@ -3,7 +3,6 @@ import { Schema } from "effect";
 import { Command } from "foldkit";
 import { defineMessageUnion } from "foldkit/message";
 import { ApiProblem } from "../../../runtime/api-problem.ts";
-import { Mode } from "./model.ts";
 
 export const Message = defineMessageUnion({
   SucceededLoadPage: { page: Page },
@@ -16,7 +15,6 @@ export const Message = defineMessageUnion({
   SucceededSavePage: { page: Page },
   FailedSavePage: { pageId: PageId, problem: ApiProblem },
   ClickedRetrySave: {},
-  ClickedMode: { mode: Mode },
   ClickedAddSubpage: {},
   ClickedMenu: {},
   /** Caw said the Page's content changed, by an Agent or by a save. */

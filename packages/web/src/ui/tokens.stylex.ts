@@ -124,6 +124,8 @@ export const motion = stylex.defineVars({
 
 export const layer = stylex.defineConsts({
   sidebar: 20,
+  /** Suggestions that open over the text being written, such as the editor's mentions. */
+  popover: 30,
   dialog: 40,
 });
 

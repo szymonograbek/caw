@@ -23,18 +23,12 @@ export const Draft = defineTaggedUnion({
 
 export type Draft = typeof Draft.Type;
 
-/** Whether the person sees the Markdown they write, or how it reads. */
-export const Mode = Schema.Literals(["Write", "Preview"]);
-
-export type Mode = typeof Mode.Type;
-
 /** An open Page. */
 export const Document = Schema.Struct({
   title: Schema.String,
   parentId: Schema.Option(PageId),
   work: PageWork,
   draft: Draft,
-  mode: Mode,
 });
 
 export type Document = typeof Document.Type;

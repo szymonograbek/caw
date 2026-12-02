@@ -26,6 +26,7 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | `@stylexjs/stylex`, `@stylexjs/unplugin`          | 0.19.2     | packages/web; `@stylexjs/eslint-plugin` 0.19.2 at root (dev)                       |
 | `@lingui/core`, `cli`, `format-po`, `vite-plugin` | 6.12.0     | packages/web; `eslint-plugin-lingui` 0.16.0 at root (dev)                          |
 | `marked`                                          | 18.4.0     | packages/web; its lexer only, for agent replies                                    |
+| `@milkdown/crepe`, `@milkdown/kit`                | 7.23.1     | packages/web; the Page editor, loaded on first use                                 |
 | `@openuidev/lang-core`                            | 1.2.0      | plugins/web; parses the Dashboard. Its telemetry `postinstall` stays blocked       |
 | `zod`                                             | 4.6.7      | plugins/web; the props of the Dashboard's OpenUI component library                 |
 | `@fontsource-variable/hanken-grotesk`             | 5.3.0      | packages/web; the UI face, `@import`ed by `src/styles.css`                         |
@@ -52,6 +53,7 @@ Deviations from the kickoff guides:
 - **Web tests run under Node** in the `web` Vitest project (happy-dom), outside the `caw` project's Bun run. `vitest/expect-expect` counts Foldkit's `story` and `scene` as assertions.
 - **`lingui/no-unlocalized-strings` is off.** It cannot tell copy from StyleX values and attribute strings in `h` builder calls; review copy by hand.
 - **`src/styles.css` holds one rule** (`:root { color-scheme: dark light }`) and the `@import` of the UI face. Vite 8 drops an empty stylesheet, and StyleX then has no CSS asset to append to, so the built page would load unstyled.
+- **The Page editor imports Crepe's stylesheets**, a framework boundary: `src/ui/page-editor/crepe-theme.css` `@import`s them into the `crepe` cascade layer, which `src/styles.css` declares before StyleX's layers, so StyleX classes override them. The editor's host maps Crepe's `--crepe-*` custom properties to the tokens.
 - **View inputs carry the locale, not an `I18n`.** Foldkit refuses functions nested inside `h.submodel` `viewInputs`, so each Submodel view calls `i18nFor(locale)`.
 - `effect/encoding` is in `allowedUnstableApis`: the live stream decodes Server-Sent Events with its `Sse` module.
 - **No OpenTelemetry.** The spec says logs are structured JSON in `~/.caw/logs/caw.log` with no telemetry, so there is no OTLP exporter and the Observability rules below say so.

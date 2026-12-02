@@ -223,22 +223,4 @@ describe("around the editor", () => {
       expectOutMessage(OutMessage.RequestedSubpage({ parentId: pageId })),
     );
   });
-
-  test("Preview and Write switch the view without touching the text", () => {
-    story(
-      update,
-      given(syncedPage(request)),
-      message(Message.ClickedMode({ mode: "Preview" })),
-      model((editor) =>
-        PageState.match(editor.state, {
-          Loading: () => expect.fail("still loading"),
-          Failed: () => expect.fail("failed"),
-          Open: ({ document }) => {
-            expect(document.mode).toBe("Preview");
-            expect(document.draft).toEqual(Draft.Synced({ text: request, reload: Refresh.Idle() }));
-          },
-        }),
-      ),
-    );
-  });
 });

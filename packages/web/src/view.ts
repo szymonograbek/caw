@@ -16,6 +16,7 @@ import {
   pageTree,
   subpagesOf,
 } from "./features/pages/domain/page-tree.ts";
+import { mentionAgent } from "./features/pages/domain/mention-agent.ts";
 import { PageState } from "./features/pages/editor/model.ts";
 import type { Model as EditorModel } from "./features/pages/editor/model.ts";
 import * as EditorView from "./features/pages/editor/view.ts";
@@ -241,6 +242,7 @@ const editorView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
         viewInputs: {
           locale: routeLocale(model.route),
           mainAgentName: mainAgentName(model, i18n),
+          agents: agentsOf(model).map(mentionAgent),
           listedTitle: listedTitle(model, page.pageId),
           ancestors: ancestorsOf(entries, page.pageId).map(linkInput),
           subpages: subpagesOf(entries, page.pageId).map(linkInput),

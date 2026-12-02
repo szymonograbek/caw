@@ -47,7 +47,6 @@ export const openPage = (draft: Draft): Model => ({
       parentId: Option.none(),
       work: PageWork.cases.Idle.make({}),
       draft,
-      mode: "Write",
     },
   }),
 });

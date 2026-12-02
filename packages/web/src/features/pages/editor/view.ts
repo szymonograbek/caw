@@ -15,13 +15,10 @@ import { button, iconButton } from "../../../ui/button.ts";
 import type { CrowGround } from "../../../ui/crow.ts";
 import { crow } from "../../../ui/crow.ts";
 import { hero } from "../../../ui/hero.ts";
-import { hintText } from "../../../ui/hint-text.ts";
-import { parseMarkdown } from "../../../ui/markdown/markdown.ts";
-import { markdownView } from "../../../ui/markdown/markdown-view.ts";
-import { markdownEditor } from "../../../ui/markdown-editor.ts";
 import { actionNotice } from "../../../ui/notice.ts";
 import { scrollingPage } from "../../../ui/page-layout.ts";
-import { segmentedControl } from "../../../ui/segmented-control.ts";
+import type { MentionAgent } from "../../../ui/page-editor/mentions.ts";
+import { pageEditor } from "../../../ui/page-editor/page-editor.ts";
 import { pageSkeleton } from "../../../ui/skeleton.ts";
 import { statusBanner } from "../../../ui/status-banner.ts";
 import { statusText } from "../../../ui/status-text.ts";
@@ -46,9 +43,6 @@ const copy = {
     message:
       "Write what you need. Mention an agent with @name, or leave it and {name} will find one.",
   }),
-  view: msg`View`,
-  write: msg`Write`,
-  preview: msg`Preview`,
   saved: msg`Saved`,
   unsaved: msg`Unsaved changes`,
   saving: msg`Saving…`,
@@ -65,11 +59,13 @@ type PageLinkInput = Readonly<{ id: PageId; title: string; work: PageWork }>;
 /**
  * View inputs reach the runtime as data, so the view looks up its `I18n` from
  * the locale itself. `listedTitle` is the title the Pages list holds, shown
- * while the Page loads, or empty while there is none.
+ * while the Page loads, or empty while there is none. `agents` are the ones
+ * the editor suggests when the person types `@`.
  */
 export type ViewInputs = Readonly<{
   locale: Locale;
   mainAgentName: string;
+  agents: ReadonlyArray<MentionAgent>;
   listedTitle: string;
   ancestors: ReadonlyArray<PageLinkInput>;
   subpages: ReadonlyArray<PageLinkInput>;
@@ -160,49 +156,17 @@ const workView = (document: Document, context: Context, h: HtmlBuilder<Message>)
     ],
   });
 
-const modeControl = (document: Document, i18n: I18n, h: HtmlBuilder<Message>) =>
-  segmentedControl(
+const contentView = (document: Document, context: Context, h: HtmlBuilder<Message>): Html =>
+  pageEditor(
     {
-      label: i18n._(copy.view),
-      options: [
-        {
-          id: "Write",
-          label: i18n._(copy.write),
-          isSelected: document.mode === "Write",
-          onClick: Message.ClickedMode({ mode: "Write" }),
-        },
-        {
-          id: "Preview",
-          label: i18n._(copy.preview),
-          isSelected: document.mode === "Preview",
-          onClick: Message.ClickedMode({ mode: "Preview" }),
-        },
-      ],
-    },
-    h,
-  );
-
-const contentView = (document: Document, context: Context, h: HtmlBuilder<Message>): Html => {
-  const text = draftText(document.draft);
-  const hint = translateWith(context.i18n, copy.emptyHint, { name: context.mainAgentName });
-
-  if (document.mode === "Preview") {
-    return String.isEmpty(String.trim(text))
-      ? hintText(hint, h)
-      : markdownView(parseMarkdown(text), h);
-  }
-
-  return markdownEditor(
-    {
-      id: "page-editor",
+      markdown: draftText(document.draft),
+      agents: context.agents,
       label: context.i18n._(copy.editorLabel),
-      value: text,
-      placeholder: hint,
-      onInput: (value) => Message.UpdatedDraft({ value }),
+      placeholder: translateWith(context.i18n, copy.emptyHint, { name: context.mainAgentName }),
+      onChange: (value) => Message.UpdatedDraft({ value }),
     },
     h,
   );
-};
 
 const subpagesView = (context: Context, h: HtmlBuilder<Message>) =>
   boardSection(
@@ -259,7 +223,6 @@ const openView = (document: Document, context: Context, h: HtmlBuilder<Message>)
       content: [
         ...breadcrumbView(context, h),
         ...workView(document, context, h),
-        toolbar([modeControl(document, context.i18n, h)], h),
         ...saveProblemView(document.draft, context.i18n, h),
         contentView(document, context, h),
         subpagesView(context, h),
