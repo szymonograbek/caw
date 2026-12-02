@@ -24,6 +24,10 @@ _Avoid_: Session mode, thread policy
 A named, long-lived entity with a purpose, which owns a Workspace, a Harness profile and its Memories; any number of Conversations can be bound to it.
 _Avoid_: Bot, assistant, persona
 
+**Description**:
+One public line saying what an Agent does, shown in the web app and used by the Main Agent to route Page work; unlike the purpose, it is not a prompt.
+_Avoid_: Summary, tagline, bio
+
 **Harness**:
 An agent runtime that Caw drives on the user's behalf (e.g. the Claude Agent SDK).
 _Avoid_: Provider, backend, model, engine

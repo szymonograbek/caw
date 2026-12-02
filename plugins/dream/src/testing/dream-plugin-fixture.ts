@@ -25,7 +25,7 @@ import dream from "../index.ts";
 import type { DreamSettings } from "../settings.ts";
 
 const agentNamed = (name: string) =>
-  new Agent({ id: AgentId.make(name), name, profile: Option.none() });
+  new Agent({ id: AgentId.make(name), name, description: Option.none(), profile: Option.none() });
 
 export const ada = agentNamed("ada");
 

@@ -6,7 +6,7 @@ import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Context, Data, Effect, Layer, Schema, Stream } from "effect";
 import { Sse } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { AgentSummary, NewAgent } from "../features/agents/domain/agent.ts";
+import { AgentSummary, NewAgentBody } from "@caw/plugin-web/web-agent";
 import { ApiError } from "./api-problem.ts";
 
 /** The Session commands the web Channel takes, as `/agents/:id/<command>`. */
@@ -71,7 +71,7 @@ export class CawApi extends Context.Service<
   CawApi,
   {
     readonly agents: Effect.Effect<ReadonlyArray<AgentSummary>, ApiError>;
-    readonly createAgent: (agent: NewAgent) => Effect.Effect<AgentSummary, ApiError>;
+    readonly createAgent: (agent: NewAgentBody) => Effect.Effect<AgentSummary, ApiError>;
     /** Every stored message after `seq`, oldest first. */
     readonly messages: (
       agentId: AgentId,
@@ -154,9 +154,9 @@ export class CawApi extends Context.Service<
         agents: read(Schema.Array(AgentSummary), HttpClientRequest.get(`${base}/agents`)).pipe(
           Effect.withSpan("CawApi.agents"),
         ),
-        createAgent: Effect.fn("CawApi.createAgent")(function* (agent: NewAgent) {
+        createAgent: Effect.fn("CawApi.createAgent")(function* (agent: NewAgentBody) {
           const request = yield* withJsonBody(
-            NewAgent,
+            NewAgentBody,
             agent,
             HttpClientRequest.post(`${base}/agents`),
           );

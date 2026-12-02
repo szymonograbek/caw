@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./web-message": "./src/web-message.ts",
+    "./web-agent": "./src/web-agent.ts",
     "./page": "./src/workspace/page.ts",
     "./dashboard-node": "./src/dashboard/dashboard-node.ts"
   },

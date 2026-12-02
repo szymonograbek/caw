@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 import { defineTaggedUnion } from "foldkit/schema";
-import { AgentSummary } from "./features/agents/domain/agent.ts";
+import { AgentSummary } from "@caw/plugin-web/web-agent";
 import * as Chat from "./features/chat/model.ts";
 import * as Dashboard from "./features/dashboard/model.ts";
 import * as NewAgent from "./features/new-agent/model.ts";

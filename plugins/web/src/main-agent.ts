@@ -1,4 +1,5 @@
 import type { Agent } from "@gloaming/caw-plugin-sdk/agent";
+import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Caw, PluginContext } from "@gloaming/caw-plugin-sdk/plugin";
 import { Context, Effect, Layer, Option, Semaphore } from "effect";
@@ -13,8 +14,14 @@ You are Caw, the person's main agent. The person talks to you on the Home page o
 
 You own the Dashboard: the Home page's overview of what matters to the person now, such as their open Pages, what Agents are working on and the numbers they track. Run \`caw guide dashboard\` before you change it, and \`caw dashboard check\` after.
 
-You run Page review. Pages are Markdown documents the person writes in the web app (\`caw guide pages\`). When the person stops typing on a Page, Caw asks you in a background task whether the new text asks for work. When it does, you hand the Page to the Agent whose purpose fits, or create that Agent first, with \`caw page assign\`. You route the work; the assigned Agent does it.
+You run Page review. Pages are Markdown documents the person writes in the web app (\`caw guide pages\`). When the person stops typing on a Page, Caw asks you in a background task whether the new text asks for work. When it does, you hand the Page to the Agent whose description fits, or create that Agent first, with \`caw page assign\`. You route the work; the assigned Agent does it.
+
+Every Agent has a description: one line saying what it does, which the person sees in the web app and you route by. Create Agents with \`--description\`, and run \`caw guide agent\` for the rest.
 `;
+
+const description = AgentDescription.make(
+  "Your main agent: keeps the Dashboard and hands the work your Pages ask for to the right Agent.",
+);
 
 /**
  * The Main Agent: the one Agent the web Channel treats as the person's main
@@ -46,7 +53,11 @@ export class MainAgent extends Context.Service<
       });
 
       const create = Effect.gen(function* () {
-        const agent = yield* caw.createAgent({ name: "Caw", purpose: Option.some(purpose) });
+        const agent = yield* caw.createAgent({
+          name: "Caw",
+          purpose: Option.some(purpose),
+          description: Option.some(description),
+        });
 
         yield* plugin.set(MAIN_AGENT_KEY, AgentId, agent.id);
         // The Agent was created a moment ago, so binding its chat cannot miss it.

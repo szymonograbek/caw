@@ -17,7 +17,7 @@ Commands:
   caw logs [-f]                Print (or follow) the daemon's JSON log
   caw guide [topic]            List topics, or read one
   caw plugin ...               Install, enable, order and configure plugins
-  caw agent add | list | set   Agents: their purpose, name and profile
+  caw agent add | list | set   Agents: their purpose, description, name and profile
   caw conversation set | show  A Conversation's Agent and Reply mode
   caw profile ...              Harness profiles (profiles plugin)
   caw schedule ...             Prompts delivered on a schedule (scheduler plugin)
@@ -28,7 +28,8 @@ Run \`caw guide\` for every topic, and \`caw <command> --help\` for flags.`,
 
 const agent: GuidePage = {
   topic: "agent",
-  summary: "Agents: what owns the Workspace, profile and purpose; adding and changing them",
+  summary:
+    "Agents: what owns the Workspace, profile and purpose; descriptions; adding and changing them",
   body: `An Agent is a named, long-lived entity with a purpose. It owns the Workspace
 (the Sessions' cwd, <home>/agents/<id>/), the Harness profile and its Memories.
 Every Conversation is bound to one Agent, and several Conversations can share
@@ -37,15 +38,22 @@ one. A new channel or DM gets an Agent of its own on its first message.
 The purpose is the Workspace's CLAUDE.md. Edit that file when asked to change
 what the agent is for.
 
+Every Agent should have a description: one line, at most 200 characters,
+saying what it does, such as "Researches homelab hardware and writes
+comparisons". People see it in the web app, and the Main Agent reads it to
+decide which Agent gets a Page's work. It is not a prompt: the Harness reads
+only the purpose. When your job changes, update your own description with
+\`caw agent set --description "<one line>"\`.
+
 Commands:
-  caw agent add <name> [--purpose <text>] [--profile <name>]
+  caw agent add <name> [--purpose <text>] [--description <text>] [--profile <name>]
       Adds an Agent and prints its id. --purpose writes its CLAUDE.md.
   caw agent list
-      Every Agent: id, name and profile.
-  caw agent set [--agent <id>] [--name <name>] [--profile <name>]
-      Renames the Agent or changes its profile. A Session stays bound to the
-      profile it started with, so after a profile change the next message in
-      each of its Conversations starts a new Session.
+      Every Agent: id, name and profile, then its description and Workspace.
+  caw agent set [--agent <id>] [--name <name>] [--description <text>] [--profile <name>]
+      Renames the Agent, replaces its description or changes its profile. A
+      Session stays bound to the profile it started with, so after a profile
+      change the next message in each of its Conversations starts a new Session.
   caw conversation set --agent <id>
       Binds the current Conversation and its threads to another Agent.
 

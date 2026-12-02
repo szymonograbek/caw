@@ -9,15 +9,15 @@ export const webGuide: GuidePage = {
 \`caw web\` prints the API's URL and its bearer token. Every request needs \`Authorization: Bearer <token>\`; without it the answer is 401. The token is generated on first start and kept by the plugin. The port comes from the plugin's \`port\` setting (\`caw plugin set web port=8787\`); 0, the default, picks a free port at each start.
 
 Endpoints:
-- GET /agents lists Agents as [{id, name}].
-- POST /agents {name, purpose?} adds an Agent, as \`caw agent add\` does, and opens its web chat.
+- GET /agents lists Agents as [{id, name, description}]; description is one line, or null when the Agent has none.
+- POST /agents {name, purpose?, description?} adds an Agent, as \`caw agent add\` does, and opens its web chat. It answers with the Agent as {id, name, description}.
 - GET /agents/<id>/messages?after=<seq>&limit=<n> reads stored messages after seq, oldest first. Each has id, agentId, seq, role (person or agent), text and at.
 - POST /agents/<id>/messages {text} posts as the person (the plugin's \`person\` setting, default "you").
 - POST /agents/<id>/new starts a new Session; POST /agents/<id>/stop interrupts the Turn. Both answer {text}.
 - GET /agents/<id>/stream is a Server-Sent Events stream of Message, Typing ({active}) and ToolCall ({id, name, input}) events.
 
 The workspace (\`caw guide pages\`, \`caw guide dashboard\`):
-- GET /main is the Main Agent as {id, name}, created on first use. Its web chat is the Home page's chat.
+- GET /main is the Main Agent as {id, name, description}, created on first use. Its web chat is the Home page's chat.
 - GET /dashboard is the Dashboard as a tree: {_tag: "Empty"}, {_tag: "Ready", dashboard, problems} or {_tag: "Invalid", problems}.
 - GET /pages lists Pages as [{id, title, parentId, work}], parents before their subpages. work is Idle, Reading (the Main Agent is reviewing it) or Working ({agentId, agentName}).
 - POST /pages {title, parentId} adds a Page and answers it with its content.
@@ -45,7 +45,7 @@ Writing on a Page:
 - Add your results below the text that asked for them, or in sections you own, and update only sections you wrote.
 - Read the file right before each edit. The person may be typing in it: when an edit fails because the file changed, read it again and redo the edit.
 
-Page review: when the person stops typing on a Page for the plugin's reviewDelaySeconds (default 20), Caw reviews what they wrote since the last review. A mention of an Agent's handle, \`@\` and its name in lowercase with words joined by \`-\` (\`@homelab-researcher\`), hands the Page to that Agent. Otherwise the Main Agent decides whether the text asks for work and assigns it. What an Agent writes is never reviewed.`,
+Page review: when the person stops typing on a Page for the plugin's reviewDelaySeconds (default 20), Caw reviews what they wrote since the last review. A mention of an Agent's handle, \`@\` and its name in lowercase with words joined by \`-\` (\`@homelab-researcher\`), hands the Page to that Agent. Otherwise the Main Agent decides whether the text asks for work and assigns it to the Agent whose description fits, or creates one with a description first. What an Agent writes is never reviewed.`,
 };
 
 const dashboardRules = [

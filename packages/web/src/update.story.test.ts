@@ -1,6 +1,7 @@
 import { DashboardView } from "@caw/plugin-web/dashboard-node";
 import { PageId, PageWork, WorkspaceEvent } from "@caw/plugin-web/page";
 import { Dialog } from "@foldkit/ui";
+import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Option } from "effect";
 import { Command, given, message, model, story } from "foldkit/story";
@@ -45,9 +46,19 @@ import { AgentList, MainAgent, WorkspaceFeed } from "./model.ts";
 import { AppRoute } from "./route.ts";
 import { init, update } from "./update.ts";
 
-const atlas = { id: AgentId.make("0b6f1d0e-6a4f-4c8e-9a51-6f0e2c1b7d3a"), name: "Atlas" };
+const atlas = {
+  id: AgentId.make("0b6f1d0e-6a4f-4c8e-9a51-6f0e2c1b7d3a"),
+  name: "Atlas",
+  handle: "atlas",
+  description: Option.none(),
+};
 
-const caw = { id: AgentId.make("7d0c4b6e-1f2a-4c3d-8e9f-0a1b2c3d4e5f"), name: "Caw" };
+const caw = {
+  id: AgentId.make("7d0c4b6e-1f2a-4c3d-8e9f-0a1b2c3d4e5f"),
+  name: "Caw",
+  handle: "caw",
+  description: Option.none(),
+};
 
 const urlOf = (path: string) =>
   Option.getOrElse(fromString(`http://localhost${path}`), () => expect.fail(path));
@@ -281,7 +292,11 @@ describe("agents", () => {
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       message(toNewAgent(NewAgentMessage.UpdatedName({ value: "  Atlas " }))),
       message(toNewAgent(NewAgentMessage.SubmittedForm())),
-      Command.expectHas(CreateAgent({ agent: { name: "Atlas", purpose: Option.none() } })),
+      Command.expectHas(
+        CreateAgent({
+          agent: { name: "Atlas", purpose: Option.none(), description: Option.none() },
+        }),
+      ),
       Command.resolve(CreateAgent, NewAgentMessage.SucceededCreateAgent({ agent: atlas })),
       Command.expectHas(PushUrl({ url: `/agents/${atlas.id}` })),
       Command.resolve(PushUrl, Message.CompletedNavigate()),
@@ -290,6 +305,31 @@ describe("agents", () => {
         expect(app.agentList).toEqual(AgentList.Loaded({ agents: [atlas] }));
         expect(app.newAgent.name).toBe("");
       }),
+    );
+  });
+
+  test("the dialog sends the trimmed description, and holds back one Caw would refuse", () => {
+    story(
+      update,
+      given(home(AgentList.Loaded({ agents: [] }))),
+      message(Message.ClickedNewAgent()),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      message(toNewAgent(NewAgentMessage.UpdatedName({ value: "Atlas" }))),
+      message(toNewAgent(NewAgentMessage.UpdatedDescription({ value: "x".repeat(201) }))),
+      message(toNewAgent(NewAgentMessage.SubmittedForm())),
+      Command.expectNone(),
+      message(toNewAgent(NewAgentMessage.UpdatedDescription({ value: "  Plans my week " }))),
+      message(toNewAgent(NewAgentMessage.SubmittedForm())),
+      Command.expectHas(
+        CreateAgent({
+          agent: {
+            name: "Atlas",
+            purpose: Option.none(),
+            description: Option.some(AgentDescription.make("Plans my week")),
+          },
+        }),
+      ),
+      Command.resolve(CreateAgent, NewAgentMessage.FailedCreateAgent({ problem: "Unavailable" })),
     );
   });
 
@@ -309,7 +349,12 @@ describe("agents", () => {
   });
 
   test("switching agents keeps the last chat on screen until the next one has something to show", () => {
-    const scout = { id: AgentId.make("5c1a2b3d-0000-4000-8000-000000000002"), name: "Scout" };
+    const scout = {
+      id: AgentId.make("5c1a2b3d-0000-4000-8000-000000000002"),
+      name: "Scout",
+      handle: "scout",
+      description: Option.none(),
+    };
 
     const atlasChat = {
       agentId: atlas.id,

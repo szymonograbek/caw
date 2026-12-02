@@ -55,11 +55,14 @@ const copy = {
 };
 
 /** The Main Agent counts too: `GET /main` may create it after the Agent list loaded. */
-const agentName = (model: Model, agentId: AgentId, i18n: I18n) =>
+const agentOf = (model: Model, agentId: AgentId) =>
   Array.findFirst(
     [...Option.toArray(mainAgentOf(model)), ...agentsOf(model)],
     (agent) => agent.id === agentId,
-  ).pipe(
+  );
+
+const agentName = (model: Model, agentId: AgentId, i18n: I18n) =>
+  agentOf(model, agentId).pipe(
     Option.map((agent) => agent.name),
     Option.getOrElse(() => i18n._(copy.agentFallback)),
   );
@@ -140,6 +143,10 @@ const chatSlot = (model: Model, chat: ChatModel, i18n: I18n, h: HtmlBuilder<Mess
     viewInputs: {
       locale: routeLocale(model.route),
       agentName: agentName(model, chat.agentId, i18n),
+      maybeAgentDescription: Option.flatMap(
+        agentOf(model, chat.agentId),
+        (agent) => agent.description,
+      ),
       ground: crowGround(model, chat.agentId),
     },
     toParentMessage: (message) => Message.GotChatMessage({ message }),

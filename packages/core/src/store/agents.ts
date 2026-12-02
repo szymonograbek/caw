@@ -1,4 +1,4 @@
-import { Agent } from "@gloaming/caw-plugin-sdk/agent";
+import { Agent, AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { AgentId, ProfileName } from "@gloaming/caw-plugin-sdk/ids";
 import { asc, eq } from "drizzle-orm";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
@@ -8,12 +8,14 @@ import { Database } from "./database.ts";
 const agentsTable = sqliteTable("agents", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  description: text("description"),
   profile: text("profile"),
 });
 
 const AgentRow = Schema.Struct({
   id: AgentId,
   name: Schema.NonEmptyString,
+  description: Schema.OptionFromNullOr(AgentDescription),
   profile: Schema.OptionFromNullOr(ProfileName),
 });
 
@@ -34,6 +36,7 @@ export class Agents extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<Agent>>;
     readonly insert: (agent: Agent) => Effect.Effect<void>;
     readonly setName: (id: AgentId, name: Agent["name"]) => Effect.Effect<void>;
+    readonly setDescription: (id: AgentId, description: AgentDescription) => Effect.Effect<void>;
     readonly setProfile: (id: AgentId, profile: Option.Option<ProfileName>) => Effect.Effect<void>;
   }
 >()("@caw/core/Agents") {
@@ -69,11 +72,22 @@ export class Agents extends Context.Service<
         insert: Effect.fn("Agents.insert")(function* (agent: Agent) {
           yield* db
             .insert(agentsTable)
-            .values({ id: agent.id, name: agent.name, profile: Option.getOrNull(agent.profile) })
+            .values({
+              id: agent.id,
+              name: agent.name,
+              description: Option.getOrNull(agent.description),
+              profile: Option.getOrNull(agent.profile),
+            })
             .pipe(Effect.orDie);
         }),
         setName: Effect.fn("Agents.setName")(function* (id: AgentId, name: Agent["name"]) {
           yield* update(id, { name });
+        }),
+        setDescription: Effect.fn("Agents.setDescription")(function* (
+          id: AgentId,
+          description: AgentDescription,
+        ) {
+          yield* update(id, { description });
         }),
         setProfile: Effect.fn("Agents.setProfile")(function* (
           id: AgentId,

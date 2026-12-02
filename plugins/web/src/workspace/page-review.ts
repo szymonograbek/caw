@@ -211,7 +211,14 @@ export class PageReview extends Context.Service<
           const candidates = agents.flatMap((agent) =>
             agent.id === main.id
               ? []
-              : [{ id: agent.id, name: agent.name, handle: handleOf(agent.name) }],
+              : [
+                  {
+                    id: agent.id,
+                    name: agent.name,
+                    handle: handleOf(agent.name),
+                    description: agent.description,
+                  },
+                ],
           );
 
           const succeeded = yield* settle(

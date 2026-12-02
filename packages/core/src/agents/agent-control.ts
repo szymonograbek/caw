@@ -1,5 +1,6 @@
 import * as NodePath from "node:path";
 import { Agent } from "@gloaming/caw-plugin-sdk/agent";
+import type { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import type { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
 import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import type {
@@ -25,6 +26,7 @@ export interface AgentDraft {
   readonly name: Agent["name"];
   /** Written to the Workspace's `CLAUDE.md`. */
   readonly purpose: Option.Option<string>;
+  readonly description: Option.Option<AgentDescription>;
   /** `None` means the `default` profile. */
   readonly profile: Option.Option<ProfileName>;
 }
@@ -93,6 +95,7 @@ export class AgentControl extends Context.Service<
         const agent = new Agent({
           id: yield* newAgentId,
           name: draft.name,
+          description: draft.description,
           profile: draft.profile,
         });
 

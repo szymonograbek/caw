@@ -8,7 +8,8 @@ import { HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { DashboardView, Text } from "./dashboard/dashboard-node.ts";
-import { AgentSummary, daemon, setupWebApi } from "./testing/web-api-fixture.ts";
+import { daemon, setupWebApi } from "./testing/web-api-fixture.ts";
+import { AgentSummary } from "./web-agent.ts";
 import { Page, PageEntry, PageWork } from "./workspace/page.ts";
 
 /** The web API plus helpers for Pages, the Dashboard and what the fake Harness was asked. */
@@ -192,6 +193,36 @@ describe("web workspace", () => {
       expect(second).toContain("Also a case.");
       expect(second).not.toContain("Research a quiet GPU");
       expect((yield* agents).filter((agent) => agent.name === "Caw")).toEqual([main]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("lists each Agent's description for the Main Agent, which has one of its own", () =>
+    Effect.gen(function* () {
+      const { harness, createAgent, createPage, savePage, mainAgent } = yield* setup;
+
+      const shopping = yield* createAgent("Shopping", {
+        description: "Finds the best deals on things the person wants to buy",
+      });
+
+      const helper = yield* createAgent("Helper");
+      const page = yield* createPage("iPad");
+
+      yield* savePage(page.id, page.content, `${page.content}Find a cheap iPad.\n`);
+      yield* TestClock.adjust("20 seconds");
+
+      const main = yield* mainAgent;
+
+      yield* eventually(Effect.map(promptsTo(harness, main.id), (prompts) => prompts.length === 1));
+
+      const [triage] = yield* promptsTo(harness, main.id);
+
+      expect(triage).toContain(
+        `- ${shopping.id}  Shopping  @shopping  Finds the best deals on things the person wants to buy`,
+      );
+      expect(triage).toContain(`- ${helper.id}  Helper  @helper  (no description)`);
+      expect(triage).toContain("--description");
+      expect(triage).not.toContain("../");
+      expect(Option.isSome(main.description)).toBe(true);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 

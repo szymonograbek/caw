@@ -10,14 +10,13 @@ import {
 import { Effect, Layer, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import web from "../index.ts";
+import { AgentSummary } from "../web-agent.ts";
 
 /** Core over a fresh temporary `CAW_HOME`, and an HTTP client for the API. */
 export const daemon = Layer.merge(
   Layer.unwrap(Effect.map(temporaryHome, (home) => testCoreLayer(home))),
   FetchHttpClient.layer,
 );
-
-export const AgentSummary = Schema.Struct({ id: Schema.String, name: Schema.String });
 
 const StoredMessage = Schema.Struct({
   seq: Schema.Int,
@@ -55,10 +54,11 @@ export const setupWebApi = Effect.gen(function* () {
       Effect.flatMap(response.json, Schema.decodeUnknownEffect(schema)),
     );
 
-  const createAgent = (name: string) =>
+  /** `POST /agents`; `fields` adds what the body may carry beside the name. */
+  const createAgent = (name: string, fields: Readonly<{ description?: string }> = {}) =>
     json(
       AgentSummary,
-      HttpClientRequest.post("/agents").pipe(HttpClientRequest.bodyJsonUnsafe({ name })),
+      HttpClientRequest.post("/agents").pipe(HttpClientRequest.bodyJsonUnsafe({ name, ...fields })),
     );
 
   const post = (agentId: string, text: string) =>

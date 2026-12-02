@@ -48,9 +48,20 @@ const copy = {
 };
 
 /** View inputs reach the runtime as data, so the view looks up its `I18n` from the locale itself. */
-export type ViewInputs = Readonly<{ locale: Locale; agentName: string; ground: CrowGround }>;
+export type ViewInputs = Readonly<{
+  locale: Locale;
+  agentName: string;
+  /** Replaces the generic invitation under the greeting. */
+  maybeAgentDescription: Option.Option<string>;
+  ground: CrowGround;
+}>;
 
-type Context = Readonly<{ i18n: I18n; agentName: string; ground: CrowGround }>;
+type Context = Readonly<{
+  i18n: I18n;
+  agentName: string;
+  maybeAgentDescription: Option.Option<string>;
+  ground: CrowGround;
+}>;
 
 const lazyReply = createKeyedLazy();
 
@@ -197,7 +208,9 @@ const conversationView = (
           {
             art: crow({ ground: inputs.ground, size: "Large", isCalling: false }, h),
             title: translateWith(inputs.i18n, copy.greeting, { name: inputs.agentName }),
-            subtitle: inputs.i18n._(copy.invitation),
+            subtitle: Option.getOrElse(inputs.maybeAgentDescription, () =>
+              inputs.i18n._(copy.invitation),
+            ),
             content: [
               ...noticeView(conversation, inputs.i18n, h),
               composerView(conversation, inputs, h),
@@ -230,6 +243,7 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
   const inputs: Context = {
     i18n: i18nFor(viewInputs.locale),
     agentName: viewInputs.agentName,
+    maybeAgentDescription: viewInputs.maybeAgentDescription,
     ground: viewInputs.ground,
   };
 

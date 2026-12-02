@@ -1,4 +1,6 @@
+import type { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
+import { Option } from "effect";
 import type { PageId } from "./page.ts";
 
 /*
@@ -23,7 +25,11 @@ export interface Candidate {
   readonly id: AgentId;
   readonly name: string;
   readonly handle: string;
+  readonly description: Option.Option<AgentDescription>;
 }
+
+const candidateLine = (agent: Candidate) =>
+  `- ${agent.id}  ${agent.name}  @${agent.handle}  ${Option.getOrElse(agent.description, () => "(no description)")}`;
 
 const pageLines = (page: PageInTurn) => [
   `Page: ${page.title} (id ${page.id})`,
@@ -41,15 +47,13 @@ export const triagePrompt = (page: PageInTurn, candidates: ReadonlyArray<Candida
     "",
     ...pageLines(page),
     "",
-    "Agents you can assign (id, name, handle):",
-    ...(candidates.length === 0
-      ? ["(none yet)"]
-      : candidates.map((agent) => `- ${agent.id}  ${agent.name}  @${agent.handle}`)),
+    "Agents you can assign (id, name, handle, description):",
+    ...(candidates.length === 0 ? ["(none yet)"] : candidates.map(candidateLine)),
     "",
     "1. Read the whole Page file when the new text needs its context.",
     "2. When the new text asks for nothing, such as notes, thoughts or a list the person keeps for themselves, stop here and reply `No work.`",
-    "3. When it asks for work, such as research, a comparison, a plan or a draft, choose the Agent whose purpose fits it best. An Agent's purpose is the CLAUDE.md in its Workspace, `../<agent id>/CLAUDE.md` from your working directory.",
-    '4. When no Agent fits, create one: `caw agent add "<Name>" --purpose "<purpose>"` prints its id. Name it after the kind of work, such as "Homelab Researcher", and write a purpose that says what it works on and how it reports, so later Pages can reuse it.',
+    '3. When it asks for work, such as research, a comparison, a plan or a draft, choose the Agent whose description fits it best. An Agent with no description has not said what it does: `caw agent list` prints its Workspace, and the CLAUDE.md there is its purpose. When you choose such an Agent, give it a description first with `caw agent set --agent <agent id> --description "<one line>"`.',
+    '4. When no Agent fits, create one: `caw agent add "<Name>" --purpose "<purpose>" --description "<one line>"` prints its id. Name it after the kind of work, such as "Homelab Researcher". Write a purpose that says what it works on and how it reports, and a description of one line, at most 200 characters, that says what it does, so later Pages can reuse it.',
     `5. Assign the Page: \`caw page assign ${page.id} --agent <agent id> --brief "<what to do>"\`. The brief says in one or two sentences what to find out or produce.`,
     "",
     "Do not do the work yourself and do not edit the Page: the assigned Agent writes on it. Reply with one line saying what you decided.",

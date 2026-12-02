@@ -3,17 +3,13 @@ import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Caw } from "@gloaming/caw-plugin-sdk/plugin";
 import { Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import { AgentSummary, answer, eventStream, failure } from "./http-answers.ts";
+import { answer, eventStream, failure } from "./http-answers.ts";
+import { AgentSummary, agentSummary, NewAgentBody } from "./web-agent.ts";
 import { WebChat } from "./web-chat.ts";
 import { WebMessage, WebStreamEvent } from "./web-message.ts";
 import { workspaceRoutes } from "./workspace-api.ts";
 
 const AgentPath = Schema.Struct({ id: AgentId });
-
-const NewAgentBody = Schema.Struct({
-  name: Schema.NonEmptyString,
-  purpose: Schema.OptionFromOptionalKey(Schema.NonEmptyString),
-});
 
 const PostBody = Schema.Struct({ text: Schema.NonEmptyString });
 
@@ -67,7 +63,7 @@ const routes = HttpRouter.addAll(
         "/agents",
         answer(
           Effect.flatMap(caw.agents, (agents) =>
-            HttpServerResponse.schemaJson(Schema.Array(AgentSummary))(agents),
+            HttpServerResponse.schemaJson(Schema.Array(AgentSummary))(agents.map(agentSummary)),
           ),
         ),
       ),
@@ -81,7 +77,9 @@ const routes = HttpRouter.addAll(
 
             yield* chat.open(agent.id);
 
-            return yield* HttpServerResponse.schemaJson(AgentSummary)(agent, { status: 201 });
+            return yield* HttpServerResponse.schemaJson(AgentSummary)(agentSummary(agent), {
+              status: 201,
+            });
           }),
         ),
       ),

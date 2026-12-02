@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Nav } from "@foldkit/ui";
-import { Array } from "effect";
+import { Array, Option } from "effect";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import type { SidebarLayout } from "./app-shell.ts";
 import { className } from "./class-name.ts";
@@ -70,12 +70,17 @@ export interface NavItem {
   readonly isCurrent: boolean;
   /** A picture before the label, such as the Agent's crow. */
   readonly leading: Html;
+  /** A line the tooltip shows under the label, such as what the Agent does. */
+  readonly maybeDetail: Option.Option<string>;
 }
+
+/** The label, which a rail hides and a long name truncates, then the detail on its own line. */
+const tooltip = (item: NavItem) => [item.label, ...Option.toArray(item.maybeDetail)].join("\n");
 
 /**
  * A titled list of links, each led by a picture; the current one is highlighted
  * and marked `aria-current`. In a `Rail` only the pictures show, and each label
- * stays as the link's accessible name and tooltip.
+ * stays as the link's accessible name. The tooltip shows the label and detail.
  */
 export const navList = <Message>(
   config: Readonly<{ heading: string; items: ReadonlyArray<NavItem>; layout: SidebarLayout }>,
@@ -104,7 +109,7 @@ export const navList = <Message>(
                     [
                       ...link,
                       ...(isRail ? [h.AriaLabel(item.label)] : []),
-                      h.Title(item.label),
+                      h.Title(tooltip(item)),
                       h.Class(
                         className(
                           styles.link,

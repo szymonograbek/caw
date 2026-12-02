@@ -24,7 +24,14 @@ const readFile = (path: string) =>
 
 const addAgent = (id: string) =>
   Agents.use((agents) =>
-    agents.insert(new Agent({ id: AgentId.make(id), name: id, profile: Option.none() })),
+    agents.insert(
+      new Agent({
+        id: AgentId.make(id),
+        name: id,
+        description: Option.none(),
+        profile: Option.none(),
+      }),
+    ),
   );
 
 describe("moveLegacyWorkspaces", () => {

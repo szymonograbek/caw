@@ -72,8 +72,10 @@ export class PluginScopes extends Context.Service<
           agents: agents.list,
           agent: control.find,
           // A Channel cannot recover from a Workspace it cannot write, so that fails as a defect.
-          createAgent: ({ name, purpose }) =>
-            control.create({ name, purpose, profile: Option.none() }).pipe(Effect.orDie),
+          createAgent: ({ name, purpose, description }) =>
+            control
+              .create({ name, purpose, description, profile: Option.none() })
+              .pipe(Effect.orDie),
           bindConversation: control.bindDirect,
           send: router.send,
           deliverTask: router.deliverTask,

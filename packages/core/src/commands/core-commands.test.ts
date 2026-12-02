@@ -176,10 +176,50 @@ describe("core CLI commands", () => {
     }).pipe(Effect.provide(server), Effect.scoped),
   );
 
+  it.effect("adds, lists and changes an Agent's description", () =>
+    Effect.gen(function* () {
+      const home = yield* CawHome;
+
+      const channel = yield* makeFakeChannel;
+      const harness = yield* makeFakeHarness;
+
+      yield* startPlugins(channel, harness);
+      yield* DaemonLifecycle.use((daemon) => daemon.markReady);
+
+      const id = AgentId.make(
+        yield* caw(["agent", "add", "Research", "--description", " Finds papers on GPUs. "]),
+      );
+
+      const listed = (description: string) =>
+        [`${id}  Research  default`, `  ${description}`, `  Workspace: ${home.workspace(id)}`].join(
+          "\n",
+        );
+
+      expect(yield* caw(["agent", "list"])).toBe(listed("Finds papers on GPUs."));
+      expect(
+        yield* caw(["agent", "set", "--agent", id, "--description", "Summarises GPU papers."]),
+      ).toBe(`Description of ${id} is now: Summarises GPU papers.`);
+      expect(yield* caw(["agent", "list"])).toBe(listed("Summarises GPU papers."));
+
+      const refused = yield* Effect.exit(
+        caw(["agent", "set", "--agent", id, "--description", "One line\nand another"]),
+      );
+
+      const tooLong = yield* Effect.exit(
+        caw(["agent", "add", "Verbose", "--description", "x".repeat(201)]),
+      );
+
+      expect(Exit.isFailure(refused)).toBe(true);
+      expect(Exit.isFailure(tooLong)).toBe(true);
+      expect(yield* caw(["agent", "list"])).toBe(listed("Summarises GPU papers."));
+    }).pipe(Effect.provide(server), Effect.scoped),
+  );
+
   it.effect("starts a new Session after the Agent's profile changes", () =>
     Effect.gen(function* () {
       const channel = yield* makeFakeChannel;
       const harness = yield* makeFakeHarness;
+      const home = yield* CawHome;
 
       yield* startPlugins(channel, harness);
       yield* DaemonLifecycle.use((daemon) => daemon.markReady);
@@ -195,7 +235,9 @@ describe("core CLI commands", () => {
           `Profile of ${agentId} is now fast; the next message in each of its conversations starts a new Session.`,
         ].join("\n"),
       );
-      expect(yield* caw(["agent", "list"])).toBe(`${agentId}  Helper  fast`);
+      expect(yield* caw(["agent", "list"])).toBe(
+        `${agentId}  Helper  fast\n  Workspace: ${home.workspace(agentId)}`,
+      );
 
       yield* channel.say(message("dm", "m2", "again", dm));
       yield* sessionCount(harness, 2);

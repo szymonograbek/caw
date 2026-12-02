@@ -131,11 +131,28 @@ const sessionOwners = Effect.gen(function* () {
     : Effect.die(`Migration 3_session_owners broke foreign keys: ${violations.length} rows`);
 });
 
+/**
+ * Adds each Agent's optional one-line description. The column is added only
+ * when missing, so the migration also finishes on a database where an
+ * interrupted run added it but was not recorded.
+ */
+const agentDescriptions = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const existing = yield* sql`SELECT 1 FROM pragma_table_info('agents') WHERE name = 'description'`;
+
+  if (existing.length > 0) {
+    return;
+  }
+
+  yield* sql`ALTER TABLE agents ADD COLUMN description TEXT`;
+});
+
 /** Core's numbered migrations, keyed `<id>_<name>`. */
 export const coreMigrations = {
   "1_initial": initial,
   "2_agents": agents,
   "3_session_owners": sessionOwners,
+  "4_agent_descriptions": agentDescriptions,
 };
 
 /** Runs core's pending migrations; the Migrator records each in `effect_sql_migrations`. */

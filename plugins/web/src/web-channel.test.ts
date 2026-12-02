@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Ref, Schema } from "effect";
+import { Effect, Option, Ref, Schema } from "effect";
 import { HttpClientRequest } from "effect/http";
-import { AgentSummary, daemon, setupWebApi as setup } from "./testing/web-api-fixture.ts";
+import { daemon, setupWebApi as setup } from "./testing/web-api-fixture.ts";
+import { AgentSummary } from "./web-agent.ts";
 
 describe("web Channel", () => {
   it.effect("answers a posted message with the Harness's reply, readable after its seq", () =>
@@ -87,9 +88,58 @@ describe("web Channel", () => {
       expect(yield* texts(first.id)).toEqual(["to first", "reply 1"]);
       expect(yield* texts(second.id)).toEqual(["to second", "reply 1"]);
       expect(yield* json(Schema.Array(AgentSummary), HttpClientRequest.get("/agents"))).toEqual([
-        { id: first.id, name: "First" },
-        { id: second.id, name: "Second" },
+        { id: first.id, name: "First", handle: "first", description: Option.none() },
+        { id: second.id, name: "Second", handle: "second", description: Option.none() },
       ]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("lists each Agent's description, null when it has none", () =>
+    Effect.gen(function* () {
+      const { createAgent, call } = yield* setup;
+
+      const planner = yield* createAgent("Planner", {
+        description: "Plans trips and books hotels",
+      });
+
+      const helper = yield* createAgent("Helper");
+
+      const listed = yield* Effect.flatMap(
+        call(HttpClientRequest.get("/agents")),
+        (response) => response.json,
+      );
+
+      expect(listed).toEqual([
+        { id: helper.id, name: "Helper", handle: "helper", description: null },
+        {
+          id: planner.id,
+          name: "Planner",
+          handle: "planner",
+          description: "Plans trips and books hotels",
+        },
+      ]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("refuses a description that is not one trimmed line of at most 200 characters", () =>
+    Effect.gen(function* () {
+      const { call } = yield* setup;
+
+      const create = (description: string) =>
+        Effect.map(
+          call(
+            HttpClientRequest.post("/agents").pipe(
+              HttpClientRequest.bodyJsonUnsafe({ name: "Planner", description }),
+            ),
+          ),
+          (response) => response.status,
+        );
+
+      expect(yield* create("Plans trips\nand books hotels")).toBe(400);
+      expect(yield* create(" Plans trips")).toBe(400);
+      expect(yield* create("")).toBe(400);
+      expect(yield* create("x".repeat(201))).toBe(400);
+      expect(yield* create("x".repeat(200))).toBe(201);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 

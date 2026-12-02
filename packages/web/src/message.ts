@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { defineMessageUnion } from "foldkit/message";
 import { UrlRequest } from "foldkit/navigation";
 import { Url } from "foldkit/url";
-import { AgentSummary } from "./features/agents/domain/agent.ts";
+import { AgentSummary } from "@caw/plugin-web/web-agent";
 import * as Chat from "./features/chat/message.ts";
 import * as Dashboard from "./features/dashboard/message.ts";
 import * as NewAgent from "./features/new-agent/message.ts";

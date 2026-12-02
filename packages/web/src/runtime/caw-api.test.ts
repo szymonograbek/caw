@@ -1,6 +1,8 @@
 import { Page, PageEntry, PageWork, WorkspaceEvent } from "@caw/plugin-web/page";
 import { WebStreamEvent } from "@caw/plugin-web/web-message";
 import { it } from "@effect/vitest";
+import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Effect, Layer, Match, Option, Schema, Stream } from "effect";
 import type { HttpBody } from "effect/http";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -128,6 +130,46 @@ describe("CawApi", () => {
       expect(error.problem).toBe("NotFound");
       expect(requests).toEqual([`GET /api/agents/${agentId}/messages?after=0&limit=200`]);
     }).pipe(Effect.provide(fakeApi(404, "Not Found", requests)));
+  });
+
+  it.effect("reads each Agent's description, and null as none", () => {
+    const body =
+      '[{"id":"atlas","name":"Atlas","handle":"atlas","description":"Plans my week"},{"id":"scout","name":"Scout","handle":"scout","description":null}]';
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      expect(yield* api.agents).toEqual([
+        {
+          id: AgentId.make("atlas"),
+          name: "Atlas",
+          handle: "atlas",
+          description: Option.some(AgentDescription.make("Plans my week")),
+        },
+        { id: AgentId.make("scout"), name: "Scout", handle: "scout", description: Option.none() },
+      ]);
+    }).pipe(Effect.provide(fakeApi(200, body, [])));
+  });
+
+  it.effect("sends a new Agent's description, and leaves it out when there is none", () => {
+    const requests: Array<string> = [];
+    const answer = '{"id":"atlas","name":"Atlas","handle":"atlas","description":null}';
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      yield* api.createAgent({
+        name: "Atlas",
+        purpose: Option.none(),
+        description: Option.some(AgentDescription.make("Plans my week")),
+      });
+      yield* api.createAgent({ name: "Atlas", purpose: Option.none(), description: Option.none() });
+
+      expect(requests).toEqual([
+        'POST /api/agents {"name":"Atlas","description":"Plans my week"}',
+        'POST /api/agents {"name":"Atlas"}',
+      ]);
+    }).pipe(Effect.provide(fakeApi(201, answer, requests)));
   });
 
   it.effect("turns a body that is not the expected shape into an Unreadable problem", () => {

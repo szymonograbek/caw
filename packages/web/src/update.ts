@@ -5,7 +5,7 @@ import { Command, Update } from "foldkit";
 import { UrlRequest } from "foldkit/navigation";
 import { modifyFields } from "foldkit/struct";
 import { toString as urlToString } from "foldkit/url";
-import type { AgentSummary } from "./features/agents/domain/agent.ts";
+import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import { Page as ChatPage } from "./features/chat/model.ts";
 import * as Chat from "./features/chat/update.ts";
 import { OutMessage as ChatOutMessage } from "./features/chat/message.ts";

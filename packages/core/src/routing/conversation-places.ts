@@ -76,6 +76,7 @@ export class ConversationPlaces extends Context.Service<
         const agent = new Agent({
           id: yield* newAgentId,
           name: `${channel} ${externalId}`,
+          description: Option.none(),
           profile: Option.none(),
         });
 

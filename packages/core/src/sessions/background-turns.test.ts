@@ -31,7 +31,12 @@ const setup = Effect.gen(function* () {
   yield* startPlugins(channel, harness);
 
   const agent = yield* AgentControl.use((control) =>
-    control.create({ name: "Research", purpose: Option.none(), profile: Option.none() }),
+    control.create({
+      name: "Research",
+      purpose: Option.none(),
+      description: Option.none(),
+      profile: Option.none(),
+    }),
   );
 
   /** The Session the fake Harness opened most recently, once there are `count`. */

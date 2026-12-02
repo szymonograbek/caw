@@ -2,7 +2,7 @@ import type { Effect, Layer, Option, PubSub, Scope, Stream } from "effect";
 import { Context, Schema } from "effect";
 import type { SqliteClient } from "@effect/sql-sqlite-bun";
 import type { SqlClient, SqlError } from "effect/sql";
-import type { Agent } from "./agent.ts";
+import type { Agent, AgentDescription } from "./agent.ts";
 import type { Channel } from "./channel.ts";
 import type { Conversation } from "./conversation.ts";
 import type { CawEvent } from "./events.ts";
@@ -83,6 +83,7 @@ export interface NewAgent {
   readonly name: Agent["name"];
   /** Written to the Workspace's `CLAUDE.md`. */
   readonly purpose: Option.Option<string>;
+  readonly description: Option.Option<AgentDescription>;
 }
 
 /**

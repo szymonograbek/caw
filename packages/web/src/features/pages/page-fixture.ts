@@ -8,7 +8,12 @@ import { Draft as DraftCases, PageState } from "./editor/model.ts";
 /** Test data for the Pages' stories and scenes. */
 export const pageId = PageId.make("homelab-pc-research");
 
-export const shopping = { id: AgentId.make("agent-shopping"), name: "Shopping" };
+export const shopping = {
+  id: AgentId.make("agent-shopping"),
+  name: "Shopping",
+  handle: "shopping",
+  description: Option.none(),
+};
 
 export const page = (content: string, overrides: Partial<Page> = {}): Page =>
   new Page({

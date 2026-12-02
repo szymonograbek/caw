@@ -1,12 +1,8 @@
-import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { AgentNotFound } from "@gloaming/caw-plugin-sdk/plugin";
 import { Effect, Schema, Stream } from "effect";
 import type { HttpBody, HttpServerError } from "effect/http";
 import { HttpServerResponse } from "effect/http";
 import type { PageNotFound } from "./workspace/page-store.ts";
-
-/** How the API names an Agent. */
-export const AgentSummary = Schema.Struct({ id: AgentId, name: Schema.String });
 
 export const failure = (status: number, message: string) =>
   HttpServerResponse.jsonUnsafe({ error: message }, { status });

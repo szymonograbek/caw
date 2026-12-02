@@ -4,8 +4,9 @@ import { Effect, Schema, Stream } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { DashboardFile } from "./dashboard/dashboard-file.ts";
 import { DashboardView } from "./dashboard/dashboard-node.ts";
-import { AgentSummary, answer, eventStream } from "./http-answers.ts";
+import { answer, eventStream } from "./http-answers.ts";
 import { MainAgent } from "./main-agent.ts";
+import { AgentSummary, agentSummary } from "./web-agent.ts";
 import { NewPage, Page, PageEdit, PageEntry, PageId, WorkspaceEvent } from "./workspace/page.ts";
 import { PageReview } from "./workspace/page-review.ts";
 import type { StoredPage } from "./workspace/page-store.ts";
@@ -40,7 +41,11 @@ export const workspaceRoutes = HttpRouter.addAll(
       HttpRouter.route(
         "GET",
         "/main",
-        answer(Effect.flatMap(mainAgent.get, HttpServerResponse.schemaJson(AgentSummary))),
+        answer(
+          Effect.flatMap(mainAgent.get, (agent) =>
+            HttpServerResponse.schemaJson(AgentSummary)(agentSummary(agent)),
+          ),
+        ),
       ),
       HttpRouter.route(
         "GET",

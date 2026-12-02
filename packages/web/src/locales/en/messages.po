@@ -111,6 +111,10 @@ msgstr "Create your first page"
 msgid "Creating…"
 msgstr "Creating…"
 
+#: src/features/new-agent/view.ts
+msgid "Description"
+msgstr "Description"
+
 #: src/features/chat/view.ts
 #: src/features/new-agent/view.ts
 #: src/features/pages/new-page/view.ts
@@ -124,6 +128,10 @@ msgstr "e.g. Atlas"
 #: src/features/pages/new-page/view.ts
 msgid "e.g. Homelab PC research"
 msgstr "e.g. Homelab PC research"
+
+#: src/features/new-agent/view.ts
+msgid "e.g. Plans my week"
+msgstr "e.g. Plans my week"
 
 #: src/features/new-agent/view.ts
 msgid "e.g. Plans my week and keeps my notes in order"
@@ -231,6 +239,10 @@ msgstr "Nothing, a top-level page"
 #: src/features/new-agent/view.ts
 msgid "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
 msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
+
+#: src/features/new-agent/view.ts
+msgid "Optional. One line, up to 200 characters, shown in the sidebar and used to hand it work from your Pages."
+msgstr "Optional. One line, up to 200 characters, shown in the sidebar and used to hand it work from your Pages."
 
 #: src/features/pages/editor/view.ts
 #: src/view.ts

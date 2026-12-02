@@ -2,12 +2,13 @@ import { Dialog } from "@foldkit/ui";
 import { Schema } from "effect";
 import { defineMessageUnion } from "foldkit/message";
 import { ApiProblem } from "../../runtime/api-problem.ts";
-import { AgentSummary } from "../agents/domain/agent.ts";
+import { AgentSummary } from "@caw/plugin-web/web-agent";
 
 export const Message = defineMessageUnion({
   GotDialogMessage: { message: Dialog.Message },
   UpdatedName: { value: Schema.String },
   UpdatedPurpose: { value: Schema.String },
+  UpdatedDescription: { value: Schema.String },
   SubmittedForm: {},
   ClickedCancel: {},
   ClickedDismissProblem: {},

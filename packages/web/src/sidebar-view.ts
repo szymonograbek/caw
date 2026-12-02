@@ -7,7 +7,7 @@ import type { Html, HtmlBuilder } from "foldkit/html";
 import { agentRouter, AppRoute, homeRouter, pagesRouter, routeLocale } from "./route.ts";
 import { problemCopy } from "./runtime/api-problem.ts";
 import { agentCrowGround } from "./features/agents/agent-crow.ts";
-import type { AgentSummary } from "./features/agents/domain/agent.ts";
+import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import type { SidebarLayout } from "./ui/app-shell.ts";
 import { brand } from "./ui/brand.ts";
 import { button, iconButton, sidebarButton } from "./ui/button.ts";
@@ -88,6 +88,7 @@ const workspaceNav = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) => {
           href: homeRouter({ locale }),
           isCurrent: section === "Home",
           leading: icon("home", "Regular", h),
+          maybeDetail: Option.none(),
         },
         {
           id: "pages",
@@ -95,6 +96,7 @@ const workspaceNav = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) => {
           href: pagesRouter({ locale }),
           isCurrent: section === "Pages",
           leading: icon("page", "Regular", h),
+          maybeDetail: Option.none(),
         },
       ],
     },
@@ -157,6 +159,7 @@ const agentsNav = (
           { ground: agentCrowGround(agents, agent.id), size: "Small", isCalling: false },
           h,
         ),
+        maybeDetail: agent.description,
       })),
     },
     h,
