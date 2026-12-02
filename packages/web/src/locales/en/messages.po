@@ -1,0 +1,195 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=utf-8\n"
+"Language: en\n"
+
+#: src/features/chat/view.ts
+msgid "{name} is working"
+msgstr "{name} is working"
+
+#: src/view.ts
+msgid "Agent"
+msgstr "Agent"
+
+#: src/sidebar-view.ts
+#: src/view.ts
+msgid "Agents"
+msgstr "Agents"
+
+#: src/features/new-agent/view.ts
+msgid "An agent has its own memory and keeps one continuous chat with you."
+msgstr "An agent has its own memory and keeps one continuous chat with you."
+
+#: src/features/chat/view.ts
+msgid "Ask a question or hand me a task. I keep my memory between sessions."
+msgstr "Ask a question or hand me a task. I keep my memory between sessions."
+
+#: src/features/new-agent/view.ts
+msgid "Atlas"
+msgstr "Atlas"
+
+#: src/features/new-agent/view.ts
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/sidebar-view.ts
+#: src/view.ts
+msgid "Caw"
+msgstr "Caw"
+
+#: src/runtime/api-problem.ts
+msgid "Caw answered in a way this app cannot read."
+msgstr "Caw answered in a way this app cannot read."
+
+#: src/view.ts
+msgid "Caw is not answering"
+msgstr "Caw is not answering"
+
+#: src/runtime/api-problem.ts
+msgid "Caw is not reachable. Check that the daemon is running."
+msgstr "Caw is not reachable. Check that the daemon is running."
+
+#: src/runtime/api-problem.ts
+msgid "Caw refused the request."
+msgstr "Caw refused the request."
+
+#: src/features/new-agent/view.ts
+msgid "Create agent"
+msgstr "Create agent"
+
+#: src/view.ts
+msgid "Create an agent to start. It remembers what you tell it, across sessions."
+msgstr "Create an agent to start. It remembers what you tell it, across sessions."
+
+#: src/view.ts
+msgid "Create your first agent"
+msgstr "Create your first agent"
+
+#: src/features/new-agent/view.ts
+msgid "Creating…"
+msgstr "Creating…"
+
+#: src/features/chat/view.ts
+#: src/features/new-agent/view.ts
+msgid "Dismiss"
+msgstr "Dismiss"
+
+#: src/view.ts
+msgid "Go to your agents"
+msgstr "Go to your agents"
+
+#: src/features/chat/view.ts
+msgid "Hi, I'm {name}."
+msgstr "Hi, I'm {name}."
+
+#: src/sidebar-view.ts
+msgid "Hide agents"
+msgstr "Hide agents"
+
+#: src/features/chat/view.ts
+msgid "How can I help?"
+msgstr "How can I help?"
+
+#: src/view.ts
+msgid "Loading"
+msgstr "Loading"
+
+#: src/sidebar-view.ts
+msgid "Loading agents"
+msgstr "Loading agents"
+
+#: src/features/chat/view.ts
+msgid "Loading messages"
+msgstr "Loading messages"
+
+#: src/features/chat/view.ts
+msgid "Message {name}"
+msgstr "Message {name}"
+
+#: src/features/new-agent/view.ts
+msgid "Name"
+msgstr "Name"
+
+#: src/features/new-agent/view.ts
+#: src/sidebar-view.ts
+msgid "New agent"
+msgstr "New agent"
+
+#: src/features/chat/view.ts
+msgid "New session"
+msgstr "New session"
+
+#: src/sidebar-view.ts
+msgid "No agents yet."
+msgstr "No agents yet."
+
+#: src/features/new-agent/view.ts
+msgid "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
+msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
+
+#: src/features/new-agent/view.ts
+msgid "Plans my week and keeps my notes in order"
+msgstr "Plans my week and keeps my notes in order"
+
+#: src/features/new-agent/view.ts
+msgid "Purpose"
+msgstr "Purpose"
+
+#: src/features/chat/view.ts
+msgid "Reconnecting…"
+msgstr "Reconnecting…"
+
+#: src/features/chat/view.ts
+msgid "Send"
+msgstr "Send"
+
+#: src/features/chat/view.ts
+#: src/view.ts
+msgid "Show agents"
+msgstr "Show agents"
+
+#: src/features/chat/view.ts
+msgid "Stop"
+msgstr "Stop"
+
+#: src/view.ts
+msgid "Talk to your agents"
+msgstr "Talk to your agents"
+
+#: src/features/chat/view.ts
+msgid "That did not work. {reason}"
+msgstr "That did not work. {reason}"
+
+#: src/view.ts
+msgid "The link may be old, or the agent was removed."
+msgstr "The link may be old, or the agent was removed."
+
+#: src/runtime/api-problem.ts
+msgid "This agent does not exist."
+msgstr "This agent does not exist."
+
+#: src/features/chat/view.ts
+msgid "This chat did not open"
+msgstr "This chat did not open"
+
+#: src/view.ts
+msgid "This page does not exist"
+msgstr "This page does not exist"
+
+#: src/features/chat/view.ts
+msgid "Tools used in this turn"
+msgstr "Tools used in this turn"
+
+#: src/features/chat/view.ts
+#: src/sidebar-view.ts
+#: src/view.ts
+msgid "Try again"
+msgstr "Try again"
+
+#: src/features/chat/view.ts
+msgid "You"
+msgstr "You"
+
+#: src/features/chat/view.ts
+msgid "Your message was not sent. {reason}"
+msgstr "Your message was not sent. {reason}"

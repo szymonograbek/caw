@@ -7,5 +7,9 @@
       // @effect/tsgo serves its tsconfig plugin under this name.
       "ignoreDependencies": ["@effect/language-service"],
     },
+    "packages/web": {
+      // @foldkit/vite-plugin imports the DevTools overlay by name in dev.
+      "ignoreDependencies": ["@foldkit/devtools"],
+    },
   },
 }

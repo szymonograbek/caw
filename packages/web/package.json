@@ -1,0 +1,32 @@
+{
+  "name": "@caw/web",
+  "version": "1.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@caw/plugin-web": "workspace:*",
+    "@effect/platform-browser": "4.1.4",
+    "@foldkit/ui": "0.171.1",
+    "@gloaming/caw-plugin-sdk": "workspace:*",
+    "@lingui/core": "6.12.0",
+    "@stylexjs/stylex": "0.19.2",
+    "effect": "4.1.4",
+    "foldkit": "0.171.1",
+    "marked": "18.4.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.4",
+    "@foldkit/devtools": "0.171.1",
+    "@foldkit/vite-plugin": "0.29.1",
+    "@lingui/cli": "6.12.0",
+    "@lingui/format-po": "6.12.0",
+    "@lingui/vite-plugin": "6.12.0",
+    "@stylexjs/unplugin": "0.19.2",
+    "happy-dom": "21.0.4",
+    "vite": "8.4.1"
+  }
+}
