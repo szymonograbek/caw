@@ -1,24 +1,39 @@
+import { Page, PageEntry, PageWork, WorkspaceEvent } from "@caw/plugin-web/page";
 import { WebStreamEvent } from "@caw/plugin-web/web-message";
 import { it } from "@effect/vitest";
-import { Effect, Layer, Schema, Stream } from "effect";
+import { Effect, Layer, Match, Option, Schema, Stream } from "effect";
+import type { HttpBody } from "effect/http";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { describe, expect } from "vitest";
 import { agentId, chatMessage } from "../features/chat/chat-fixture.ts";
-import { CawApi, ChatFeed } from "./caw-api.ts";
+import { entry, page, pageId, shopping } from "../features/pages/page-fixture.ts";
+import { CawApi, ChatFeed, WorkspaceFeed } from "./caw-api.ts";
 
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(WebStreamEvent));
 
 const sse = (events: ReadonlyArray<WebStreamEvent>) =>
   events.map((event) => `event: ${event._tag}\ndata: ${encodeEvent(event)}\n\n`).join("");
 
-/** Answers every request with `body` and `status`, and records the paths it was asked for. */
-const fakeApi = (status: number, body: string, paths: Array<string>) =>
+const encodeWorkspaceEvent = Schema.encodeSync(Schema.fromJsonString(WorkspaceEvent));
+
+const encodePage = Schema.encodeSync(Schema.fromJsonString(Page));
+
+const encodeEntries = Schema.encodeSync(Schema.fromJsonString(Schema.Array(PageEntry)));
+
+const bodyText = (body: HttpBody.HttpBody) =>
+  Match.value(body).pipe(
+    Match.tag("Uint8Array", ({ body: bytes }) => ` ${new TextDecoder().decode(bytes)}`),
+    Match.orElse(() => ""),
+  );
+
+/** Answers every request with `body` and `status`, and records each request's method, path and body. */
+const fakeApi = (status: number, body: string, requests: Array<string>) =>
   CawApi.layerWithoutClient.pipe(
     Layer.provide(
       Layer.succeed(
         HttpClient.HttpClient,
         HttpClient.make((request, url) => {
-          paths.push(`${url.pathname}${url.search}`);
+          requests.push(`${request.method} ${url.pathname}${url.search}${bodyText(request.body)}`);
 
           return Effect.succeed(
             HttpClientResponse.fromWeb(request, new Response(body, { status })),
@@ -38,7 +53,7 @@ describe("CawApi", () => {
       WebStreamEvent.cases.Message.make({ message: reply }),
     ];
 
-    const paths: Array<string> = [];
+    const requests: Array<string> = [];
 
     return Effect.gen(function* () {
       const api = yield* CawApi;
@@ -48,20 +63,71 @@ describe("CawApi", () => {
         ChatFeed.Opened(),
         ...events.map((event) => ChatFeed.Received({ event })),
       ]);
-      expect(paths).toEqual([`/api/agents/${agentId}/stream`]);
-    }).pipe(Effect.provide(fakeApi(200, sse(events), paths)));
+      expect(requests).toEqual([`GET /api/agents/${agentId}/stream`]);
+    }).pipe(Effect.provide(fakeApi(200, sse(events), requests)));
+  });
+
+  it.effect("reads the workspace's live stream as typed events after it opens", () => {
+    const events: ReadonlyArray<WorkspaceEvent> = [
+      WorkspaceEvent.cases.ChangedPages.make({}),
+      WorkspaceEvent.cases.ChangedWork.make({
+        pageId,
+        work: PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name }),
+      }),
+      WorkspaceEvent.cases.ChangedDashboard.make({}),
+    ];
+
+    const body = events
+      .map((event) => `event: ${event._tag}\ndata: ${encodeWorkspaceEvent(event)}\n\n`)
+      .join("");
+
+    const requests: Array<string> = [];
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+      const feed = yield* Stream.runCollect(api.workspaceFeed);
+
+      expect(feed).toEqual([
+        WorkspaceFeed.Opened(),
+        ...events.map((event) => WorkspaceFeed.Received({ event })),
+      ]);
+      expect(requests).toEqual(["GET /api/workspace/stream"]);
+    }).pipe(Effect.provide(fakeApi(200, body, requests)));
+  });
+
+  it.effect("saves a Page with the text it was edited from, and answers the merged Page", () => {
+    const merged = page("Find a GPU.\n\n## Candidates");
+    const requests: Array<string> = [];
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+      const answer = yield* api.savePage(pageId, { base: "", text: "Find a GPU." });
+
+      expect(answer).toEqual(merged);
+      expect(requests).toEqual([`PUT /api/pages/${pageId} {"base":"","text":"Find a GPU."}`]);
+    }).pipe(Effect.provide(fakeApi(200, encodePage(merged), requests)));
+  });
+
+  it.effect("lists Pages with a missing parent as none", () => {
+    const entries = [entry("homelab", "Homelab", Option.none())];
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      expect(yield* api.pages).toEqual(entries);
+    }).pipe(Effect.provide(fakeApi(200, encodeEntries(entries), [])));
   });
 
   it.effect("turns a missing Agent into a NotFound problem", () => {
-    const paths: Array<string> = [];
+    const requests: Array<string> = [];
 
     return Effect.gen(function* () {
       const api = yield* CawApi;
       const error = yield* Effect.flip(api.messages(agentId, 0));
 
       expect(error.problem).toBe("NotFound");
-      expect(paths).toEqual([`/api/agents/${agentId}/messages?after=0&limit=200`]);
-    }).pipe(Effect.provide(fakeApi(404, "Not Found", paths)));
+      expect(requests).toEqual([`GET /api/agents/${agentId}/messages?after=0&limit=200`]);
+    }).pipe(Effect.provide(fakeApi(404, "Not Found", requests)));
   });
 
   it.effect("turns a body that is not the expected shape into an Unreadable problem", () => {

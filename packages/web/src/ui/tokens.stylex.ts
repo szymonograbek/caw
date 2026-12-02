@@ -56,6 +56,17 @@ export const size = stylex.defineVars({
   readingColumn: "768px",
   bubble: "85%",
   sidebar: "264px",
+  /** The sidebar collapsed to icons and crows. */
+  rail: "68px",
+  /** The Main Agent's chat beside the Dashboard. */
+  chatPanel: "440px",
+  /** The Main Agent's chat when it stacks under the Dashboard. */
+  stackedChat: "85dvh",
+  /** The narrowest a Dashboard tile gets before the row wraps. */
+  tileMin: "168px",
+  tileMinHeight: "88px",
+  progressTrack: "8px",
+  editorMinHeight: "40vh",
   dialog: "440px",
   icon: "20px",
   iconSmall: "16px",
@@ -105,6 +116,8 @@ export const shadow = stylex.defineVars({
 
 export const motion = stylex.defineVars({
   fast: "120ms",
+  /** How long a load may take before its placeholder shows; a local load is usually done well within it. */
+  grace: "300ms",
   call: "1.6s",
   ease: "cubic-bezier(0.2, 0, 0, 1)",
 });
@@ -123,4 +136,6 @@ export const opacity = stylex.defineVars({
 
 export const breakpoint = stylex.defineConsts({
   narrow: "@media (max-width: 860px)",
+  /** Below this, Home stacks the Main Agent's chat under the Dashboard. */
+  stacked: "@media (max-width: 1180px)",
 });

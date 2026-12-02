@@ -1,5 +1,5 @@
 import * as NodePath from "node:path";
-import type { AgentId, ChannelMessageId } from "@gloaming/caw-plugin-sdk/ids";
+import type { AgentId, ChannelMessageId, PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import { Config, Context, Effect, Layer } from "effect";
 
 /**
@@ -23,6 +23,8 @@ export class CawHome extends Context.Service<
     readonly workspace: (agent: AgentId) => string;
     /** Where one message's attachments are saved inside a Workspace. */
     readonly inbox: (workspace: string, message: ChannelMessageId) => string;
+    /** A Plugin's own files. */
+    readonly pluginData: (plugin: PluginName) => string;
   }
 >()("@caw/core/CawHome") {
   static readonly at = (root: string): CawHome["Service"] => {
@@ -39,6 +41,7 @@ export class CawHome extends Context.Service<
       skillDir: NodePath.join(absolute, "skill"),
       workspace: (agent) => NodePath.join(absolute, "agents", agent),
       inbox: (workspace, message) => NodePath.join(workspace, "inbox", message),
+      pluginData: (plugin) => NodePath.join(absolute, "data", plugin),
     };
   };
 

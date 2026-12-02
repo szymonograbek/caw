@@ -133,6 +133,8 @@ export const startPlugin = (settings: typeof DreamSettings.Encoded = {}) =>
 
     const pluginContext = Layer.succeed(PluginContext)({
       name: dream.name,
+      // The Plugin keeps no files of its own.
+      dataDir: "/nonexistent",
       get: (key, schema) =>
         Effect.map(Ref.get(store), (all) => Option.fromNullishOr(all.get(key))).pipe(
           Effect.flatMap(

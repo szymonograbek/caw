@@ -12,6 +12,9 @@ const paths = {
   close: ["M6 6l12 12", "M18 6L6 18"],
   newSession: ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"],
   retry: ["M20 11a8 8 0 1 0-2.3 5.7", "M20 4v7h-7"],
+  home: ["M4 10.5L12 4l8 6.5V20H4z", "M10 20v-5h4v5"],
+  page: ["M6 3h8l4 4v14H6z", "M14 3v4h4", "M9 12h6", "M9 16h6"],
+  sidebar: ["M4 5h16v14H4z", "M9 5v14"],
 } as const;
 
 export type IconName = keyof typeof paths;

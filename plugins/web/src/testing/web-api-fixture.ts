@@ -1,0 +1,78 @@
+import { fromDefinition } from "@caw/core/loaded-plugin";
+import { makeFakeHarness } from "@caw/core/testing/fake-harness";
+import {
+  eventually,
+  runCliCommand,
+  startHarnessWith,
+  temporaryHome,
+  testCoreLayer,
+} from "@caw/core/testing/test-daemon";
+import { Effect, Layer, Schema } from "effect";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import web from "../index.ts";
+
+/** Core over a fresh temporary `CAW_HOME`, and an HTTP client for the API. */
+export const daemon = Layer.merge(
+  Layer.unwrap(Effect.map(temporaryHome, (home) => testCoreLayer(home))),
+  FetchHttpClient.layer,
+);
+
+export const AgentSummary = Schema.Struct({ id: Schema.String, name: Schema.String });
+
+const StoredMessage = Schema.Struct({
+  seq: Schema.Int,
+  role: Schema.String,
+  text: Schema.String,
+});
+
+const Messages = Schema.Array(StoredMessage);
+
+/** `caw web` prints `url <url>` and `token <token>` lines. */
+const Connection = Schema.Struct({ url: Schema.String, token: Schema.String });
+
+const connection = Effect.flatMap(runCliCommand("web"), (printed) =>
+  Schema.decodeUnknownEffect(Connection)(
+    Object.fromEntries(printed.split("\n").map((line) => line.split(/\s+/, 2))),
+  ),
+);
+
+/** Starts core with the fake Harness and the web Plugin, and an HTTP client for its API. */
+export const setupWebApi = Effect.gen(function* () {
+  const harness = yield* makeFakeHarness;
+
+  yield* startHarnessWith(harness, [fromDefinition(web)]);
+
+  const { url, token } = yield* connection;
+  const http = yield* HttpClient.HttpClient;
+
+  const call = (request: HttpClientRequest.HttpClientRequest, bearer = token) =>
+    http.execute(
+      request.pipe(HttpClientRequest.prependUrl(url), HttpClientRequest.bearerToken(bearer)),
+    );
+
+  const json = <A, I>(schema: Schema.Codec<A, I>, request: HttpClientRequest.HttpClientRequest) =>
+    Effect.flatMap(call(request), (response) =>
+      Effect.flatMap(response.json, Schema.decodeUnknownEffect(schema)),
+    );
+
+  const createAgent = (name: string) =>
+    json(
+      AgentSummary,
+      HttpClientRequest.post("/agents").pipe(HttpClientRequest.bodyJsonUnsafe({ name })),
+    );
+
+  const post = (agentId: string, text: string) =>
+    call(
+      HttpClientRequest.post(`/agents/${agentId}/messages`).pipe(
+        HttpClientRequest.bodyJsonUnsafe({ text }),
+      ),
+    );
+
+  const messages = (agentId: string, after = 0) =>
+    json(Messages, HttpClientRequest.get(`/agents/${agentId}/messages?after=${after}`));
+
+  const messageCount = (agentId: string, count: number) =>
+    eventually(Effect.map(messages(agentId), (all) => all.length >= count));
+
+  return { harness, url, call, json, createAgent, post, messages, messageCount };
+});

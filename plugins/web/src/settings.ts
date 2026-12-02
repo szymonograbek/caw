@@ -7,6 +7,10 @@ export const WebSettings = Schema.Struct({
   ),
   /** The author name and id of every message posted through the API. */
   person: Schema.NonEmptyString.pipe(Schema.withDecodingDefaultKey(Effect.succeed("you"))),
+  /** How long the person must stop saving a Page before its Page review runs. */
+  reviewDelaySeconds: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed(20)),
+  ),
 });
 
 export type WebSettings = typeof WebSettings.Type;

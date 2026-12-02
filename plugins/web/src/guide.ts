@@ -1,4 +1,5 @@
 import type { GuidePage } from "@gloaming/caw-plugin-sdk/plugin";
+import { dashboardExample, dashboardLibrary } from "./dashboard/dashboard-library.ts";
 
 export const webGuide: GuidePage = {
   topic: "web",
@@ -13,5 +14,69 @@ Endpoints:
 - GET /agents/<id>/messages?after=<seq>&limit=<n> reads stored messages after seq, oldest first. Each has id, agentId, seq, role (person or agent), text and at.
 - POST /agents/<id>/messages {text} posts as the person (the plugin's \`person\` setting, default "you").
 - POST /agents/<id>/new starts a new Session; POST /agents/<id>/stop interrupts the Turn. Both answer {text}.
-- GET /agents/<id>/stream is a Server-Sent Events stream of Message, Typing ({active}) and ToolCall ({id, name, input}) events.`,
+- GET /agents/<id>/stream is a Server-Sent Events stream of Message, Typing ({active}) and ToolCall ({id, name, input}) events.
+
+The workspace (\`caw guide pages\`, \`caw guide dashboard\`):
+- GET /main is the Main Agent as {id, name}, created on first use. Its web chat is the Home page's chat.
+- GET /dashboard is the Dashboard as a tree: {_tag: "Empty"}, {_tag: "Ready", dashboard, problems} or {_tag: "Invalid", problems}.
+- GET /pages lists Pages as [{id, title, parentId, work}], parents before their subpages. work is Idle, Reading (the Main Agent is reviewing it) or Working ({agentId, agentName}).
+- POST /pages {title, parentId} adds a Page and answers it with its content.
+- GET /pages/<id> reads one Page; PUT /pages/<id> {base, text} saves the person's edit, where base is the content the edit started from. When an Agent changed the Page since, the edit is applied on top of the Agent's text, and the answer is the merged Page. Each PUT restarts the Page's review timer.
+- GET /workspace/stream is a Server-Sent Events stream of ChangedPages, ChangedPage ({pageId}), ChangedWork ({pageId, work}), ChangedDashboard and ChangedAgents events.`,
+};
+
+export const pagesGuide: GuidePage = {
+  topic: "pages",
+  summary: "Pages: Markdown documents the person and Agents write together, and Page review",
+  body: `A Page is a Markdown file the person writes in the web app and Agents write on with their own file tools. Each Page has an id, its slug, unique across all Pages. Its title is its first \`# \` heading.
+
+On disk, under the web plugin's data directory, \`pages/<id>.md\` is a top-level Page, and a subpage lives in the folder named after its parent's id, next to the parent's file: \`pages/homelab.md\`, \`pages/homelab/gpu.md\`.
+
+  caw page list
+      Lists Pages: id, title, parent and who works on it.
+  caw page path <page-id>
+      Prints the Page's file. Edit that file to write on the Page.
+  caw page assign <page-id> --agent <id> [--brief <text>]
+      Hands the Page to an Agent, which works on it in a Background Turn.
+      Returns at once. Fails while another Agent works on the Page.
+
+Writing on a Page:
+- The person's text is theirs. Never delete, reword or move it.
+- Add your results below the text that asked for them, or in sections you own, and update only sections you wrote.
+- Read the file right before each edit. The person may be typing in it: when an edit fails because the file changed, read it again and redo the edit.
+
+Page review: when the person stops typing on a Page for the plugin's reviewDelaySeconds (default 20), Caw reviews what they wrote since the last review. A mention of an Agent's handle, \`@\` and its name in lowercase with words joined by \`-\` (\`@homelab-researcher\`), hands the Page to that Agent. Otherwise the Main Agent decides whether the text asks for work and assigns it. What an Agent writes is never reviewed.`,
+};
+
+const dashboardRules = [
+  "Write the whole program to the Dashboard file: it replaces the Dashboard the person sees.",
+  "The Dashboard is the person's overview of what matters now, such as open Pages and who works on them, numbers they track and what is next. Keep it short enough to read at a glance.",
+  "Link to Pages with PageLink, using ids from `caw page list`.",
+  "Run `caw dashboard check` after writing, and fix every problem it prints.",
+];
+
+/**
+ * The library's prompt, without its "Important Rules" section, whose one
+ * generic rule names tables, charts and forms: Caw's library has none of
+ * them, and the rule would send the agent after components the parser drops.
+ */
+const libraryPrompt = dashboardLibrary
+  .prompt({
+    preamble:
+      "The file holds one program in openui-lang, a declarative UI language, and nothing else: no Markdown fences and no prose.",
+    examples: [dashboardExample],
+    additionalRules: dashboardRules,
+  })
+  .split("\n")
+  .filter((line) => line !== "## Important Rules" && !line.includes("tables for comparisons"))
+  .join("\n");
+
+export const dashboardGuide: GuidePage = {
+  topic: "dashboard",
+  summary: "The Dashboard: the Home page the Main Agent writes in OpenUI Lang",
+  body: [
+    "The Main Agent owns the Dashboard, the overview on the web app's Home page. It is one file in OpenUI Lang, and `caw dashboard path` prints where. Caw parses it on every change and the web app renders it with its own components. A part that does not parse is dropped, and `caw dashboard check` names it.",
+    "",
+    libraryPrompt,
+  ].join("\n"),
 };

@@ -34,7 +34,7 @@ const copy = {
   send: msg`Send`,
   stop: msg`Stop`,
   newSession: msg`New session`,
-  menu: msg`Show agents`,
+  menu: msg`Show navigation`,
   working: msg({ message: "{name} is working" }),
   tools: msg`Tools used in this turn`,
   you: msg`You`,

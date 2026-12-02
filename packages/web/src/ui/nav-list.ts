@@ -2,8 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { Nav } from "@foldkit/ui";
 import { Array } from "effect";
 import type { Html, HtmlBuilder } from "foldkit/html";
+import type { SidebarLayout } from "./app-shell.ts";
 import { className } from "./class-name.ts";
-import { color, font, radius, size, space } from "./tokens.stylex.ts";
+import { breakpoint, color, font, radius, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   nav: {
@@ -52,6 +53,14 @@ const styles = stylex.create({
     backgroundColor: color.selected,
     color: color.text,
   },
+  // A rail shows only the pictures, and only on wide screens: narrow ones slide in the full sidebar.
+  railHidden: {
+    display: { default: "none", [breakpoint.narrow]: "block" },
+  },
+  railLink: {
+    paddingInline: { default: space.xs, [breakpoint.narrow]: space.sm },
+    justifyContent: { default: "center", [breakpoint.narrow]: "flex-start" },
+  },
 });
 
 export interface NavItem {
@@ -63,12 +72,18 @@ export interface NavItem {
   readonly leading: Html;
 }
 
-/** A titled list of links, each led by a picture; the current one is highlighted and marked `aria-current`. */
+/**
+ * A titled list of links, each led by a picture; the current one is highlighted
+ * and marked `aria-current`. In a `Rail` only the pictures show, and each label
+ * stays as the link's accessible name and tooltip.
+ */
 export const navList = <Message>(
-  config: Readonly<{ heading: string; items: ReadonlyArray<NavItem> }>,
+  config: Readonly<{ heading: string; items: ReadonlyArray<NavItem>; layout: SidebarLayout }>,
   h: HtmlBuilder<Message>,
-): Html =>
-  Nav.view({
+): Html => {
+  const isRail = config.layout === "Rail";
+
+  return Nav.view({
     items: config.items.map((item) => item.href),
     ariaLabel: config.heading,
     toHref: (href) => href,
@@ -77,7 +92,7 @@ export const navList = <Message>(
       h.nav(
         [...nav, h.Class(className(styles.nav))],
         [
-          h.h2([h.Class(className(styles.heading))], [config.heading]),
+          h.h2([h.Class(className(styles.heading, isRail && styles.railHidden))], [config.heading]),
           h.ul(
             [h.Class(className(styles.list))],
             Array.zipWith(config.items, items, (item, { isCurrent, link }) =>
@@ -88,10 +103,23 @@ export const navList = <Message>(
                   h.a(
                     [
                       ...link,
+                      ...(isRail ? [h.AriaLabel(item.label)] : []),
                       h.Title(item.label),
-                      h.Class(className(styles.link, isCurrent && styles.current)),
+                      h.Class(
+                        className(
+                          styles.link,
+                          isRail && styles.railLink,
+                          isCurrent && styles.current,
+                        ),
+                      ),
                     ],
-                    [item.leading, h.span([h.Class(className(styles.label))], [item.label])],
+                    [
+                      item.leading,
+                      h.span(
+                        [h.Class(className(styles.label, isRail && styles.railHidden))],
+                        [item.label],
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -100,3 +128,4 @@ export const navList = <Message>(
         ],
       ),
   });
+};

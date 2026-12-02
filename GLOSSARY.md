@@ -88,6 +88,24 @@ _Avoid_: Consolidation job, reflection, sleep
 A recurring or one-off prompt delivered to a Conversation at a set time.
 _Avoid_: Cron, job, task, reminder
 
+### Web workspace
+
+**Main Agent**:
+The one Agent the web Channel treats as the person's main contact: its chat is on the Home page, it writes the Dashboard and it decides which Agent handles the work a Page asks for.
+_Avoid_: Default agent, orchestrator, router
+
+**Dashboard**:
+The Home page the Main Agent builds in OpenUI Lang from Caw's component library.
+_Avoid_: GenUI page, widget board
+
+**Page**:
+A Markdown document the person and Agents write together, stored as a file; a subpage lives in its parent's folder.
+_Avoid_: Note, doc, Memory (a Memory is the agent's own)
+
+**Page review**:
+The check that runs once the person stops typing on a Page: a mentioned Agent gets the Page, otherwise the Main Agent decides whether the new text asks for work and assigns it.
+_Avoid_: Trigger, watcher, auto-run
+
 ### Control
 
 **Guide**:

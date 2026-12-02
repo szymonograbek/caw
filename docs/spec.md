@@ -159,6 +159,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
   - `runBackgroundTurn(agentId, prompt)` (see Background Turns);
   - `agents`, `agent(id)`, `createAgent({ name, purpose })` (as `caw agent add`) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
   - `store`;
+  - `dataDir`, the absolute directory for the plugin's own files, `~/.caw/data/<plugin name>/` (the plugin creates it);
   - an inter-plugin event bus.
 - **No guard rails** beyond typing; plugins may break things.
 - **Order**: install order by default, changed with `caw plugin order`.
@@ -281,6 +282,19 @@ The Claude Agent SDK Harness (see above).
   | `POST /agents/:id/messages {text}` | stores the person's message (author from the `person` setting, default `you`) and delivers it |
   | `POST /agents/:id/new`, `/stop` | `/new`, `/stop`; answers `{ text }` |
   | `GET /agents/:id/stream` | Server-Sent Events: `Message`, `Typing`, `ToolCall` |
+  | `GET /main` | the Main Agent as `{ id, name }`, created on first use |
+  | `GET /dashboard` | the Dashboard: `Empty`, `Ready { dashboard, problems }` or `Invalid { problems }` |
+  | `GET /pages` | `[{ id, title, parentId, work }]`, parents before their subpages |
+  | `POST /pages {title, parentId}` | adds a Page; answers it with its content (201) |
+  | `GET /pages/:id` | one Page with its content; 404 when unknown |
+  | `PUT /pages/:id {base, text}` | saves the person's edit on top of the newest file and restarts the Page's review timer; answers the merged Page |
+  | `GET /workspace/stream` | Server-Sent Events: `ChangedPages`, `ChangedPage`, `ChangedWork`, `ChangedDashboard`, `ChangedAgents` |
+
+- **Workspace** (ADR 0005, `docs/plans/web-workspace.md`). The plugin's files live in its `dataDir`.
+  - The **Main Agent** is an ordinary Agent named "Caw", created the first time it is needed; its id is in the plugin's key-value store, and it is created again when that Agent no longer exists. Its web chat is the Home page's chat.
+  - The **Dashboard** is `dashboard.oui`, written by the Main Agent in OpenUI Lang against Caw's component library (`Dashboard`, `Section`, `Row`, `Metric`, `Text`, `List`, `Progress`, `PageLink`). The server parses it with `@openuidev/lang-core` and answers a typed tree; a block that does not decode is dropped and named in `problems`. `caw guide dashboard` prints the library's prompt; `caw dashboard path | check`.
+  - **Pages** are Markdown files under `pages/`: `<id>.md`, a subpage in the folder named after its parent's id. The id is the title's slug, unique across all Pages (`-2`, `-3` when taken); the title is the first `# ` heading. Writes go to a temporary file and are renamed into place. A save carries `base`, the content the person edited; the person's edit is the one splice from `base` to `text`, placed in the newest file by its surrounding text, or appended at the end when no single place fits. Changes on disk, by anyone, reach `/workspace/stream`.
+  - **Page review**: each `PUT` restarts the Page's timer (`reviewDelaySeconds`, default 20); Agent edits never start one. When it fires, the new text is what changed since the last reviewed content (the whole Page the first time). New `@handle` mentions (an Agent's name in lowercase, words joined by `-`) hand the Page to those Agents. Otherwise the Main Agent reads the new text in a Background Turn (work `Reading`) and assigns it with `caw page assign <page-id> --agent <id> [--brief <text>]`, creating an Agent first when none fits. The assigned Agent works in a Background Turn (work `Working`); one Agent works on a Page at a time. When the work ends, the Page minus the person's saves made meanwhile is recorded as reviewed, so the Agents' writing is never reviewed and the person's newer words are; a review that came due meanwhile runs then. `caw page list | path | assign`.
 
 ## Workspace
 

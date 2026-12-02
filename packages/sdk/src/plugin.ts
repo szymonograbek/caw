@@ -147,11 +147,16 @@ export class Caw extends Context.Service<
   }
 >()("@gloaming/caw-plugin-sdk/Caw") {}
 
-/** A Plugin's identity and key-value store, provided to its own layer only. */
+/** A Plugin's identity, files and key-value store, provided to its own layer only. */
 export class PluginContext extends Context.Service<
   PluginContext,
   {
     readonly name: PluginName;
+    /**
+     * The absolute directory for the Plugin's own files, `<CAW_HOME>/data/<name>`.
+     * Core does not create it: the Plugin creates it before its first write.
+     */
+    readonly dataDir: string;
     readonly get: <A, I>(
       key: string,
       schema: Schema.Codec<A, I>,

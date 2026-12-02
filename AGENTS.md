@@ -26,6 +26,8 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | `@stylexjs/stylex`, `@stylexjs/unplugin`          | 0.19.2     | packages/web; `@stylexjs/eslint-plugin` 0.19.2 at root (dev)                       |
 | `@lingui/core`, `cli`, `format-po`, `vite-plugin` | 6.12.0     | packages/web; `eslint-plugin-lingui` 0.16.0 at root (dev)                          |
 | `marked`                                          | 18.4.0     | packages/web; its lexer only, for agent replies                                    |
+| `@openuidev/lang-core`                            | 1.2.0      | plugins/web; parses the Dashboard. Its telemetry `postinstall` stays blocked       |
+| `zod`                                             | 4.6.7      | plugins/web; the props of the Dashboard's OpenUI component library                 |
 | `@fontsource-variable/hanken-grotesk`             | 5.3.0      | packages/web; the UI face, `@import`ed by `src/styles.css`                         |
 | `vite`                                            | 8.4.1      | packages/web (dev)                                                                 |
 | `happy-dom`                                       | 21.0.4     | packages/web (dev)                                                                 |

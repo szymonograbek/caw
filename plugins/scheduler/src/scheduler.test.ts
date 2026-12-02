@@ -81,6 +81,8 @@ const startPlugin = (core: Core) =>
 
     const pluginContext = Layer.succeed(PluginContext)({
       name: scheduler.name,
+      // The Plugin keeps no files of its own.
+      dataDir: "/nonexistent",
       get: () => unused,
       set: () => unused,
     });

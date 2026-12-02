@@ -1,16 +1,14 @@
 import type { ChannelCommandName } from "@gloaming/caw-plugin-sdk/channel";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import type { AgentNotFound } from "@gloaming/caw-plugin-sdk/plugin";
 import { Caw } from "@gloaming/caw-plugin-sdk/plugin";
-import { Effect, Layer, Option, Redacted, Schema, Stream } from "effect";
-import type { HttpBody, HttpServerError } from "effect/http";
+import { Effect, Layer, Option, Redacted, Schema } from "effect";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { AgentSummary, answer, eventStream, failure } from "./http-answers.ts";
 import { WebChat } from "./web-chat.ts";
 import { WebMessage, WebStreamEvent } from "./web-message.ts";
+import { workspaceRoutes } from "./workspace-api.ts";
 
 const AgentPath = Schema.Struct({ id: AgentId });
-
-const AgentSummary = Schema.Struct({ id: AgentId, name: Schema.String });
 
 const NewAgentBody = Schema.Struct({
   name: Schema.NonEmptyString,
@@ -30,35 +28,6 @@ const MessagesQuery = Schema.Struct({
 });
 
 const CommandAnswer = Schema.Struct({ text: Schema.String });
-
-const failure = (status: number, message: string) =>
-  HttpServerResponse.jsonUnsafe({ error: message }, { status });
-
-type HandlerError =
-  | AgentNotFound
-  | Schema.SchemaError
-  | HttpServerError.HttpServerError
-  | HttpBody.HttpBodyError;
-
-/** Maps a handler's expected failures to 400 and 404 responses. */
-const answer = <R>(
-  handler: Effect.Effect<HttpServerResponse.HttpServerResponse, HandlerError, R>,
-) =>
-  handler.pipe(
-    Effect.catchTags({
-      AgentNotFound: (error) => Effect.succeed(failure(404, `No agent ${error.agentId}`)),
-      SchemaError: (error) => Effect.succeed(failure(400, error.message)),
-      HttpServerError: () => Effect.succeed(failure(400, "Unreadable request body")),
-      // Responses are encoded from values the API built itself.
-      HttpBodyError: (error) => Effect.die(error),
-    }),
-  );
-
-const encodeEvent = Schema.encodeEffect(Schema.fromJsonString(WebStreamEvent));
-
-/** One Server-Sent Event, named after the event's tag. */
-const toSse = (event: WebStreamEvent) =>
-  Effect.map(encodeEvent(event), (data) => `event: ${event._tag}\ndata: ${data}\n\n`);
 
 /** Every request must carry `Authorization: Bearer <token>`. */
 const requireToken = (token: Redacted.Redacted) =>
@@ -153,12 +122,7 @@ const routes = HttpRouter.addAll(
 
             yield* caw.agent(id);
 
-            const body = chat.events(id).pipe(Stream.mapEffect(toSse), Stream.encodeText);
-
-            return HttpServerResponse.stream(body, {
-              contentType: "text/event-stream",
-              headers: { "cache-control": "no-cache" },
-            });
+            return eventStream(WebStreamEvent, chat.events(id));
           }),
         ),
       ),
@@ -167,4 +131,5 @@ const routes = HttpRouter.addAll(
 );
 
 /** The web Channel's JSON API, behind the bearer token. */
-export const webApi = (token: Redacted.Redacted) => Layer.mergeAll(routes, requireToken(token));
+export const webApi = (token: Redacted.Redacted) =>
+  Layer.mergeAll(routes, workspaceRoutes, requireToken(token));
