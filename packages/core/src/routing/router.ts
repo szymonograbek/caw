@@ -208,6 +208,7 @@ export class Router extends Context.Service<
 
         const target = yield* routing.target(channel, conversation, Option.none());
 
+        yield* bus.publish(CawEvent.TaskDelivered({ conversationId: conversation.id, prompt }));
         yield* pool.submit(
           target,
           new SessionInput({ text, messages: Option.toArray(announcement) }),

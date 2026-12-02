@@ -2,7 +2,9 @@ import { describe, expect, it } from "@effect/vitest";
 import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
 import { HarnessError, HarnessEvent, SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { ChannelName, ExternalConversationId, ProfileName } from "@gloaming/caw-plugin-sdk/ids";
-import { Effect, Layer, Option, Queue, Ref } from "effect";
+import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
+import { Effect, Fiber, Layer, Option, Queue, Ref, Stream } from "effect";
+import { EventBus } from "../events/event-bus.ts";
 import { CawHome } from "../home/caw-home.ts";
 import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
@@ -302,6 +304,14 @@ describe("Router", () => {
         ConversationPlace.Room(),
       );
 
+      const bus = yield* EventBus;
+
+      const delivered = yield* bus.events.pipe(
+        Stream.filter(CawEvent.$is("TaskDelivered")),
+        Stream.runHead,
+        Effect.forkChild({ startImmediately: true }),
+      );
+
       yield* router.deliverTask(roomConversation.id, "Water the plants");
       yield* sessionCount(1);
       yield* inputCount(0, 1);
@@ -320,6 +330,14 @@ describe("Router", () => {
           /^<context timezone="Europe\/Warsaw"\/>\n<task current_time="[^"]+">Water the plants<\/task>$/,
         ),
       ]);
+      expect(yield* Fiber.join(delivered)).toEqual(
+        Option.some(
+          CawEvent.TaskDelivered({
+            conversationId: (yield* conversationOf("thread-sent-1")).id,
+            prompt: "Water the plants",
+          }),
+        ),
+      );
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 });

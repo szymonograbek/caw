@@ -93,6 +93,7 @@ describe("caw", () => {
           "plugins",
           "schedule",
           "memory",
+          "transcript",
         ]) {
           expect(guide.stdout).toMatch(new RegExp(`^  ${topic} `, "m"));
         }

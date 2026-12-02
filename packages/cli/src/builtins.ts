@@ -4,12 +4,14 @@ import discord from "@caw/plugin-discord";
 import memory from "@caw/plugin-memory";
 import profiles from "@caw/plugin-profiles";
 import scheduler from "@caw/plugin-scheduler";
+import transcript from "@caw/plugin-transcript";
 
 /** The Plugins that ship with Caw, in their default Plugin order. */
 export const builtins = [
   fromDefinition(discord),
   fromDefinition(claude),
   fromDefinition(memory),
+  fromDefinition(transcript),
   fromDefinition(scheduler),
   fromDefinition(profiles),
 ];

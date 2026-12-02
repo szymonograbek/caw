@@ -9,7 +9,7 @@ A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent 
 ## Architecture
 
 - **Core**: daemon lifecycle, Channel and Harness interfaces, sqlite store, routing, plugin SDK (Events + Interceptors), CLI RPC, Guide.
-- **Built-in plugins**: `discord`, `claude`, `memory`, `scheduler`, `profiles`.
+- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `scheduler`, `profiles`.
 - **Repo**: Bun workspaces monorepo.
   - `packages/sdk` — public plugin API (types, Event union, Interceptor types, services). The only thing plugins import.
   - `packages/core` — daemon, store, routing, RPC.
@@ -169,7 +169,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 | `plugins` | name, source, version, enabled, order, settings_json |
 | `plugin_kv` | plugin, key, value_json |
 
-There is no event log, projection, or message table: the Channel is the history.
+Core keeps no event log, projection, or message table: the Channel is the history. The `transcript` plugin keeps a searchable copy of what was said, per Agent.
 
 ## Control surface (ADR 0002)
 
@@ -226,6 +226,15 @@ The Claude Agent SDK Harness (see above).
 - A Memory index follows them: the titles of the Agent's and global unpinned Memories, most recently used first, within a ~1500-char budget, plus how many were left out.
 - Hard caps: 100 per scope, 8000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
 - `caw memory export` writes markdown.
+
+### transcript
+
+- The Transcript is everything said in an Agent's Conversations: people's messages (`MessageReceived`), the agent's replies (`ReplySent`) and scheduled tasks (`TaskDelivered`, published by core when it delivers one).
+- Rows in `plugin_transcript_entries`: agent_id, seq, conversation_id, kind (`message | reply | task`), author (the person's name, `agent`, or `schedule`), text, at. Seq runs 1, 2, 3… per Agent with no gaps, across all its Conversations.
+- An FTS5 index over the text, kept in sync by a trigger.
+- Tools: `transcript_search(query, limit ≤ 20)`, best bm25 match first, an exact phrase above scattered words; `transcript_read(fromSeq, count ≤ 50)`, full text in order. Both see only the calling Agent's entries.
+- The query is reduced to its words, so FTS syntax is searched as text and never fails to parse.
+- The Guide page `transcript` tells the agent to search before saying it does not remember something said earlier. Nothing is added at `SessionOpening`.
 
 ### scheduler
 

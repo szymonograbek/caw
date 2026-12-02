@@ -72,6 +72,10 @@ _Avoid_: Hook, middleware, filter
 One durable page the agent keeps about a person, project or topic, for one Agent or globally; pinned Memories are always in context, the rest are listed by title and read on demand.
 _Avoid_: Note, fact, knowledge
 
+**Transcript**:
+Everything said in an Agent's Conversations (people's messages, the agent's replies and scheduled tasks), numbered in one series per Agent and searchable by the agent after compaction has dropped it from context.
+_Avoid_: History, log, chat log
+
 **Schedule**:
 A recurring or one-off prompt delivered to a Conversation at a set time.
 _Avoid_: Cron, job, task, reminder

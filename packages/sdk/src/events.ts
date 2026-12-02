@@ -33,6 +33,8 @@ export type CawEvent = Data.TaggedEnum<{
     readonly messageIds: ReadonlyArray<ChannelMessageId>;
     readonly text: string;
   };
+  /** A scheduled prompt was delivered to `conversationId` as a `<task>` Turn. */
+  TaskDelivered: { readonly conversationId: ConversationId; readonly prompt: string };
   PluginEnabled: { readonly plugin: PluginName };
   PluginDisabled: { readonly plugin: PluginName };
 }>;

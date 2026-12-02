@@ -25,14 +25,15 @@
         "caw": "./src/main.ts",
       },
       "dependencies": {
-        "@clack/prompts": "1.9.0",
-        "@effect/platform-bun": "4.1.4",
         "@caw/core": "workspace:*",
         "@caw/plugin-claude": "workspace:*",
         "@caw/plugin-discord": "workspace:*",
         "@caw/plugin-memory": "workspace:*",
         "@caw/plugin-profiles": "workspace:*",
         "@caw/plugin-scheduler": "workspace:*",
+        "@caw/plugin-transcript": "workspace:*",
+        "@clack/prompts": "1.9.0",
+        "@effect/platform-bun": "4.1.4",
         "@gloaming/caw-plugin-sdk": "workspace:*",
         "effect": "4.1.4",
       },
@@ -127,6 +128,19 @@
         "@effect/vitest": "4.1.4",
       },
     },
+    "plugins/transcript": {
+      "name": "@caw/plugin-transcript",
+      "version": "1.0.1",
+      "dependencies": {
+        "@effect/sql-sqlite-bun": "4.1.4",
+        "@gloaming/caw-plugin-sdk": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.5",
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.1.4",
+      },
+    },
   },
   "packages": {
     "@anthropic-ai/claude-agent-sdk": ["@anthropic-ai/claude-agent-sdk@0.3.329", "", { "optionalDependencies": { "@anthropic-ai/claude-agent-sdk-darwin-arm64": "0.3.329", "@anthropic-ai/claude-agent-sdk-darwin-x64": "0.3.329", "@anthropic-ai/claude-agent-sdk-linux-arm64": "0.3.329", "@anthropic-ai/claude-agent-sdk-linux-arm64-musl": "0.3.329", "@anthropic-ai/claude-agent-sdk-linux-x64": "0.3.329", "@anthropic-ai/claude-agent-sdk-linux-x64-musl": "0.3.329", "@anthropic-ai/claude-agent-sdk-win32-arm64": "0.3.329", "@anthropic-ai/claude-agent-sdk-win32-x64": "0.3.329" }, "peerDependencies": { "@anthropic-ai/sdk": ">=0.93.0", "@modelcontextprotocol/sdk": "^1.29.0", "zod": "^4.0.0" } }, "sha512-aKVIgPBmgNHBoNXUFG5eVJXudDd+amObxT6QH9b6R2yGKf4eisPZ3Ij5RSpkFHDvJvaZy8m1AJeEkbKSusTU/Q=="],
@@ -150,6 +164,20 @@
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@1.11.0", "", { "dependencies": { "@opentelemetry/api": "^1.4.1", "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-lW16YCGJ7ItUy92hehGjuMIxvhCeW8pYi4w4jzzfo8UtRbEamagUJAzAEh1VxS6wHfDh6yB+/KE/Rqp2i6elIw=="],
 
     "@babel/runtime": ["@babel/runtime@7.29.14", "", {}, "sha512-Y5tqevQaUAZhhj82BpYMNC1ssvLQTVAfwKdm8iy8qwmhvC2/CpcAu8OC+QEtjM7pMk7knx83u1Qj8gzkicyelw=="],
+
+    "@caw/core": ["@caw/core@workspace:packages/core"],
+
+    "@caw/plugin-claude": ["@caw/plugin-claude@workspace:plugins/claude"],
+
+    "@caw/plugin-discord": ["@caw/plugin-discord@workspace:plugins/discord"],
+
+    "@caw/plugin-memory": ["@caw/plugin-memory@workspace:plugins/memory"],
+
+    "@caw/plugin-profiles": ["@caw/plugin-profiles@workspace:plugins/profiles"],
+
+    "@caw/plugin-scheduler": ["@caw/plugin-scheduler@workspace:plugins/scheduler"],
+
+    "@caw/plugin-transcript": ["@caw/plugin-transcript@workspace:plugins/transcript"],
 
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 
@@ -197,6 +225,10 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.2", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA=="],
 
+    "@gloaming/caw": ["@gloaming/caw@workspace:packages/cli"],
+
+    "@gloaming/caw-plugin-sdk": ["@gloaming/caw-plugin-sdk@workspace:packages/sdk"],
+
     "@hono/node-server": ["@hono/node-server@2.1.10", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-rEdjdRArcFWSAAy5K4NBbo4rXfJTnuAOxyHuGqnCSQVdpWh/DWN9H/7nIoqiteZxPL2t21PLYi8cSte+wxS4aw=="],
 
     "@jridgewell/resolve-uri": ["@jridgewell/resolve-uri@3.1.3", "", {}, "sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g=="],
@@ -208,20 +240,6 @@
     "@modelcontextprotocol/sdk": ["@modelcontextprotocol/sdk@1.32.2", "", { "dependencies": { "@hono/node-server": "^1.19.9 || ^2.0.5", "ajv": "^8.17.1", "ajv-formats": "^3.0.1", "content-type": "^1.0.5", "cors": "^2.8.5", "cross-spawn": "^7.0.5", "eventsource": "^3.0.2", "eventsource-parser": "^3.0.0", "express": "^5.2.1", "express-rate-limit": "^8.2.1", "hono": "^4.11.4", "jose": "^6.1.3", "json-schema-typed": "^8.0.2", "pkce-challenge": "^5.0.0", "raw-body": "^3.0.0", "zod": "^3.25 || ^4.0", "zod-to-json-schema": "^3.25.1" }, "peerDependencies": { "@cfworker/json-schema": "^4.1.1" }, "optionalPeers": ["@cfworker/json-schema"] }, "sha512-SWsVtH/0vULSQStoZ6xxH2K09Li8fXYTMC64ZeogCdpZ3XSi1eCPOByV1OpuJxuI3OcmHhosDWYyii07tpPsLw=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
-
-    "@caw/core": ["@caw/core@workspace:packages/core"],
-
-    "@caw/plugin-claude": ["@caw/plugin-claude@workspace:plugins/claude"],
-
-    "@caw/plugin-discord": ["@caw/plugin-discord@workspace:plugins/discord"],
-
-    "@caw/plugin-memory": ["@caw/plugin-memory@workspace:plugins/memory"],
-
-    "@caw/plugin-profiles": ["@caw/plugin-profiles@workspace:plugins/profiles"],
-
-    "@caw/plugin-scheduler": ["@caw/plugin-scheduler@workspace:plugins/scheduler"],
-
-    "@gloaming/caw-plugin-sdk": ["@gloaming/caw-plugin-sdk@workspace:packages/sdk"],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
 
@@ -696,8 +714,6 @@
     "object-inspect": ["object-inspect@1.14.0", "", {}, "sha512-IVgHNlp/jwQX271+Xzoq9LZNTWXxZK+cEOrGBOBxXNbn7fapnZ+Ts6TVMgNOuAezwG2wdtnMX97tTPK6VEnuOQ=="],
 
     "obug": ["obug@3.0.0", "", {}, "sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw=="],
-
-    "caw": ["caw@workspace:packages/cli"],
 
     "on-finished": ["on-finished@2.4.2", "", { "dependencies": { "ee-first": "1.1.1" } }, "sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ=="],
 

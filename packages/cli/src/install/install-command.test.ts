@@ -292,6 +292,7 @@ describe("caw install", () => {
         { name: "discord", enabled: 1 },
         { name: "claude", enabled: 1 },
         { name: "memory", enabled: 1 },
+        { name: "transcript", enabled: 0 },
         { name: "scheduler", enabled: 0 },
         { name: "profiles", enabled: 1 },
       ]);
