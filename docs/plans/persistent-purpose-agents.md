@@ -1,5 +1,9 @@
 # Persistent purpose agents
 
+## Status (2026-12-02)
+
+All eight PRs are built on `feature/persistent-purpose-agents`, one commit each, and `bun run verify` passes. Live checks passed for PRs 2, 3, 4, 5, 7 and 8; PR 6 is covered by PR 7's live check. PR 8 was approved by the person; PRs 1, 2, 5, 6 and 7 still wait for their review. The UI plan has not started.
+
 ## What changes
 
 Today a top-level Conversation owns the Workspace, the Harness profile and Memory, so an agent is whatever a Discord channel happens to be. This plan adds an **Agent**: a named, long-lived entity with a purpose, its own Workspace, profile and Memory. Conversations in any Channel bind to an Agent. A new web Channel gives each Agent one continuous chat for a custom UI. A transcript plugin and a dreaming plugin give Agents the two memory layers Caw lacks: a searchable log of everything said, and an offline pass that rewrites Memories from it.
