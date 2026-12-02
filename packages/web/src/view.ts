@@ -3,6 +3,8 @@ import { msg } from "@lingui/core/macro";
 import { Array, Option } from "effect";
 import type { Document, Html, HtmlBuilder } from "foldkit/html";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
+import { Page as ChatPage } from "./features/chat/model.ts";
+import type { Model as ChatModel } from "./features/chat/model.ts";
 import * as ChatView from "./features/chat/view.ts";
 import * as NewAgentView from "./features/new-agent/view.ts";
 import { i18nFor } from "./i18n/i18n.ts";
@@ -11,6 +13,9 @@ import { problemCopy } from "./runtime/api-problem.ts";
 import { appShell } from "./ui/app-shell.ts";
 import { button, iconButton } from "./ui/button.ts";
 import { centeredPage } from "./ui/chat-layout.ts";
+import { agentCrowGround } from "./features/agents/agent-crow.ts";
+import { crow } from "./ui/crow.ts";
+import type { CrowGround } from "./ui/crow.ts";
 import { hero } from "./ui/hero.ts";
 import { skeleton } from "./ui/skeleton.ts";
 import { topBar } from "./ui/top-bar.ts";
@@ -71,7 +76,16 @@ const heroPage = (
   i18n: I18n,
   h: HtmlBuilder<Message>,
 ) =>
-  centeredPage({ header: pageHeader(i18n._(copy.appName), i18n, h), content: hero(config, h) }, h);
+  centeredPage(
+    {
+      header: pageHeader(i18n._(copy.appName), i18n, h),
+      content: hero(
+        { ...config, art: crow({ ground: "Crimson", size: "Large", isCalling: false }, h) },
+        h,
+      ),
+    },
+    h,
+  );
 
 const homeView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>): Html =>
   AgentList.match(model.agentList, {
@@ -147,20 +161,42 @@ const notFoundView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
     h,
   );
 
-const chatView = (model: Model, agentId: AgentId, i18n: I18n, h: HtmlBuilder<Message>) =>
+const chatGround = (model: Model, agentId: AgentId) =>
+  AgentList.match(model.agentList, {
+    Loading: (): CrowGround => "Crimson",
+    Failed: (): CrowGround => "Crimson",
+    Loaded: ({ agents }) => agentCrowGround(agents, agentId),
+  });
+
+const chatSlot = (model: Model, chat: ChatModel, i18n: I18n, h: HtmlBuilder<Message>) =>
+  h.submodel({
+    slotId: `chat-${chat.agentId}`,
+    model: chat,
+    view: ChatView.view,
+    viewInputs: {
+      locale: routeLocale(model.route),
+      agentName: agentName(model, chat.agentId, i18n),
+      ground: chatGround(model, chat.agentId),
+    },
+    toParentMessage: (message) => Message.GotChatMessage({ message }),
+  });
+
+/**
+ * The route's chat, or, while it is still opening, the chat before it. Anything
+ * done on the leaving chat in that moment reaches the opening one, which ignores it.
+ */
+const chatView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
   Option.match(model.maybeChat, {
     onNone: () => loadingPage(i18n, h),
     onSome: (chat) =>
-      h.submodel({
-        slotId: `chat-${chat.agentId}`,
-        model: chat,
-        view: ChatView.view,
-        viewInputs: {
-          locale: routeLocale(model.route),
-          agentName: agentName(model, agentId, i18n),
-        },
-        toParentMessage: (message) => Message.GotChatMessage({ message }),
-      }),
+      ChatPage.guards.Opening(chat.page)
+        ? chatSlot(
+            model,
+            Option.getOrElse(model.maybeLeavingChat, () => chat),
+            i18n,
+            h,
+          )
+        : chatSlot(model, chat, i18n, h),
   });
 
 const pageTitle = (model: Model, i18n: I18n) =>
@@ -176,7 +212,7 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Document => {
 
   const main = AppRoute.match(model.route, {
     Home: () => homeView(model, i18n, h),
-    Agent: ({ agentId }) => chatView(model, agentId, i18n, h),
+    Agent: () => chatView(model, i18n, h),
     NotFound: () => notFoundView(model, i18n, h),
   });
 

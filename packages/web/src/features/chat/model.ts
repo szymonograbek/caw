@@ -67,7 +67,12 @@ export const Conversation = Schema.Struct({
 
 export type Conversation = typeof Conversation.Type;
 
+/**
+ * `Opening` while the history is on its way but has not yet kept the person
+ * waiting, so a quick load shows no placeholder; `Loading` once it has.
+ */
 export const Page = defineTaggedUnion({
+  Opening: {},
   Loading: {},
   Failed: { problem: ApiProblem },
   Open: { conversation: Conversation },

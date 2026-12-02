@@ -4,7 +4,14 @@ import { Option } from "effect";
 import { Command, given, message, model, story } from "foldkit/story";
 import { fromString } from "foldkit/url";
 import { describe, expect, test } from "vitest";
-import { LoadHistory } from "./features/chat/command.ts";
+import { LoadHistory, ScrollToNewest, WaitForLoadingGrace } from "./features/chat/command.ts";
+import {
+  Connection,
+  Outbox,
+  Page as ChatPage,
+  SessionRequest,
+  Turn,
+} from "./features/chat/model.ts";
 import { Message as ChatMessage } from "./features/chat/message.ts";
 import { CreateAgent } from "./features/new-agent/command.ts";
 import { Message as NewAgentMessage } from "./features/new-agent/message.ts";
@@ -24,7 +31,18 @@ const home = (agentList: AgentList): Model => ({
   sidebar: "Collapsed",
   newAgent: NewAgent.init(),
   maybeChat: Option.none(),
+  maybeLeavingChat: Option.none(),
 });
+
+const emptyConversation = {
+  messages: [],
+  draft: "",
+  outbox: Outbox.Empty(),
+  turn: Turn.Idle(),
+  connection: Connection.Live(),
+  sessionRequest: SessionRequest.None(),
+  maybeNotice: Option.none(),
+};
 
 const toNewAgent = (newAgentMessage: NewAgentMessage) =>
   Message.GotNewAgentMessage({ message: newAgentMessage });
@@ -77,11 +95,39 @@ describe("agents", () => {
       update,
       given({ ...home(AgentList.Loaded({ agents: [atlas] })), sidebar: "Expanded" }),
       message(Message.ChangedUrl({ url: urlOf(`/agents/${atlas.id}`) })),
-      Command.expectExact(LoadHistory({ agentId: atlas.id })),
+      Command.expectExact(LoadHistory({ agentId: atlas.id }), WaitForLoadingGrace()),
       Command.resolve(LoadHistory, ChatMessage.FailedLoadHistory({ problem: "NotFound" })),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
       model((app) => {
         expect(app.sidebar).toBe("Collapsed");
         expect(Option.map(app.maybeChat, (chat) => chat.agentId)).toEqual(Option.some(atlas.id));
+      }),
+    );
+  });
+
+  test("switching agents keeps the last chat on screen until the next one has something to show", () => {
+    const scout = { id: AgentId.make("5c1a2b3d-0000-4000-8000-000000000002"), name: "Scout" };
+
+    const atlasChat = {
+      agentId: atlas.id,
+      page: ChatPage.Open({ conversation: emptyConversation }),
+    };
+
+    story(
+      update,
+      given({
+        ...home(AgentList.Loaded({ agents: [atlas, scout] })),
+        route: AppRoute.Agent({ locale: "en", agentId: atlas.id }),
+        maybeChat: Option.some(atlasChat),
+      }),
+      message(Message.ChangedUrl({ url: urlOf(`/agents/${scout.id}`) })),
+      model((app) => expect(app.maybeLeavingChat).toEqual(Option.some(atlasChat))),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      model((app) => {
+        expect(app.maybeLeavingChat).toEqual(Option.none());
+        expect(Option.map(app.maybeChat, (chat) => chat.agentId)).toEqual(Option.some(scout.id));
       }),
     );
   });

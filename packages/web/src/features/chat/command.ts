@@ -1,5 +1,5 @@
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import { Effect, Schema } from "effect";
+import { Duration, Effect, Schema } from "effect";
 import { Command, Dom } from "foldkit";
 import { CawApi } from "../../runtime/caw-api.ts";
 import { Message } from "./message.ts";
@@ -22,6 +22,14 @@ export const LoadHistory = Command.define("LoadHistory", {
         Effect.succeed(Message.FailedLoadHistory({ problem })),
       ),
     ),
+});
+
+/** How long the history may take before the chat shows a placeholder; a local load is usually done well within it. */
+const loadingGrace = Duration.millis(300);
+
+export const WaitForLoadingGrace = Command.define("WaitForLoadingGrace", {
+  messages: [Message.ElapsedLoadingGrace],
+  execute: Effect.sleep(loadingGrace).pipe(Effect.as(Message.ElapsedLoadingGrace())),
 });
 
 /** Reads what the stream missed while it was not connected. */

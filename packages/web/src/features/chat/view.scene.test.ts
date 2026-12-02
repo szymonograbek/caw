@@ -6,7 +6,7 @@ import { Notice, Turn } from "./model.ts";
 import { update } from "./update.ts";
 import { view } from "./view.ts";
 
-const chatView = withViewInputs(view, { locale: "en", agentName: "Atlas" });
+const chatView = withViewInputs(view, { locale: "en", agentName: "Atlas", ground: "Crimson" });
 
 describe("chat view", () => {
   test("an empty chat greets the person by the agent's name, with the composer under it", () => {

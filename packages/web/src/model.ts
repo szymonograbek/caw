@@ -25,6 +25,11 @@ export const Model = Schema.Struct({
   newAgent: NewAgent.Model,
   /** The open Agent's chat, present while the route is that Agent's. */
   maybeChat: Schema.Option(Chat.Model),
+  /**
+   * The chat that stays on screen while the next one is `Opening`, so switching
+   * Agents changes the page once instead of blanking it for a moment.
+   */
+  maybeLeavingChat: Schema.Option(Chat.Model),
 });
 
 export type Model = typeof Model.Type;

@@ -11,6 +11,7 @@
     "@caw/plugin-web": "workspace:*",
     "@effect/platform-browser": "4.1.4",
     "@foldkit/ui": "0.171.1",
+    "@fontsource-variable/hanken-grotesk": "5.3.0",
     "@gloaming/caw-plugin-sdk": "workspace:*",
     "@lingui/core": "6.12.0",
     "@stylexjs/stylex": "0.19.2",

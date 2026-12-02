@@ -26,6 +26,7 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | `@stylexjs/stylex`, `@stylexjs/unplugin`          | 0.19.2     | packages/web; `@stylexjs/eslint-plugin` 0.19.2 at root (dev)                       |
 | `@lingui/core`, `cli`, `format-po`, `vite-plugin` | 6.12.0     | packages/web; `eslint-plugin-lingui` 0.16.0 at root (dev)                          |
 | `marked`                                          | 18.4.0     | packages/web; its lexer only, for agent replies                                    |
+| `@fontsource-variable/hanken-grotesk`             | 5.3.0      | packages/web; the UI face, `@import`ed by `src/styles.css`                         |
 | `vite`                                            | 8.4.1      | packages/web (dev)                                                                 |
 | `happy-dom`                                       | 21.0.4     | packages/web (dev)                                                                 |
 | `typescript`                                      | 7.0.2      | root (dev)                                                                         |
@@ -48,7 +49,7 @@ Deviations from the kickoff guides:
 - **Web layout.** The root program is split over `src/{model,message,command,update,view,sidebar-view,subscription}.ts` instead of one `src/main.ts`, which would pass 300 lines. Foldkit's `no-child-message-construction-in-root` rule treats only a top-level `message.ts` or `main.ts` as the root's Message, so the files sit in `src/` itself. Features keep `model.ts`, `message.ts`, `command.ts`, `update.ts` and `view.ts` beside each other. `src/runtime/caw-api.ts` is the one Api service, provided as the application's `resources`.
 - **Web tests run under Node** in the `web` Vitest project (happy-dom), outside the `caw` project's Bun run. `vitest/expect-expect` counts Foldkit's `story` and `scene` as assertions.
 - **`lingui/no-unlocalized-strings` is off.** It cannot tell copy from StyleX values and attribute strings in `h` builder calls; review copy by hand.
-- **`src/styles.css` holds one rule** (`:root { color-scheme: dark light }`). Vite 8 drops an empty stylesheet, and StyleX then has no CSS asset to append to, so the built page would load unstyled.
+- **`src/styles.css` holds one rule** (`:root { color-scheme: dark light }`) and the `@import` of the UI face. Vite 8 drops an empty stylesheet, and StyleX then has no CSS asset to append to, so the built page would load unstyled.
 - **View inputs carry the locale, not an `I18n`.** Foldkit refuses functions nested inside `h.submodel` `viewInputs`, so each Submodel view calls `i18nFor(locale)`.
 - `effect/encoding` is in `allowedUnstableApis`: the live stream decodes Server-Sent Events with its `Sse` module.
 - **No OpenTelemetry.** The spec says logs are structured JSON in `~/.caw/logs/caw.log` with no telemetry, so there is no OTLP exporter and the Observability rules below say so.

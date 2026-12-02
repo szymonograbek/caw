@@ -42,6 +42,7 @@ export const subscriptions = Subscription.make<Model, Message, CawApi>()((entry)
     {
       modelToDependencies: (model) => ({
         maybeAgentId: Page.match(model.page, {
+          Opening: () => Option.none(),
           Loading: () => Option.none(),
           Failed: () => Option.none(),
           Open: () => Option.some(model.agentId),

@@ -1,3 +1,6 @@
+/* The UI face, Hanken Grotesk, served from the package rather than a font CDN, so the local client calls nobody. */
+@import "@fontsource-variable/hanken-grotesk/wght.css";
+
 /*
  * StyleX appends the app's styles to the CSS asset this file produces. Vite drops an empty
  * stylesheet, so the file keeps this one rule, which repeats the page's color-scheme meta tag.

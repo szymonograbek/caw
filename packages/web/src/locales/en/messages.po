@@ -25,10 +25,6 @@ msgid "Ask a question or hand me a task. I keep my memory between sessions."
 msgstr "Ask a question or hand me a task. I keep my memory between sessions."
 
 #: src/features/new-agent/view.ts
-msgid "Atlas"
-msgstr "Atlas"
-
-#: src/features/new-agent/view.ts
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -73,6 +69,14 @@ msgstr "Creating…"
 #: src/features/new-agent/view.ts
 msgid "Dismiss"
 msgstr "Dismiss"
+
+#: src/features/new-agent/view.ts
+msgid "e.g. Atlas"
+msgstr "e.g. Atlas"
+
+#: src/features/new-agent/view.ts
+msgid "e.g. Plans my week and keeps my notes in order"
+msgstr "e.g. Plans my week and keeps my notes in order"
 
 #: src/view.ts
 msgid "Go to your agents"
@@ -126,10 +130,6 @@ msgstr "No agents yet."
 #: src/features/new-agent/view.ts
 msgid "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
 msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
-
-#: src/features/new-agent/view.ts
-msgid "Plans my week and keeps my notes in order"
-msgstr "Plans my week and keeps my notes in order"
 
 #: src/features/new-agent/view.ts
 msgid "Purpose"

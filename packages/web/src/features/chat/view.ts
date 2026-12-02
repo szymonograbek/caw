@@ -11,6 +11,8 @@ import { translateWith } from "../../i18n/translate.ts";
 import { problemCopy } from "../../runtime/api-problem.ts";
 import { activity } from "../../ui/activity.ts";
 import { agentReply } from "../../ui/agent-reply.ts";
+import { crow } from "../../ui/crow.ts";
+import type { CrowGround } from "../../ui/crow.ts";
 import { button, iconButton } from "../../ui/button.ts";
 import { centeredPage, dockedChat } from "../../ui/chat-layout.ts";
 import { composer } from "../../ui/composer.ts";
@@ -46,9 +48,9 @@ const copy = {
 };
 
 /** View inputs reach the runtime as data, so the view looks up its `I18n` from the locale itself. */
-export type ViewInputs = Readonly<{ locale: Locale; agentName: string }>;
+export type ViewInputs = Readonly<{ locale: Locale; agentName: string; ground: CrowGround }>;
 
-type Context = Readonly<{ i18n: I18n; agentName: string }>;
+type Context = Readonly<{ i18n: I18n; agentName: string; ground: CrowGround }>;
 
 const lazyReply = createKeyedLazy();
 
@@ -56,6 +58,7 @@ const header = (model: Model, inputs: Context, h: HtmlBuilder<Message>) => {
   const { i18n, agentName } = inputs;
 
   const maybeConversation = Page.match(model.page, {
+    Opening: () => Option.none<Conversation>(),
     Loading: () => Option.none<Conversation>(),
     Failed: () => Option.none<Conversation>(),
     Open: ({ conversation }) => Option.some(conversation),
@@ -152,10 +155,13 @@ const composerView = (conversation: Conversation, inputs: Context, h: HtmlBuilde
   );
 };
 
-const messageView = (message: WebMessage, i18n: I18n, h: HtmlBuilder<Message>) =>
+const replyView = (text: string, ground: CrowGround, h: HtmlBuilder<Message>) =>
+  agentReply(text, crow({ ground, size: "Small", isCalling: false }, h), h);
+
+const messageView = (message: WebMessage, inputs: Context, h: HtmlBuilder<Message>) =>
   message.role === "person"
-    ? personBubble({ label: i18n._(copy.you), text: message.text }, h)
-    : lazyReply(message.id, agentReply, [message.text, h]);
+    ? personBubble({ label: inputs.i18n._(copy.you), text: message.text }, h)
+    : lazyReply(message.id, replyView, [message.text, inputs.ground, h]);
 
 const activityView = (conversation: Conversation, inputs: Context, h: HtmlBuilder<Message>) =>
   Turn.match(conversation.turn, {
@@ -165,6 +171,7 @@ const activityView = (conversation: Conversation, inputs: Context, h: HtmlBuilde
         {
           label: translateWith(inputs.i18n, copy.working, { name: inputs.agentName }),
           toolsLabel: inputs.i18n._(copy.tools),
+          face: crow({ ground: inputs.ground, size: "Small", isCalling: true }, h),
           tools: toolCalls,
         },
         h,
@@ -188,6 +195,7 @@ const conversationView = (
         header: header(model, inputs, h),
         content: hero(
           {
+            art: crow({ ground: inputs.ground, size: "Large", isCalling: false }, h),
             title: translateWith(inputs.i18n, copy.greeting, { name: inputs.agentName }),
             subtitle: inputs.i18n._(copy.invitation),
             content: [
@@ -207,7 +215,7 @@ const conversationView = (
       header: header(model, inputs, h),
       transcript: [
         ...conversation.messages.map((message) =>
-          h.keyed("div")(message.id, [], [messageView(message, inputs.i18n, h)]),
+          h.keyed("div")(message.id, [], [messageView(message, inputs, h)]),
         ),
         ...activityView(conversation, inputs, h),
       ],
@@ -219,9 +227,18 @@ const conversationView = (
 };
 
 export const view = Submodel.defineView<Model, Message, ViewInputs>((model, viewInputs, h) => {
-  const inputs: Context = { i18n: i18nFor(viewInputs.locale), agentName: viewInputs.agentName };
+  const inputs: Context = {
+    i18n: i18nFor(viewInputs.locale),
+    agentName: viewInputs.agentName,
+    ground: viewInputs.ground,
+  };
 
   return Page.match(model.page, {
+    Opening: () =>
+      dockedChat(
+        { header: header(model, inputs, h), transcript: [], endId: transcriptEndId, footer: [] },
+        h,
+      ),
     Loading: () =>
       dockedChat(
         {
@@ -238,6 +255,7 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
           header: header(model, inputs, h),
           content: hero(
             {
+              art: crow({ ground: inputs.ground, size: "Large", isCalling: false }, h),
               title: inputs.i18n._(copy.loadFailed),
               subtitle: inputs.i18n._(problemCopy[problem]),
               content: [
