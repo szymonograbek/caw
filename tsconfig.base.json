@@ -33,6 +33,7 @@
           "effect/socket",
           "effect/cli",
           "effect/crypto",
+          "effect/encoding",
           "effect/http",
           "effect/FileSystem",
           "effect/Path",

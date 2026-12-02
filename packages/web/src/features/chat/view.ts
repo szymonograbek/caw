@@ -1,0 +1,264 @@
+import type { WebMessage } from "@caw/plugin-web/web-message";
+import type { I18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { Array, Option, String } from "effect";
+import { Submodel } from "foldkit";
+import type { Html, HtmlBuilder } from "foldkit/html";
+import { createKeyedLazy } from "foldkit/html";
+import { i18nFor } from "../../i18n/i18n.ts";
+import type { Locale } from "../../i18n/locales.ts";
+import { translateWith } from "../../i18n/translate.ts";
+import { problemCopy } from "../../runtime/api-problem.ts";
+import { activity } from "../../ui/activity.ts";
+import { agentReply } from "../../ui/agent-reply.ts";
+import { button, iconButton } from "../../ui/button.ts";
+import { centeredPage, dockedChat } from "../../ui/chat-layout.ts";
+import { composer } from "../../ui/composer.ts";
+import { hero } from "../../ui/hero.ts";
+import { notice } from "../../ui/notice.ts";
+import { personBubble } from "../../ui/person-bubble.ts";
+import { skeleton } from "../../ui/skeleton.ts";
+import { topBar } from "../../ui/top-bar.ts";
+import { transcriptEndId } from "./command.ts";
+import { Message } from "./message.ts";
+import type { Conversation, Model } from "./model.ts";
+import { Connection, Notice, Outbox, Page, SessionRequest, Turn } from "./model.ts";
+
+const copy = {
+  greeting: msg({ message: "Hi, I'm {name}." }),
+  invitation: msg`Ask a question or hand me a task. I keep my memory between sessions.`,
+  composerLabel: msg({ message: "Message {name}" }),
+  composerPlaceholder: msg`How can I help?`,
+  send: msg`Send`,
+  stop: msg`Stop`,
+  newSession: msg`New session`,
+  menu: msg`Show agents`,
+  working: msg({ message: "{name} is working" }),
+  tools: msg`Tools used in this turn`,
+  you: msg`You`,
+  reconnecting: msg`Reconnecting…`,
+  loading: msg`Loading messages`,
+  loadFailed: msg`This chat did not open`,
+  retry: msg`Try again`,
+  dismiss: msg`Dismiss`,
+  notSent: msg({ message: "Your message was not sent. {reason}" }),
+  commandFailed: msg({ message: "That did not work. {reason}" }),
+};
+
+/** View inputs reach the runtime as data, so the view looks up its `I18n` from the locale itself. */
+export type ViewInputs = Readonly<{ locale: Locale; agentName: string }>;
+
+type Context = Readonly<{ i18n: I18n; agentName: string }>;
+
+const lazyReply = createKeyedLazy();
+
+const header = (model: Model, inputs: Context, h: HtmlBuilder<Message>) => {
+  const { i18n, agentName } = inputs;
+
+  const maybeConversation = Page.match(model.page, {
+    Loading: () => Option.none<Conversation>(),
+    Failed: () => Option.none<Conversation>(),
+    Open: ({ conversation }) => Option.some(conversation),
+  });
+
+  const isRunningCommand = Option.exists(maybeConversation, (conversation) =>
+    SessionRequest.guards.Running(conversation.sessionRequest),
+  );
+
+  return topBar(
+    {
+      narrowAction: iconButton(
+        {
+          label: i18n._(copy.menu),
+          icon: "menu",
+          onClick: Message.ClickedMenu(),
+          isDisabled: false,
+          variant: "Ghost",
+        },
+        h,
+      ),
+      title: agentName,
+      maybeStatus: Option.flatMap(maybeConversation, (conversation) =>
+        Connection.guards.Lost(conversation.connection)
+          ? Option.some(i18n._(copy.reconnecting))
+          : Option.none(),
+      ),
+      actions: [
+        button(
+          {
+            label: i18n._(copy.newSession),
+            variant: "Ghost",
+            onClick: Message.ClickedNewSession(),
+            isDisabled: Option.isNone(maybeConversation) || isRunningCommand,
+            maybeIcon: Option.some("newSession"),
+            isWide: false,
+          },
+          h,
+        ),
+      ],
+    },
+    h,
+  );
+};
+
+const noticeText = (i18n: I18n, shown: Notice) =>
+  Notice.match(shown, {
+    Answered: ({ text }) => text,
+    PostFailed: ({ problem }) =>
+      translateWith(i18n, copy.notSent, { reason: i18n._(problemCopy[problem]) }),
+    CommandFailed: ({ problem }) =>
+      translateWith(i18n, copy.commandFailed, { reason: i18n._(problemCopy[problem]) }),
+  });
+
+const noticeView = (conversation: Conversation, i18n: I18n, h: HtmlBuilder<Message>) =>
+  Option.match(conversation.maybeNotice, {
+    onNone: () => [],
+    onSome: (shown) => [
+      notice(
+        {
+          text: noticeText(i18n, shown),
+          tone: Notice.guards.Answered(shown) ? "Info" : "Problem",
+          dismissLabel: i18n._(copy.dismiss),
+          onDismiss: Message.ClickedDismissNotice(),
+        },
+        h,
+      ),
+    ],
+  });
+
+const composerView = (conversation: Conversation, inputs: Context, h: HtmlBuilder<Message>) => {
+  const { i18n, agentName } = inputs;
+  const isWorking = Turn.guards.Working(conversation.turn);
+
+  const canSend =
+    String.isNonEmpty(String.trim(conversation.draft)) && Outbox.guards.Empty(conversation.outbox);
+
+  return composer(
+    {
+      id: "composer",
+      label: translateWith(i18n, copy.composerLabel, { name: agentName }),
+      placeholder: i18n._(copy.composerPlaceholder),
+      value: conversation.draft,
+      onInput: (value) => Message.UpdatedDraft({ value }),
+      onSubmit: Message.SubmittedDraft(),
+      action: isWorking ? "Stop" : "Send",
+      actionLabel: i18n._(isWorking ? copy.stop : copy.send),
+      onAction: isWorking ? Message.ClickedStop() : Message.SubmittedDraft(),
+      isActionEnabled: isWorking
+        ? SessionRequest.guards.None(conversation.sessionRequest)
+        : canSend,
+    },
+    h,
+  );
+};
+
+const messageView = (message: WebMessage, i18n: I18n, h: HtmlBuilder<Message>) =>
+  message.role === "person"
+    ? personBubble({ label: i18n._(copy.you), text: message.text }, h)
+    : lazyReply(message.id, agentReply, [message.text, h]);
+
+const activityView = (conversation: Conversation, inputs: Context, h: HtmlBuilder<Message>) =>
+  Turn.match(conversation.turn, {
+    Idle: () => [],
+    Working: ({ toolCalls }) => [
+      activity(
+        {
+          label: translateWith(inputs.i18n, copy.working, { name: inputs.agentName }),
+          toolsLabel: inputs.i18n._(copy.tools),
+          tools: toolCalls,
+        },
+        h,
+      ),
+    ],
+  });
+
+/** Nothing said yet and nothing happening: the greeting, with the composer in the middle. */
+const isBlank = (conversation: Conversation) =>
+  Array.isReadonlyArrayEmpty(conversation.messages) && Turn.guards.Idle(conversation.turn);
+
+const conversationView = (
+  model: Model,
+  conversation: Conversation,
+  inputs: Context,
+  h: HtmlBuilder<Message>,
+): Html => {
+  if (isBlank(conversation)) {
+    return centeredPage(
+      {
+        header: header(model, inputs, h),
+        content: hero(
+          {
+            title: translateWith(inputs.i18n, copy.greeting, { name: inputs.agentName }),
+            subtitle: inputs.i18n._(copy.invitation),
+            content: [
+              ...noticeView(conversation, inputs.i18n, h),
+              composerView(conversation, inputs, h),
+            ],
+          },
+          h,
+        ),
+      },
+      h,
+    );
+  }
+
+  return dockedChat(
+    {
+      header: header(model, inputs, h),
+      transcript: [
+        ...conversation.messages.map((message) =>
+          h.keyed("div")(message.id, [], [messageView(message, inputs.i18n, h)]),
+        ),
+        ...activityView(conversation, inputs, h),
+      ],
+      endId: transcriptEndId,
+      footer: [...noticeView(conversation, inputs.i18n, h), composerView(conversation, inputs, h)],
+    },
+    h,
+  );
+};
+
+export const view = Submodel.defineView<Model, Message, ViewInputs>((model, viewInputs, h) => {
+  const inputs: Context = { i18n: i18nFor(viewInputs.locale), agentName: viewInputs.agentName };
+
+  return Page.match(model.page, {
+    Loading: () =>
+      dockedChat(
+        {
+          header: header(model, inputs, h),
+          transcript: [skeleton({ label: inputs.i18n._(copy.loading), rows: 3 }, h)],
+          endId: transcriptEndId,
+          footer: [],
+        },
+        h,
+      ),
+    Failed: ({ problem }) =>
+      centeredPage(
+        {
+          header: header(model, inputs, h),
+          content: hero(
+            {
+              title: inputs.i18n._(copy.loadFailed),
+              subtitle: inputs.i18n._(problemCopy[problem]),
+              content: [
+                button(
+                  {
+                    label: inputs.i18n._(copy.retry),
+                    variant: "Secondary",
+                    onClick: Message.ClickedRetryLoad(),
+                    isDisabled: false,
+                    maybeIcon: Option.some("retry"),
+                    isWide: false,
+                  },
+                  h,
+                ),
+              ],
+            },
+            h,
+          ),
+        },
+        h,
+      ),
+    Open: ({ conversation }) => conversationView(model, conversation, inputs, h),
+  });
+});

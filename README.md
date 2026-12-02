@@ -96,3 +96,15 @@ To learn how Caw works inside, read the [spec](docs/spec.md) and the [glossary](
 ## Develop Caw
 
 To run Caw from source, clone the repository, run `bun install`, then `bun run install:global` to build `caw` and copy it into Bun's global bin folder. Run `bun run dev:setup` once per checkout. It points `CAW_HOME` at `.caw-dev/` in the checkout, so a development daemon never touches `~/.caw`. Run `bun run verify` before you open a pull request. [AGENTS.md](AGENTS.md) lists the project's conventions.
+
+### Run the web client
+
+The web client in `packages/web` talks to a running daemon through its web Channel. Start the daemon from this checkout with `bun packages/cli/src/main.ts start`, make sure the `web` plugin runs (`bun packages/cli/src/main.ts plugin enable web`), then run `bun run dev:web` and open the URL it prints. The dev server holds the Channel's token and adds it to each `/api` request, so the browser never sees it. To try the production build, run `bun run build:web`, then `bun run preview:web`.
+
+### Add a language to the web client
+
+1. Add the code to `locales` in `packages/web/src/i18n/locales.ts`.
+2. Run `bun run i18n:extract`. It creates `packages/web/src/locales/<code>/messages.po`.
+3. Translate every `msgstr`.
+4. Import the catalog in `packages/web/src/i18n/i18n.ts`. `typecheck` fails until you do.
+5. Run `bun run verify`. `i18n:check` fails while any translation is missing.
