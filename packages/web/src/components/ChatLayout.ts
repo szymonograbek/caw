@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import type { View } from "effect/ui";
+import type { Renderer, View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { className } from "./className.ts";
 import { space, size } from "./tokens.stylex.ts";
@@ -54,7 +54,7 @@ export const DockedChat = <
   options: {
     readonly header: H;
     readonly transcript: T;
-    readonly endId: string;
+    readonly endRef: Renderer.Ref<HTMLDivElement>;
     readonly footer: F;
   },
 ) =>
@@ -67,7 +67,7 @@ export const DockedChat = <
         .children(
           h.div
             .class(className(styles.column, styles.transcript))
-            .children(options.transcript, h.div.id(options.endId)),
+            .children(options.transcript, h.div.ref(options.endRef)),
         ),
       h.div.class(className(styles.column, styles.footer)).children(options.footer),
     );

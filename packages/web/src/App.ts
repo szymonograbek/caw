@@ -14,7 +14,9 @@ import { AppFrame } from "#components/AppFrame";
 import { loadedValue, loadStateOf } from "#domain/loadState";
 import { CrewBar } from "./features/agents/components/CrewBar.ts";
 import type { Section } from "./features/agents/components/CrewBar.ts";
-import { ChatSheet } from "./features/chat/components/ChatSheet.ts";
+import { agentCrowGround } from "./features/agents/domain/agentCrow.ts";
+import { Chat } from "./features/chat/components/Chat.ts";
+import { ChatPlacement } from "./features/chat/components/chatModel.ts";
 import { i18nFor } from "./i18n/i18n.ts";
 import { LocaleSchema } from "./i18n/localePrefix.ts";
 import { translateWith } from "./i18n/translate.ts";
@@ -53,8 +55,11 @@ export const WorkspaceFeedState = UiSchema.TaggedEnum({
   Lost: {},
 });
 
+const Suggestion = Schema.Struct({ agentId: AgentId, text: Schema.String });
+
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
+  RequestedCloseChat: {},
   ClickedCrewMate: { agentId: AgentId },
   ClickedNewAgent: {},
   ClickedRetryAgents: {},
@@ -103,11 +108,17 @@ const toggledSheet = (chatSheet: ChatSheetState, agentId: AgentId): ChatSheetSta
     ? ChatSheetState.Closed()
     : ChatSheetState.Open({ agentId });
 
+const agentOf = (known: ReadonlyArray<AgentSummary>, agentId: AgentId) =>
+  Array.findFirst(known, (agent) => agent.id === agentId);
+
 const agentName = (known: ReadonlyArray<AgentSummary>, agentId: AgentId, i18n: I18n): string =>
-  Array.findFirst(known, (agent) => agent.id === agentId).pipe(
+  agentOf(known, agentId).pipe(
     Option.map((agent) => agent.name),
     Option.getOrElse(() => i18n._(copy.agentFallback)),
   );
+
+const suggestionOn = (route: AppRoute, suggestion: typeof Suggestion.Type) =>
+  AppRoute.guards.Agent(route) && route.params.agentId === suggestion.agentId;
 
 const workspaceFeed = Subscription.make(
   "workspaceFeed",
@@ -137,6 +148,7 @@ export const AppNoDeps = Html.component({
     route: AppRoute,
     chatSheet: ChatSheetState,
     workspaceFeed: WorkspaceFeedState,
+    maybeSuggestion: Schema.Option(Suggestion),
   }),
   message: AppMessage,
   queries: {
@@ -149,6 +161,7 @@ export const AppNoDeps = Html.component({
     route: $.props.route,
     chatSheet: ChatSheetState.Closed(),
     workspaceFeed: WorkspaceFeedState.Connecting(),
+    maybeSuggestion: Option.none(),
   }),
   update: ($, message) =>
     AppMessage.match(message, {
@@ -156,7 +169,9 @@ export const AppNoDeps = Html.component({
         $.evolve({
           route: () => route,
           chatSheet: (chatSheet) => (takesSheet(route) ? chatSheet : ChatSheetState.Closed()),
+          maybeSuggestion: (maybe) => Option.filter(maybe, (shown) => suggestionOn(route, shown)),
         }),
+      RequestedCloseChat: () => $.evolve({ chatSheet: () => ChatSheetState.Closed() }),
       ClickedCrewMate: ({ agentId }) =>
         takesSheet($.model.route)
           ? $.evolve({ chatSheet: (chatSheet) => toggledSheet(chatSheet, agentId) })
@@ -175,11 +190,15 @@ export const AppNoDeps = Html.component({
       ReceivedWorkspaceEvent: ({ event }) =>
         $.run(RefreshWorkspaceData.make({ change: WorkspaceChange.Announced({ event }) })),
       RequestedNewPage: () => $.model,
-      ChoseSuggestion: () =>
+      ChoseSuggestion: ({ text }) =>
         Option.match(loadedValue(loadStateOf($.queries.mainAgent)), {
           onNone: () => $.model,
           onSome: (agent) =>
-            $.run(AppNavigation.Agent.push({ params: { agentId: agent.id } }).pipe(Command.asNoop)),
+            $.evolve({
+              maybeSuggestion: () => Option.some({ agentId: agent.id, text }),
+            }).run(
+              AppNavigation.Agent.push({ params: { agentId: agent.id } }).pipe(Command.asNoop),
+            ),
         }),
     }),
   subscriptions: ({ model }) => [
@@ -202,10 +221,16 @@ export const AppNoDeps = Html.component({
     const mainAgent = loadStateOf(h.queries.mainAgent);
     const maybeMainAgent = loadedValue(mainAgent);
 
-    const known = [
-      ...Option.toArray(maybeMainAgent),
-      ...Option.getOrElse(loadedValue(agents), () => []),
-    ];
+    const listed = Option.getOrElse(loadedValue(agents), () => []);
+    const known = [...Option.toArray(maybeMainAgent), ...listed];
+
+    const chatWith = (agentId: AgentId) => ({
+      locale,
+      agentId,
+      agentName: agentName(known, agentId, i18n),
+      maybeDescription: Option.flatMap(agentOf(known, agentId), (agent) => agent.description),
+      ground: agentCrowGround(listed, agentId),
+    });
 
     const mainAgentName = Option.match(maybeMainAgent, {
       onNone: () => i18n._(copy.appName),
@@ -232,9 +257,13 @@ export const AppNoDeps = Html.component({
         AgentPage(h, {
           key,
           props: {
-            locale,
-            agentId: params.agentId,
-            agentName: agentName(known, params.agentId, i18n),
+            ...chatWith(params.agentId),
+            initialDraft: Option.filter(model.maybeSuggestion, (shown) =>
+              suggestionOn(model.route, shown),
+            ).pipe(
+              Option.map(({ text }) => text),
+              Option.getOrElse(() => ""),
+            ),
           },
         }),
       NotFound: () => NotFoundPage(h, { key, props: { locale } }),
@@ -243,7 +272,17 @@ export const AppNoDeps = Html.component({
     const maybeSheet = takesSheet(model.route)
       ? Option.map(sheetAgentOf(model.chatSheet), (agentId) => ({
           label: translateWith(i18n, copy.chatWith, { name: agentName(known, agentId, i18n) }),
-          content: ChatSheet(h, { key: `chat-${agentId}`, props: { locale, agentId } }),
+          content: Chat(h, {
+            key: `chat-${agentId}`,
+            props: {
+              ...chatWith(agentId),
+              placement: ChatPlacement.Sheet({
+                fullHref: AppRoute.Agent.href({ params: { agentId } }),
+              }),
+              initialDraft: "",
+            },
+            onEmit: { RequestedClose: () => AppMessage.RequestedCloseChat() },
+          }),
         }))
       : Option.none();
 

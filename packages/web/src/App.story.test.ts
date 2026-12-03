@@ -1,6 +1,6 @@
 import { WorkspaceEvent } from "@caw/plugin-web/page";
 import { assert, describe, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import { Component, Router } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import { RefreshWorkspaceData, WorkspaceChange } from "#queries/workspaceChanges";
@@ -36,6 +36,17 @@ describe("the crew and the chat sheet", () => {
       assert.deepStrictEqual(s.model.chatSheet, ChatSheetState.Open({ agentId: atlas.id }));
 
       s.send(AppMessage.ClickedCrewMate({ agentId: atlas.id })).expectNone();
+      assert.deepStrictEqual(s.model.chatSheet, ChatSheetState.Closed());
+    }),
+  );
+
+  it.effect("the chat's own close button closes the sheet", () =>
+    Effect.gen(function* () {
+      const s = yield* onPages();
+
+      s.send(AppMessage.ClickedCrewMate({ agentId: atlas.id }))
+        .send(AppMessage.RequestedCloseChat())
+        .expectNone();
       assert.deepStrictEqual(s.model.chatSheet, ChatSheetState.Closed());
     }),
   );
@@ -98,16 +109,25 @@ describe("the crew and the chat sheet", () => {
     }),
   );
 
-  it.effect("the empty Dashboard's suggestion goes to the Main Agent's page", () =>
-    Effect.gen(function* () {
-      const s = yield* onHome();
+  it.effect(
+    "the empty Dashboard's suggestion goes to the Main Agent's page with it in the composer",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* onHome();
+        const suggestion = Option.some({ agentId: caw.id, text: "Build my dashboard" });
 
-      s.send(AppMessage.ChoseSuggestion({ text: "Build my dashboard" })).expectExact(Router.Push);
-      assert.deepStrictEqual(pushedRoute(s), {
-        route: AppRoute.Agent({ params: { agentId: caw.id } }),
-      });
-      s.resolve(Router.Push, "navigated");
-    }),
+        s.send(AppMessage.ChoseSuggestion({ text: "Build my dashboard" })).expectExact(Router.Push);
+        assert.deepStrictEqual(pushedRoute(s), {
+          route: AppRoute.Agent({ params: { agentId: caw.id } }),
+        });
+        s.resolve(Router.Push, "navigated").send(
+          AppMessage.ChangedRoute({ route: AppRoute.Agent({ params: { agentId: caw.id } }) }),
+        );
+        assert.deepStrictEqual(s.model.maybeSuggestion, suggestion);
+
+        s.send(AppMessage.ChangedRoute({ route: AppRoute.Pages() }));
+        assert.deepStrictEqual(s.model.maybeSuggestion, Option.none());
+      }),
   );
 });
 

@@ -58,6 +58,14 @@ export const Skeleton = <M>(
     .class(className(styles.rows))
     .children(Array.from({ length: options.rows }, () => h.div.class(className(styles.row))));
 
+export const GraceSkeleton = <M>(
+  h: Html.H<M>,
+  options: { readonly label: string; readonly rows: number },
+) =>
+  status(h, options.label)
+    .class(className(styles.rows, styles.afterGrace))
+    .children(Array.from({ length: options.rows }, () => h.div.class(className(styles.row))));
+
 export const PageSkeleton = <M>(h: Html.H<M>, options: { readonly label: string }) =>
   status(h, options.label).class(className(styles.block, styles.afterGrace));
 
