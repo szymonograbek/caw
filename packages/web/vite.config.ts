@@ -22,7 +22,7 @@ export default defineConfig(() => {
       // oxlint-disable-next-line effecttsgo/experimental-api-usage -- SAFETY: tsconfig.base.json allows this API; the type-aware lint reads vite.config.ts without that tsconfig.
       DevToolsVite.plugin(),
     ],
-    optimizeDeps: { entries: ["src/main.ts"] },
+    optimizeDeps: { entries: ["src/main.ts"], include: ["@effect/ui-devtools"] },
     server: { proxy },
     preview: { proxy },
   };
