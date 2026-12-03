@@ -19,9 +19,7 @@ export default defineConfig(() => {
       stylexPlugin,
       lingui({ macroTransform: true, cwd: import.meta.dirname }),
       apiGuard(maybeChannel),
-      // SAFETY: tsconfig.base.json allows this experimental API, but the type-aware lint reads
-      // vite.config.ts without tsconfig.node.json, so it does not see that allowance.
-      // oxlint-disable-next-line effecttsgo/experimental-api-usage
+      // oxlint-disable-next-line effecttsgo/experimental-api-usage -- SAFETY: tsconfig.base.json allows this API; the type-aware lint reads vite.config.ts without that tsconfig.
       DevToolsVite.plugin(),
     ],
     optimizeDeps: { entries: ["src/main.ts"] },
