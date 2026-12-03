@@ -61,7 +61,8 @@ export class Page extends Schema.Class<Page, { readonly brand: unique symbol }>(
 
 /**
  * The Markdown a new Page starts with: its title as a heading. The web client
- * compares a Page with it to tell whether anyone has written on the Page since.
+ * writes a new Page's draft the same way, so a draft with only its title is
+ * created as it is, with nothing more to save.
  */
 export const newPageContent = (title: string): string => `# ${title}\n\n`;
 
@@ -81,23 +82,6 @@ export type NewPage = typeof NewPage.Type;
 export const PageEdit = Schema.Struct({ base: Schema.String, text: Schema.String });
 
 export type PageEdit = typeof PageEdit.Type;
-
-/**
- * What `POST /pages/:id/discard` takes: the content the Page must still have
- * for the server to remove it.
- */
-export const PageDiscard = Schema.Struct({ expected: Schema.String });
-
-export type PageDiscard = typeof PageDiscard.Type;
-
-/**
- * What `POST /pages/:id/discard` answers. `Gone`: the Page no longer exists,
- * whether this call removed it or it was already gone. `Kept`: the Page stays,
- * because its content changed or it has subpages or comment threads.
- */
-export const DiscardOutcome = Schema.TaggedUnion({ Gone: {}, Kept: {} });
-
-export type DiscardOutcome = typeof DiscardOutcome.Type;
 
 /** What `GET /workspace/stream` pushes, one Server-Sent Event each, named by `_tag`. */
 export const WorkspaceEvent = Schema.TaggedUnion({

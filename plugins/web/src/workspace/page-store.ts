@@ -13,7 +13,7 @@ import {
   Stream,
 } from "effect";
 import type { NewPage, PageEdit } from "./page.ts";
-import { DiscardOutcome, newPageContent, PageId, WorkspaceEvent } from "./page.ts";
+import { newPageContent, PageId, WorkspaceEvent } from "./page.ts";
 import { rebase } from "./page-rebase.ts";
 import type { PageFile } from "./page-tree.ts";
 import { freshId, inTreeOrder, pageFilesIn, pathFor, titleOf } from "./page-tree.ts";
@@ -63,12 +63,6 @@ export class PageStore extends Context.Service<
      * writes the result in one rename.
      */
     readonly save: (id: PageId, edit: PageEdit) => Effect.Effect<SavedPage, PageNotFound>;
-    /**
-     * Removes the Page's file when its content is still `expected` and it has
-     * no subpages; otherwise leaves it. A Page that is already gone is `Gone`
-     * too, so calling it twice is fine.
-     */
-    readonly discard: (id: PageId, expected: string) => Effect.Effect<DiscardOutcome>;
     /** The Page's file, as an absolute path. */
     readonly pathOf: (id: PageId) => Effect.Effect<string, PageNotFound>;
     /** Every Page's file, as an absolute path, without reading the files. */
@@ -181,44 +175,6 @@ export class PageStore extends Context.Service<
         };
       }, writing.withPermits(1));
 
-      const gone = DiscardOutcome.cases.Gone.make({});
-
-      const kept = DiscardOutcome.cases.Kept.make({});
-
-      const discard = Effect.fn("PageStore.discard")(function* (id: PageId, expected: string) {
-        const all = yield* files;
-        const file = all.find((found) => found.id === id);
-
-        if (file === undefined) {
-          return gone;
-        }
-
-        const current = yield* Effect.option(load(file));
-
-        if (Option.isNone(current)) {
-          return gone;
-        }
-
-        const hasSubpages = all.some((found) => Option.contains(found.parentId, id));
-
-        if (hasSubpages || current.value.content !== expected) {
-          return kept;
-        }
-
-        // `force`: a file someone removed since it was read is gone all the same.
-        yield* Effect.orDie(fs.remove(absolute(file), { force: true }));
-
-        // A subpage's folder holds its siblings. Removing a folder without
-        // `recursive` removes it only when it is empty, so the last one out takes it.
-        const folder = path.dirname(absolute(file));
-
-        if (folder !== directory) {
-          yield* Effect.ignore(fs.remove(folder));
-        }
-
-        return gone;
-      }, writing.withPermits(1));
-
       const pathOf = Effect.fn("PageStore.pathOf")(function* (id: PageId) {
         const file = yield* fileOf(id);
 
@@ -264,7 +220,6 @@ export class PageStore extends Context.Service<
         read,
         create,
         save,
-        discard,
         pathOf,
         paths: Effect.map(files, (all) =>
           all.map((file) => ({ id: file.id, path: absolute(file) })),

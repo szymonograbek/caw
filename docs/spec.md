@@ -290,7 +290,6 @@ The Claude Agent SDK Harness (see above).
   | `POST /api/pages {title, parentId}` | adds a Page; answers it with its content (201) |
   | `GET /api/pages/:id` | one Page with its content, `work` and `present` (the Agents on it, in arrival order); 404 when unknown |
   | `PUT /api/pages/:id {base, text}` | saves the person's edit on top of the newest file and restarts the Page's review timer; answers the merged Page |
-  | `POST /api/pages/:id/discard {expected}` | removes the Page's file when its content is still `expected` and it has no subpages and no comment threads; answers `Gone` (removed now, or already gone) or `Kept` |
   | `GET /api/pages/:id/comments` | the Page's comment threads, open and resolved, oldest first; 404 when the Page is unknown |
   | `POST /api/pages/:id/comments {anchor, text}` | the person opens a thread; answers it (201) and an Agent answers in the background |
   | `POST /api/comments/:threadId/replies {text}` | the person replies, which reopens a resolved thread; 404 when unknown |

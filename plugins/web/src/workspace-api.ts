@@ -7,16 +7,7 @@ import { DashboardView } from "./dashboard/dashboard-node.ts";
 import { answer, eventStream } from "./http-answers.ts";
 import { MainAgent } from "./main-agent.ts";
 import { AgentSummary, agentSummary } from "./web-agent.ts";
-import {
-  DiscardOutcome,
-  NewPage,
-  Page,
-  PageDiscard,
-  PageEdit,
-  PageEntry,
-  PageId,
-  WorkspaceEvent,
-} from "./workspace/page.ts";
+import { NewPage, Page, PageEdit, PageEntry, PageId, WorkspaceEvent } from "./workspace/page.ts";
 import { CommentReplies } from "./workspace/comment-replies.ts";
 import { CommentThread, NewReply, NewThread, ThreadId } from "./workspace/page-comment.ts";
 import type { StoredThread, ThreadNotFound } from "./workspace/page-comments.ts";
@@ -67,17 +58,6 @@ export const workspaceRoutes = HttpRouter.addAll(
     const threadAnswer = (thread: StoredThread, status = 200) =>
       Effect.flatMap(withReplying(thread), (full) =>
         HttpServerResponse.schemaJson(CommentThread)(full, { status }),
-      );
-
-    /** A Page with comment threads stays: the threads would lose their Page. */
-    const discard = (id: PageId, expected: string) =>
-      comments.threads(id).pipe(
-        Effect.flatMap((threads) =>
-          threads.length > 0
-            ? Effect.succeed(DiscardOutcome.cases.Kept.make({}))
-            : store.discard(id, expected),
-        ),
-        Effect.catchTag("PageNotFound", () => Effect.succeed(DiscardOutcome.cases.Gone.make({}))),
       );
 
     /** `POST /comments/:threadId/<action>` with no body. */
@@ -170,20 +150,6 @@ export const workspaceRoutes = HttpRouter.addAll(
             const page = yield* review.save(id, edit);
 
             return yield* pageAnswer(page);
-          }),
-        ),
-      ),
-      HttpRouter.route(
-        "POST",
-        "/pages/:id/discard",
-        answer(
-          Effect.gen(function* () {
-            const { id } = yield* HttpRouter.schemaPathParams(PagePath);
-            const { expected } = yield* HttpServerRequest.schemaBodyJson(PageDiscard);
-
-            const outcome = yield* discard(id, expected);
-
-            return yield* HttpServerResponse.schemaJson(DiscardOutcome)(outcome);
           }),
         ),
       ),
