@@ -75,7 +75,7 @@ const editor = (initialPage: OpenedPage = OpenedPage.Existing({ pageId })) =>
 const nothingToSave = SaveOnLeave({ pageId, maybeEdit: Option.none() });
 
 const withLists = <S extends HtmlScene.Steps<typeof PageEditorNoDeps>>(s: S): S =>
-  s.loaded("agents", [caw, shopping]).loaded("mainAgent", caw);
+  s.loaded("agents", [caw, shopping]);
 
 const openOn = (
   content: string,
@@ -192,14 +192,26 @@ describe("a Page", () => {
     }),
   );
 
-  it.effect("an Agent working on the Page shows above the text", () =>
-    Effect.gen(function* () {
-      const s = yield* openOn("Find a GPU.", {
-        work: PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name }),
-      });
+  it.effect(
+    "an Agent working on the Page shows in the row with the Comments button, so the text never moves",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* openOn("Find a GPU.", {
+          work: PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name }),
+        });
 
-      s.expect(Locator.text("Shopping is working")).toExist();
-    }),
+        const commentsButton = HtmlLocator.role("button", { name: "Comments" });
+
+        const pageBar = Locator.make("the row holding the Comments button", (root) =>
+          Locator.elements(root).filter(
+            (node) =>
+              Locator.all(node, commentsButton).length > 0 &&
+              Locator.all(node, HtmlLocator.role("heading", { name: "Subpages" })).length === 0,
+          ),
+        );
+
+        s.expect(Locator.text("Shopping is working").pipe(Locator.inside(pageBar))).toExist();
+      }),
   );
 
   it.effect("the path above links each parent, and each subpage is listed with its work", () =>

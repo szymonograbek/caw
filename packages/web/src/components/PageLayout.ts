@@ -104,7 +104,9 @@ const styles = stylex.create({
     gap: space.sm,
     alignItems: "center",
     display: "flex",
-    flexShrink: 0,
+    justifyContent: "flex-end",
+    // It may shrink, so a long status inside it truncates instead of pushing the tools off the row.
+    minWidth: space.none,
   },
 });
 

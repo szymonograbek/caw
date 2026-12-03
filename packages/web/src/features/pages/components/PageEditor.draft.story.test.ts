@@ -4,7 +4,7 @@ import { Effect, Option, Schema } from "effect";
 import { Router } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import { ApiError } from "#domain/apiProblem";
-import { agent, page } from "../../../testing/fixtures.ts";
+import { page } from "../../../testing/fixtures.ts";
 import { Creation, EditorPage, OpenedPage } from "../domain/editorPage.ts";
 import { draftTitle, isBlankDraft } from "../domain/newPage.ts";
 import { DraftSave, PageDraft } from "../domain/pageDraft.ts";
@@ -29,9 +29,7 @@ const props = (maybeParentId: Option.Option<PageId> = Option.none()) => ({
 
 const draftEditor = (maybeParentId: Option.Option<PageId> = Option.none()) =>
   Story.make(PageEditorNoDeps, props(maybeParentId)).pipe(
-    Effect.map((s) =>
-      s.loaded("pages", []).loaded("agents", []).loaded("mainAgent", agent("agent-caw", "Caw")),
-    ),
+    Effect.map((s) => s.loaded("pages", []).loaded("agents", [])),
   );
 
 const sentCreate =

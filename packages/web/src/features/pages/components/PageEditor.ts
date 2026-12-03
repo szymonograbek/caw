@@ -5,7 +5,6 @@ import { msg } from "@lingui/core/macro";
 import { Layer, Option, Schema } from "effect";
 import { Command, Component, Router } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { GetMainAgent } from "#queries/GetMainAgent";
 import { GetPage } from "#queries/GetPage";
 import { ListAgents } from "#queries/ListAgents";
 import { ListCommentThreads } from "#queries/ListCommentThreads";
@@ -100,7 +99,6 @@ import {
   PathBar,
   SaveProblem,
   SubpagesView,
-  WorkView,
 } from "./PageEditorSections.ts";
 import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
 import { pageSubscriptions, panelSubscriptions } from "./pageEditorSubscriptions.ts";
@@ -178,7 +176,6 @@ const PageEditorDef = Html.component({
     threads: { query: ListCommentThreads, args: ({ model }) => pageArgs(model.page) },
     pages: { query: ListPages, args: () => ({}) },
     agents: { query: ListAgents, args: () => ({}) },
-    mainAgent: { query: GetMainAgent, args: () => ({}) },
   },
 });
 
@@ -434,7 +431,6 @@ export const PageEditorNoDeps = PageEditorDef.make({
       locale: h.props.locale,
       i18n,
       mainAgentName: h.props.mainAgentName,
-      maybeMainAgent: loadedValue(loadStateOf(h.queries.mainAgent)),
       entries: Option.getOrElse(loadedValue(loadStateOf(h.queries.pages)), () => []),
     };
 
@@ -465,10 +461,9 @@ export const PageEditorNoDeps = PageEditorDef.make({
           railWhenStacked: "Hidden",
           content: [
             DraftBar(h, context, draft),
-            // The places a Page's work and subpages take, kept so the editor stays put.
-            null,
             CreateProblem(h, draft.creation, i18n),
             editor(draft.text, "InTitle", []),
+            // The place a Page's subpages take, kept so the editor stays put when the draft becomes a Page.
             null,
           ],
         }),
@@ -503,7 +498,6 @@ export const PageEditorNoDeps = PageEditorDef.make({
                   isListOpen: isListOpen(model.panel),
                 }),
               }),
-              WorkView(h, page.work, context),
               SaveProblem(h, draft, i18n),
               editor(
                 shownText(draft, page.content),
@@ -528,7 +522,6 @@ export const PageEditor = PageEditorNoDeps.pipe(
       ListCommentThreads.layer,
       ListPages.layer,
       ListAgents.layer,
-      GetMainAgent.layer,
       pageEditorCommandsLayer,
     ).pipe(Layer.provideMerge(CawApi.layer)),
   ),

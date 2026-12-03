@@ -59,8 +59,7 @@ const openOn = (content: string, threads = [thread()]) =>
         .loaded("page", page(content))
         .loaded("threads", threads)
         .loaded("pages", [])
-        .loaded("agents", [caw, shopping])
-        .loaded("mainAgent", caw),
+        .loaded("agents", [caw, shopping]),
     ),
   );
 
@@ -107,7 +106,6 @@ describe("opening a Page", () => {
         .loaded("threads", [])
         .loaded("pages", [])
         .loaded("agents", [])
-        .loaded("mainAgent", caw)
         .send(PageEditorMessage.ClickedRetryLoad())
         .expectExact(ReloadPage)
         .check(sentWith({ pageId }))
@@ -250,7 +248,6 @@ describe("comments on the Page", () => {
         .loadFailed("threads", unavailable)
         .loaded("pages", [])
         .loaded("agents", [])
-        .loaded("mainAgent", caw)
         .send(PageEditorMessage.ClickedRetryLoadThreads())
         .expectExact(ReloadCommentThreads)
         .check(sentWith({ pageId }))

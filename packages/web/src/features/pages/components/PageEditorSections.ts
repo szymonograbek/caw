@@ -1,6 +1,5 @@
 import type { Page, PageEntry, PresentAgent } from "@caw/plugin-web/page";
 import { PageId, PageWork } from "@caw/plugin-web/page";
-import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Option } from "effect";
@@ -9,12 +8,11 @@ import { AvatarStack } from "#components/Avatar";
 import { BoardSection } from "#components/Board";
 import { Breadcrumb } from "#components/Breadcrumb";
 import { Button, ButtonLink } from "#components/Button";
-import type { CrowGround } from "#components/Crow";
 import { Crow } from "#components/Crow";
 import { Hero } from "#components/Hero";
 import { ActionNotice } from "#components/Notice";
+import { LiveStatus } from "#components/LiveStatus";
 import { ColumnBar } from "#components/PageLayout";
-import { StatusBanner } from "#components/StatusBanner";
 import { StatusText } from "#components/StatusText";
 import { TreeList } from "#components/TreeList";
 import type { ApiError } from "#domain/apiProblem";
@@ -22,7 +20,6 @@ import { problemCopy } from "#domain/apiProblem";
 import type { Locale } from "../../../i18n/locales.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { AppRoute } from "../../../routes.ts";
-import { agentCrowGround } from "../../agents/domain/agentCrow.ts";
 import { Creation } from "../domain/editorPage.ts";
 import { DraftSave, PageDraft, unsavedEdit } from "../domain/pageDraft.ts";
 import { ancestorsOf, pathAbove, subpagesOf } from "../domain/pageTree.ts";
@@ -147,7 +144,6 @@ export interface PageContext {
   readonly locale: Locale;
   readonly i18n: I18n;
   readonly mainAgentName: string;
-  readonly maybeMainAgent: Option.Option<AgentSummary>;
   readonly entries: ReadonlyArray<PageEntry>;
 }
 
@@ -164,25 +160,11 @@ const PathView = (h: H, context: PageContext, ancestors: ReadonlyArray<PageEntry
         })),
       });
 
-const workGround = (work: PageWork, context: PageContext): CrowGround =>
-  PageWork.match(work, {
-    Idle: (): CrowGround => "Crimson",
-    Reading: () =>
-      Option.match(context.maybeMainAgent, {
-        onNone: (): CrowGround => "Crimson",
-        onSome: (agent) => agentCrowGround(agent.id),
-      }),
-    Working: ({ agentId }) => agentCrowGround(agentId),
-  });
-
-export const WorkView = (h: H, work: PageWork, context: PageContext) =>
+/** Who is working on the Page. It sits in the row above the text, so the text never moves when work starts or ends. */
+const WorkStatus = (h: H, work: PageWork, context: PageContext) =>
   Option.match(workLabel(work, context.mainAgentName, context.i18n), {
     onNone: () => null,
-    onSome: (text) =>
-      StatusBanner(h, {
-        text,
-        face: Crow(h, { ground: workGround(work, context), size: "Small", isCalling: true }),
-      }),
+    onSome: (text) => LiveStatus(h, { text }),
   });
 
 export const SubpagesView = (h: H, context: PageContext, pageId: PageId) => {
@@ -234,7 +216,7 @@ export const DraftBar = (
     end: [statusText(h, creationStatusCopy(draft.creation), context.i18n)],
   });
 
-/** The row above the Page's text: where it sits, how its save is going, and who is on it. */
+/** The row above the Page's text: where it sits, how its save is going, and who is on it and working. */
 export const PageBar = (
   h: H,
   context: PageContext,
@@ -248,6 +230,7 @@ export const PageBar = (
     start: PathView(h, context, pathAbove(context.entries, options.page.parentId)),
     end: [
       SaveStatus(h, options.draft, options.page, context.i18n),
+      WorkStatus(h, options.page.work, context),
       PresenceView(h, options.page.present, context.i18n),
       options.commentsButton,
     ],
