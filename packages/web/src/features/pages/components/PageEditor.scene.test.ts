@@ -1,0 +1,456 @@
+import { PageWork } from "@caw/plugin-web/page";
+import type { PresentAgent } from "@caw/plugin-web/page";
+import type { CommentThread } from "@caw/plugin-web/page-comment";
+import { ThreadId, ThreadStatus, ThreadWork } from "@caw/plugin-web/page-comment";
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
+import { describe, it } from "@effect/vitest";
+import { DateTime, Effect, Option } from "effect";
+import { Component } from "effect/ui";
+import { HtmlCommand } from "effect/ui/html";
+import { Collapsible, CollapsibleEvents } from "effect/ui/kit";
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
+import { Locator } from "effect/ui/testing";
+import { AttachMarkdownEditor, EditorReport } from "#components/pageEditor/MarkdownEditor";
+import { ApiError } from "#domain/apiProblem";
+import {
+  agent,
+  agentComment,
+  anchor,
+  entry,
+  page,
+  pageId,
+  personComment,
+  researcher,
+  shopping,
+  thread,
+  threadId,
+} from "../../../testing/fixtures.ts";
+import { isOpen } from "../domain/commentThreads.ts";
+import { KeepDraftOnLeave } from "./keepDraftOnLeave.ts";
+import { PageEditorNoDeps } from "./PageEditor.ts";
+import {
+  ReloadCommentThreads,
+  ResolveThread,
+  SavePage,
+  StartThread,
+} from "./pageEditorCommands.ts";
+import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
+
+const caw = agent("agent-caw", "Caw");
+
+const emptyHint =
+  "Write what you need. Mention an agent with @name, or leave it and Caw will find one.";
+
+const emptyRail = "Select text in the page and choose Comment to ask an agent about it.";
+
+const unavailable = new ApiError({ problem: "Unavailable", cause: undefined });
+
+const mentionable = [caw, shopping].map(({ handle, name, description }) => ({
+  handle,
+  name,
+  description,
+}));
+
+const highlighted = (threads: ReadonlyArray<CommentThread>) =>
+  threads.map((each) => ({ id: each.id, anchor: each.anchor, emphasis: "Normal" as const }));
+
+const editorArgs = (markdown: string) => ({
+  markdown,
+  agents: mentionable,
+  label: "Page content",
+  placeholder: emptyHint,
+  commentLabel: "Comment",
+});
+
+const editorMount = (markdown: string, threads: ReadonlyArray<CommentThread> = []) =>
+  AttachMarkdownEditor({ ...editorArgs(markdown), highlights: highlighted(threads) });
+
+const editor = () =>
+  HtmlScene.make(PageEditorNoDeps, { locale: "en", pageId, mainAgentName: "Caw" });
+
+const withLists = <S extends HtmlScene.Steps<typeof PageEditorNoDeps>>(s: S): S =>
+  s.loaded("agents", [caw, shopping]).loaded("mainAgent", caw);
+
+const openOn = (
+  content: string,
+  options: {
+    readonly threads?: ReadonlyArray<CommentThread>;
+    readonly entries?: ReadonlyArray<ReturnType<typeof entry>>;
+    readonly present?: ReadonlyArray<PresentAgent>;
+    readonly work?: PageWork;
+  } = {},
+) =>
+  editor().pipe(
+    Effect.map((s) =>
+      s
+        .pipe(withLists)
+        .loaded("pages", options.entries ?? [])
+        .loaded("threads", options.threads ?? [])
+        .loaded(
+          "page",
+          page(content, {
+            present: options.present ?? [],
+            work: options.work ?? PageWork.cases.Idle.make({}),
+          }),
+        )
+        .expectMount(editorMount(content, (options.threads ?? []).filter(isOpen)))
+        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() })),
+    ),
+  );
+
+const presentAgent = (index: number, name = `Agent ${index}`): PresentAgent => ({
+  agentId: AgentId.make(`agent-${index}`),
+  agentName: name,
+});
+
+const onThisPage = HtmlLocator.role("group", { name: "Agents on this page" });
+
+const threadNamed = (quote: string) =>
+  HtmlLocator.role("article", { name: `Comment on “${quote}”` });
+
+const longName = `Homelab Researcher ${"and Power Budget Analyst ".repeat(8)}`.trim();
+
+describe("a Page", () => {
+  it.effect("while it loads, it shows the listed title and a placeholder at the final size", () =>
+    Effect.gen(function* () {
+      const s = yield* editor();
+
+      s.pipe(withLists)
+        .loaded("pages", [entry(pageId, "Homelab PC research", Option.none())])
+        .loaded("threads", [])
+        .keepPending("page")
+        .expect(HtmlLocator.role("heading", { name: "Homelab PC research" }))
+        .toExist()
+        .expect(HtmlLocator.role("status", { name: "Loading the page" }))
+        .toExist()
+        .expect(onThisPage)
+        .toExist();
+    }),
+  );
+
+  it.effect("an empty Page invites the person to write, and says who will pick it up", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("");
+
+      s.expect(Locator.text("Saved")).toExist().expect(onThisPage).toExist();
+    }),
+  );
+
+  it.effect("an edit in the editor marks the text unsaved, and leaving keeps it", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("");
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "Find a GPU.\n" }))
+        .expect(Locator.text("Unsaved changes"))
+        .toExist()
+        .expectMount(
+          KeepDraftOnLeave({ pageId, maybeEdit: Option.some({ base: "", text: "Find a GPU.\n" }) }),
+        )
+        .expectMount(editorMount("Find a GPU.\n"));
+    }),
+  );
+
+  it.effect("a save that failed says so, and offers to save again", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("");
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "Find a GPU." }))
+        .subscription('autosave:"Find a GPU."', PageEditorMessage.ElapsedSaveDelay())
+        .fail(SavePage, unavailable)
+        .expect(Locator.text("Not saved"))
+        .toExist()
+        .expect(HtmlLocator.role("button", { name: "Save again" }))
+        .toExist();
+    }),
+  );
+
+  it.effect("an Agent working on the Page shows above the text", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", {
+        work: PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name }),
+      });
+
+      s.expect(Locator.text("Shopping is working")).toExist();
+    }),
+  );
+
+  it.effect("the path above links each parent, and each subpage is listed with its work", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", {
+        entries: [
+          entry("homelab", "Homelab", Option.none()),
+          entry(pageId, "Homelab PC research", Option.some("homelab")),
+          entry(
+            "gpu",
+            "GPU",
+            Option.some(pageId),
+            PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name }),
+          ),
+        ],
+      });
+
+      s.expect(HtmlLocator.role("navigation", { name: "Where this page sits" }))
+        .toExist()
+        .expect(HtmlLocator.role("link", { name: "Homelab" }))
+        .toHaveAttribute("href", "/pages/homelab")
+        .expect(HtmlLocator.role("link", { name: /GPU/ }))
+        .toHaveAttribute("href", "/pages/gpu")
+        .expect(Locator.text("Shopping is working"))
+        .toExist()
+        .click(HtmlLocator.role("button", { name: "Add subpage" }))
+        .emitted(PageEditorEvents.RequestedSubpage({ parentId: pageId }));
+    }),
+  );
+
+  it.effect("a Page that does not exist says so, with no editor", () =>
+    Effect.gen(function* () {
+      const s = yield* editor();
+
+      s.pipe(withLists)
+        .loaded("pages", [])
+        .loaded("threads", [])
+        .loadFailed("page", new ApiError({ problem: "NotFound", cause: undefined }))
+        .expect(HtmlLocator.role("heading", { name: "This page did not open" }))
+        .toExist()
+        .expect(Locator.text("This page does not exist. It may have been moved or removed."))
+        .toExist();
+    }),
+  );
+});
+
+describe("Agents on a Page", () => {
+  it.effect(
+    "each Agent looking at the Page shows at the top, named for people who cannot see it",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* openOn("Find a GPU.", {
+          present: [presentAgent(1, "🐦🐦🐦"), presentAgent(2, longName)],
+        });
+
+        s.expect(HtmlLocator.role("img", { name: "🐦🐦🐦 is on this page" }))
+          .toExist()
+          .expect(HtmlLocator.role("img", { name: `${longName} is on this page` }))
+          .toExist();
+      }),
+  );
+
+  it.effect("past four Agents, the last place counts the rest", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", {
+        present: [1, 2, 3, 4, 5, 6].map((index) => presentAgent(index)),
+      });
+
+      s.expect(HtmlLocator.role("img", { name: "Agent 3 is on this page" }))
+        .toExist()
+        .expect(HtmlLocator.role("img", { name: "Agent 4 is on this page" }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role("img", { name: "3 more agents are on this page" }))
+        .toHaveText("+3");
+    }),
+  );
+
+  it.effect("four Agents all show, with no count", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", {
+        present: [1, 2, 3, 4].map((index) => presentAgent(index)),
+      });
+
+      s.expect(HtmlLocator.role("img", { name: "Agent 4 is on this page" }))
+        .toExist()
+        .expect(Locator.text("+1"))
+        .toBeAbsent();
+    }),
+  );
+});
+
+const resolvedThread = thread({
+  status: ThreadStatus.cases.Resolved.make({ at: DateTime.makeUnsafe("2026-12-03T10:00:00Z") }),
+});
+
+describe("the comments beside a Page", () => {
+  it.effect("with no threads, they say how to start one", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.");
+
+      s.expect(HtmlLocator.role("heading", { name: "Comments" }))
+        .toExist()
+        .expect(Locator.text(emptyRail))
+        .toExist();
+    }),
+  );
+
+  it.effect("threads that did not load say so, and load again", () =>
+    Effect.gen(function* () {
+      const s = yield* editor();
+
+      s.pipe(withLists)
+        .loaded("pages", [])
+        .loadFailed("threads", unavailable)
+        .loaded("page", page("Find a GPU."))
+        .expectMount(editorMount("Find a GPU."))
+        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() }))
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/The comments did not load/)
+        .click(HtmlLocator.role("button", { name: "Try again" }))
+        .resolve(ReloadCommentThreads, Component.noop)
+        .loaded("threads", [])
+        .expect(Locator.text(emptyRail))
+        .toExist();
+    }),
+  );
+
+  it.effect("a thread shows its quote, who said what, and an Agent replying", () =>
+    Effect.gen(function* () {
+      const busy = thread({
+        comments: [
+          personComment("Quiet enough? 🐦"),
+          agentComment("Yes, about **11 W** at idle.", "c2", {
+            agentId: AgentId.make("agent-long"),
+            agentName: longName,
+          }),
+        ],
+        work: ThreadWork.cases.Replying.make(researcher),
+      });
+
+      const s = yield* openOn("Find a GPU.", { threads: [busy] });
+
+      s.expect(threadNamed(anchor.quote))
+        .toExist()
+        .expect(HtmlLocator.role("button", { name: anchor.quote }))
+        .toExist()
+        .expect(Locator.text("You"))
+        .toExist()
+        .expect(HtmlLocator.role("img", { name: longName }))
+        .toExist()
+        .expect(Locator.text("Homelab Researcher is replying…"))
+        .toExist()
+        .expect(HtmlLocator.role("textbox", { name: "Reply" }))
+        .toExist();
+    }),
+  );
+
+  it.effect("a long quote is cut short in the thread's name, and kept whole on its button", () =>
+    Effect.gen(function* () {
+      const quote = `${"A very long passage about power budgets. ".repeat(12)}End.`;
+
+      const s = yield* openOn("Find a GPU.", {
+        threads: [thread({ anchor: { quote, prefix: "", suffix: "" } })],
+      });
+
+      s.expect(HtmlLocator.role("article", { name: /^Comment on “A very long passage.*…”$/ }))
+        .toExist()
+        .expect(HtmlLocator.role("button", { name: quote }))
+        .toHaveAttribute("title", quote);
+    }),
+  );
+
+  it.effect("a thread whose text is gone stays, and says so", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", { threads: [thread()] });
+
+      s.mounted(AttachMarkdownEditor, EditorReport.PlacedHighlights({ missing: [threadId] }))
+        .expect(Locator.text("The text this comment was on is gone."))
+        .toExist();
+    }),
+  );
+
+  it.effect("Resolve waits for Caw, then the thread moves under Resolved", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", { threads: [thread()] });
+
+      s.click(HtmlLocator.role("button", { name: "Resolve" }))
+        .expect(HtmlLocator.role("button", { name: "Resolving…" }))
+        .toHaveAttribute("aria-disabled", "true")
+        .resolve(ResolveThread, resolvedThread)
+        .loaded("threads", [resolvedThread])
+        .expectMount(editorMount("Find a GPU."))
+        .expect(threadNamed(anchor.quote))
+        .toBeAbsent()
+        .expect(HtmlLocator.role("button", { name: "Resolved (1)" }))
+        .toHaveAttribute("aria-expanded", "false")
+        .childEmit(
+          Collapsible,
+          "resolved-comments",
+          CollapsibleEvents.Toggled({ open: true, reason: "trigger-press" }),
+        )
+        .expect(HtmlLocator.role("button", { name: "Reopen" }))
+        .toExist();
+    }),
+  );
+
+  it.effect("thirty threads all show, each with its own reply field", () =>
+    Effect.gen(function* () {
+      const threads = Array.from({ length: 30 }, (_, index) =>
+        thread({
+          id: ThreadId.make(`thread-${index}`),
+          anchor: { quote: `Quote ${index}`, prefix: "", suffix: "" },
+          comments: [personComment(`Comment ${index}`, `comment-${index}`)],
+        }),
+      );
+
+      const s = yield* openOn("Find a GPU.", { threads });
+
+      s.expect(threadNamed("Quote 0"))
+        .toExist()
+        .expect(threadNamed("Quote 29"))
+        .toExist()
+        .expect(HtmlLocator.role("textbox", { name: "Reply" }))
+        .toHaveCount(30);
+    }),
+  );
+});
+
+describe("a new comment", () => {
+  it.effect("opens on the selected quote, and is sent once it has text", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.");
+
+      s.mounted(AttachMarkdownEditor, EditorReport.RequestedComment({ anchor }))
+        .resolve(HtmlCommand.ScrollIntoView, { found: true })
+        .resolve(HtmlCommand.Focus, { found: true })
+        .expect(HtmlLocator.role("article", { name: "New comment" }))
+        .toExist()
+        .expect(HtmlLocator.role("button", { name: "Comment" }))
+        .toHaveAttribute("aria-disabled", "true")
+        .type(
+          HtmlLocator.role("textbox", { name: "Comment on the selected text" }),
+          "Quiet enough?",
+        )
+        .click(HtmlLocator.role("button", { name: "Comment" }))
+        .expect(Locator.text("Sending…"))
+        .toExist()
+        .resolve(StartThread, thread())
+        .loaded("threads", [thread()])
+        .expectMount(
+          AttachMarkdownEditor({
+            ...editorArgs("Find a GPU."),
+            highlights: [{ id: threadId, anchor, emphasis: "Selected" }],
+          }),
+        )
+        .expect(HtmlLocator.role("article", { name: "New comment" }))
+        .toBeAbsent()
+        .expect(threadNamed(anchor.quote))
+        .toExist();
+    }),
+  );
+
+  it.effect("a comment that was not sent says so and keeps its text", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.");
+
+      s.mounted(AttachMarkdownEditor, EditorReport.RequestedComment({ anchor }))
+        .resolve(HtmlCommand.ScrollIntoView, { found: true })
+        .resolve(HtmlCommand.Focus, { found: true })
+        .type(
+          HtmlLocator.role("textbox", { name: "Comment on the selected text" }),
+          "Quiet enough?",
+        )
+        .click(HtmlLocator.role("button", { name: "Comment" }))
+        .fail(StartThread, unavailable)
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/Your comment was not sent/)
+        .expect(HtmlLocator.role("textbox", { name: "Comment on the selected text" }))
+        .toHaveValue("Quiet enough?");
+    }),
+  );
+});

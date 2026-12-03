@@ -4,27 +4,29 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "imports": {
+    "#components/*": "./src/components/*.ts",
+    "#domain/*": "./src/domain/*.ts",
+    "#queries/*": "./src/queries/*.ts"
+  },
   "scripts": {
     "build": "vite build"
   },
   "dependencies": {
     "@caw/plugin-web": "workspace:*",
-    "@effect/platform-browser": "4.1.4",
-    "@foldkit/ui": "0.171.1",
     "@fontsource-variable/hanken-grotesk": "5.3.0",
     "@gloaming/caw-plugin-sdk": "workspace:*",
     "@lingui/core": "6.12.0",
     "@milkdown/crepe": "7.23.1",
     "@milkdown/kit": "7.23.1",
     "@stylexjs/stylex": "0.19.2",
-    "effect": "4.1.4",
-    "foldkit": "0.171.1",
+    "effect": "4.2.0",
     "marked": "18.4.0"
   },
   "devDependencies": {
-    "@effect/vitest": "4.1.4",
-    "@foldkit/devtools": "0.171.1",
-    "@foldkit/vite-plugin": "0.29.1",
+    "@effect/platform-node": "4.2.0",
+    "@effect/ui-devtools": "4.2.0",
+    "@effect/vitest": "4.2.0",
     "@lingui/cli": "6.12.0",
     "@lingui/format-po": "6.12.0",
     "@lingui/vite-plugin": "6.12.0",

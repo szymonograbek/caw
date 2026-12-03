@@ -1,6 +1,5 @@
 import type { I18n, MessageDescriptor } from "@lingui/core";
 
-/** Translates a `msg` descriptor whose message has `{placeholders}`, filling them from `values`. */
 export const translateWith = (
   i18n: I18n,
   descriptor: MessageDescriptor,

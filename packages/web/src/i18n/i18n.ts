@@ -10,5 +10,4 @@ const instances = Record.map(catalogs, (messages, locale) =>
   setupI18n({ locale, messages: { [locale]: messages } }),
 );
 
-/** The `I18n` a view translates with; one per locale, never the global instance. */
 export const i18nFor = (locale: Locale): I18n => instances[locale];

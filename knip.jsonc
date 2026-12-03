@@ -8,9 +8,8 @@
       "ignoreDependencies": ["@effect/language-service"],
     },
     "packages/web": {
-      // @foldkit/vite-plugin imports the DevTools overlay by name in dev, and
       // src/styles.css loads the UI face with a CSS @import, which Knip does not read.
-      "ignoreDependencies": ["@foldkit/devtools", "@fontsource-variable/hanken-grotesk"],
+      "ignoreDependencies": ["@fontsource-variable/hanken-grotesk"],
     },
   },
 }

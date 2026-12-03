@@ -29,7 +29,6 @@
   },
   "devDependencies": {
     "@effect/tsgo": "0.73.2",
-    "@foldkit/oxlint-plugin": "0.15.4",
     "@oxlint/plugins": "1.94.0",
     "@stylexjs/eslint-plugin": "0.19.2",
     "@typeonce/oxlint-plugin-effect-machine": "0.46.0",

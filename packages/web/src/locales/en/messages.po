@@ -3,482 +3,472 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Language: en\n"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
 msgstr "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "{count, plural, one {# part did not show} other {# parts did not show}}"
 msgstr "{count, plural, one {# part did not show} other {# parts did not show}}"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "{name} is on this page"
 msgstr "{name} is on this page"
 
-#: src/features/pages/work-label.ts
+#: src/features/pages/components/workLabel.ts
 msgid "{name} is reading"
 msgstr "{name} is reading"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "{name} is replying…"
 msgstr "{name} is replying…"
 
-#: src/features/chat/view.ts
-#: src/features/pages/work-label.ts
+#: src/features/chat/components/ChatView.ts
+#: src/features/pages/components/workLabel.ts
 msgid "{name} is working"
 msgstr "{name} is working"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 msgstr "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 
-#: src/crew-bar-view.ts
+#: src/features/agents/components/CrewBar.ts
 msgid "{name}, working on {page}"
 msgstr "{name}, working on {page}"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "+{count}"
 msgstr "+{count}"
 
-#: src/features/pages/list/view.ts
+#: src/pages/pages/PagesPage.ts
 msgid "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
 msgstr "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Add a comment"
 msgstr "Add a comment"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Add subpage"
 msgstr "Add subpage"
 
-#: src/view.ts
+#: src/App.ts
 msgid "Agent"
 msgstr "Agent"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Agents on this page"
 msgstr "Agents on this page"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "An agent has its own memory and keeps one continuous chat with you."
 msgstr "An agent has its own memory and keeps one continuous chat with you."
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "Ask {name}"
 msgstr "Ask {name}"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "Ask {name} to build your dashboard"
 msgstr "Ask {name} to build your dashboard"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "Ask {name} to fix it."
 msgstr "Ask {name} to fix it."
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Ask a question or hand me a task. I keep my memory between sessions."
 msgstr "Ask a question or hand me a task. I keep my memory between sessions."
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "Build my dashboard: what my agents are working on, and the pages I am writing."
 msgstr "Build my dashboard: what my agents are working on, and the pages I am writing."
 
-#: src/features/new-agent/view.ts
-#: src/features/pages/comments/view.ts
-#: src/features/pages/new-page/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
+#: src/features/pages/components/CommentsRail.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/crew-bar-view.ts
-#: src/view.ts
+#: src/App.ts
+#: src/features/agents/components/CrewBar.ts
 msgid "Caw"
 msgstr "Caw"
 
-#: src/runtime/api-problem.ts
+#: src/domain/apiProblem.ts
 msgid "Caw answered in a way this app cannot read."
 msgstr "Caw answered in a way this app cannot read."
 
-#: src/view.ts
-msgid "Caw is not answering"
-msgstr "Caw is not answering"
-
-#: src/runtime/api-problem.ts
+#: src/domain/apiProblem.ts
 msgid "Caw is not reachable. Check that the daemon is running."
 msgstr "Caw is not reachable. Check that the daemon is running."
 
-#: src/runtime/api-problem.ts
+#: src/domain/apiProblem.ts
 msgid "Caw refused the request."
 msgstr "Caw refused the request."
 
-#: src/view.ts
+#: src/App.ts
 msgid "Chat with {name}"
 msgstr "Chat with {name}"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Close chat"
 msgstr "Close chat"
 
-#: src/features/pages/comments/view.ts
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/CommentsRail.ts
+#: src/features/pages/components/PageEditor.ts
 msgid "Comment"
 msgstr "Comment"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Comment on “{quote}”"
 msgstr "Comment on “{quote}”"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Comment on the selected text"
 msgstr "Comment on the selected text"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Comments"
 msgstr "Comments"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditor.ts
 msgid "Comments on this page"
 msgstr "Comments on this page"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "Create agent"
 msgstr "Create agent"
 
-#: src/features/pages/new-page/view.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Create page"
 msgstr "Create page"
 
-#: src/features/pages/list/view.ts
+#: src/pages/pages/PagesPage.ts
 msgid "Create your first page"
 msgstr "Create your first page"
 
-#: src/features/new-agent/view.ts
-#: src/features/pages/new-page/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Creating…"
 msgstr "Creating…"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "Description"
 msgstr "Description"
 
-#: src/features/chat/view.ts
-#: src/features/new-agent/view.ts
-#: src/features/pages/new-page/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
+#: src/features/chat/components/ChatView.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Dismiss"
 msgstr "Dismiss"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "e.g. Atlas"
 msgstr "e.g. Atlas"
 
-#: src/features/pages/new-page/view.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "e.g. Homelab PC research"
 msgstr "e.g. Homelab PC research"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "e.g. Plans my week"
 msgstr "e.g. Plans my week"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "e.g. Plans my week and keeps my notes in order"
 msgstr "e.g. Plans my week and keeps my notes in order"
 
-#: src/view.ts
+#: src/pages/NotFoundPage.ts
 msgid "Go home"
 msgstr "Go home"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Hi, I'm {name}."
 msgstr "Hi, I'm {name}."
 
-#: src/crew-bar-view.ts
-#: src/home-view.ts
+#: src/features/agents/components/CrewBar.ts
+#: src/pages/HomePage.ts
 msgid "Home"
 msgstr "Home"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "How can I help?"
 msgstr "How can I help?"
 
-#: src/features/pages/new-page/view.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Inside"
 msgstr "Inside"
 
-#: src/view.ts
-msgid "Loading"
-msgstr "Loading"
-
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Loading messages"
 msgstr "Loading messages"
 
-#: src/features/pages/list/view.ts
+#: src/pages/pages/PagesPage.ts
 msgid "Loading pages"
 msgstr "Loading pages"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "Loading the dashboard"
 msgstr "Loading the dashboard"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditor.ts
 msgid "Loading the page"
 msgstr "Loading the page"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Message {name}"
 msgstr "Message {name}"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "Name"
 msgstr "Name"
 
-#: src/crew-bar-view.ts
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/CrewBar.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "New agent"
 msgstr "New agent"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "New comment"
 msgstr "New comment"
 
-#: src/features/pages/list/view.ts
-#: src/features/pages/new-page/view.ts
+#: src/features/pages/components/NewPageDialog.ts
+#: src/pages/pages/PagesPage.ts
 msgid "New page"
 msgstr "New page"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "New session"
 msgstr "New session"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Not saved"
 msgstr "Not saved"
 
-#: src/features/pages/new-page/view.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Nothing, a top-level page"
 msgstr "Nothing, a top-level page"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Open full chat"
 msgstr "Open full chat"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
 msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
 msgstr "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
 
-#: src/features/pages/editor/view.ts
-#: src/view.ts
+#: src/features/pages/components/PageEditorSections.ts
+#: src/pages/pages/PagePage.ts
 msgid "Page"
 msgstr "Page"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditor.ts
 msgid "Page content"
 msgstr "Page content"
 
-#: src/crew-bar-view.ts
-#: src/features/pages/list/view.ts
-#: src/view.ts
+#: src/features/agents/components/CrewBar.ts
+#: src/pages/pages/PagesPage.ts
 msgid "Pages"
 msgstr "Pages"
 
-#: src/features/new-agent/view.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "Purpose"
 msgstr "Purpose"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Reopen"
 msgstr "Reopen"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Reopening…"
 msgstr "Reopening…"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Reply"
 msgstr "Reply"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Resolve"
 msgstr "Resolve"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Resolved ({count})"
 msgstr "Resolved ({count})"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Resolving…"
 msgstr "Resolving…"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Save again"
 msgstr "Save again"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Saved"
 msgstr "Saved"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Saving…"
 msgstr "Saving…"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Select text in the page and choose Comment to ask an agent about it."
 msgstr "Select text in the page and choose Comment to ask an agent about it."
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Send"
 msgstr "Send"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Send again"
 msgstr "Send again"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Send reply"
 msgstr "Send reply"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Sending…"
 msgstr "Sending…"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Stop"
 msgstr "Stop"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Subpages"
 msgstr "Subpages"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "That did not go through. {reason}"
 msgstr "That did not go through. {reason}"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "That did not work. {reason}"
 msgstr "That did not work. {reason}"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "The comments did not load. {reason}"
 msgstr "The comments did not load. {reason}"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "The dashboard did not come out right"
 msgstr "The dashboard did not come out right"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "The dashboard did not load"
 msgstr "The dashboard did not load"
 
-#: src/view.ts
+#: src/pages/NotFoundPage.ts
 msgid "The link may be old, or what it pointed to was removed."
 msgstr "The link may be old, or what it pointed to was removed."
 
-#: src/features/pages/list/view.ts
+#: src/pages/pages/PagesPage.ts
 msgid "The pages did not load"
 msgstr "The pages did not load"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "The text this comment was on is gone."
 msgstr "The text this comment was on is gone."
 
-#: src/runtime/api-problem.ts
+#: src/domain/apiProblem.ts
 msgid "This agent does not exist."
 msgstr "This agent does not exist."
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "This chat did not open"
 msgstr "This chat did not open"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "This page did not open"
 msgstr "This page did not open"
 
-#: src/view.ts
+#: src/pages/NotFoundPage.ts
 msgid "This page does not exist"
 msgstr "This page does not exist"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "This page does not exist. It may have been moved or removed."
 msgstr "This page does not exist. It may have been moved or removed."
 
-#: src/features/pages/new-page/view.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Title"
 msgstr "Title"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Tools used in this turn"
 msgstr "Tools used in this turn"
 
-#: src/features/chat/view.ts
-#: src/features/dashboard/view.ts
-#: src/features/pages/comments/view.ts
-#: src/features/pages/editor/view.ts
-#: src/features/pages/list/view.ts
-#: src/view.ts
+#: src/features/chat/components/ChatView.ts
+#: src/features/dashboard/components/Dashboard.ts
+#: src/features/pages/components/CommentsRail.ts
+#: src/features/pages/components/PageEditorSections.ts
+#: src/pages/pages/PagesPage.ts
 msgid "Try again"
 msgstr "Try again"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Unsaved changes"
 msgstr "Unsaved changes"
 
-#: src/features/dashboard/view.ts
+#: src/features/dashboard/components/Dashboard.ts
 msgid "What went wrong"
 msgstr "What went wrong"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Where this page sits"
 msgstr "Where this page sits"
 
-#: src/crew-bar-view.ts
+#: src/features/agents/components/CrewBar.ts
 msgid "Workspace"
 msgstr "Workspace"
 
-#: src/features/pages/list/view.ts
+#: src/pages/pages/PagesPage.ts
 msgid "Write down what you need"
 msgstr "Write down what you need"
 
-#: src/features/pages/new-page/view.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Write what you need on it. An agent picks it up when you pause."
 msgstr "Write what you need on it. An agent picks it up when you pause."
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditor.ts
 msgid "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
 msgstr "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
 
-#: src/features/chat/view.ts
-#: src/features/pages/comments/view.ts
+#: src/features/chat/components/ChatView.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "You"
 msgstr "You"
 
-#: src/crew-bar-view.ts
+#: src/features/agents/components/CrewBar.ts
 msgid "Your agents"
 msgstr "Your agents"
 
-#: src/crew-bar-view.ts
+#: src/features/agents/components/CrewBar.ts
 msgid "Your agents did not load. {reason} Try again"
 msgstr "Your agents did not load. {reason} Try again"
 
-#: src/features/pages/editor/view.ts
+#: src/features/pages/components/PageEditorSections.ts
 msgid "Your changes are not saved yet. {reason}"
 msgstr "Your changes are not saved yet. {reason}"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Your comment was not sent. {reason}"
 msgstr "Your comment was not sent. {reason}"
 
-#: src/features/chat/view.ts
+#: src/features/chat/components/ChatView.ts
 msgid "Your message was not sent. {reason}"
 msgstr "Your message was not sent. {reason}"
 
-#: src/features/pages/comments/view.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "Your reply was not sent. {reason}"
 msgstr "Your reply was not sent. {reason}"

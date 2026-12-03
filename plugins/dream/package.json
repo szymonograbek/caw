@@ -9,11 +9,11 @@
   },
   "dependencies": {
     "@gloaming/caw-plugin-sdk": "workspace:*",
-    "effect": "4.1.4"
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "@effect/sql-sqlite-bun": "4.1.4",
-    "@effect/vitest": "4.1.4"
+    "@effect/sql-sqlite-bun": "4.2.0",
+    "@effect/vitest": "4.2.0"
   },
   "caw": {
     "name": "dream",

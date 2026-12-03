@@ -39,8 +39,15 @@
           "effect/Path",
           "effect/Stdio",
           "effect/Terminal",
-          "effect/process"
-        ]
+          "effect/process",
+          "effect/reactivity",
+          "effect/ui",
+          "effect/ui/html",
+          "effect/ui/kit",
+          "effect/ui/testing",
+          "effect/ui/html/testing"
+        ],
+        "allowedExperimentalApis": ["@effect/ui-devtools/node/DevToolsVite#plugin"]
       }
     ]
   }

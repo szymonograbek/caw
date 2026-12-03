@@ -11,18 +11,16 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | Package                                           | Version    | Where                                                                              |
 | ------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------- |
 | Bun (runtime, package manager)                    | 1.4.4      | `packageManager`, `engines`                                                        |
-| `effect`                                          | 4.1.4      | every package                                                                      |
-| `@effect/platform-bun`                            | 4.1.4      | core, cli                                                                          |
-| `@effect/sql-sqlite-bun`                          | 4.1.4      | core                                                                               |
-| `@effect/vitest`                                  | 4.1.4      | core, web (dev)                                                                    |
+| `effect`                                          | 4.2.0      | every package                                                                      |
+| `@effect/platform-bun`                            | 4.2.0      | core, cli                                                                          |
+| `@effect/sql-sqlite-bun`                          | 4.2.0      | core                                                                               |
+| `@effect/vitest`                                  | 4.2.0      | core, web (dev)                                                                    |
 | `drizzle-orm` (`drizzle-orm/effect-sqlite-bun`)   | 1.0.0-rc.5 | core                                                                               |
 | `@typeonce/effect-machine`                        | 0.46.0     | core                                                                               |
 | `@anthropic-ai/claude-agent-sdk`                  | 0.3.329    | plugins/claude                                                                     |
 | `discord.js`                                      | 14.28.1    | plugins/discord                                                                    |
-| `foldkit`, `@foldkit/ui`, `@foldkit/devtools`     | 0.171.1    | packages/web                                                                       |
-| `@foldkit/vite-plugin`                            | 0.29.1     | packages/web (dev)                                                                 |
-| `@foldkit/oxlint-plugin`                          | 0.15.4     | root (dev)                                                                         |
-| `@effect/platform-browser`                        | 4.1.4      | packages/web; a peer of `foldkit`                                                  |
+| `@effect/ui-devtools`                             | 4.2.0      | packages/web (dev); the dev overlay and its MCP server, in `vite dev` only         |
+| `@effect/platform-node`                           | 4.2.0      | packages/web (dev); a peer of `@effect/ui-devtools`                                |
 | `@stylexjs/stylex`, `@stylexjs/unplugin`          | 0.19.2     | packages/web; `@stylexjs/eslint-plugin` 0.19.2 at root (dev)                       |
 | `@lingui/core`, `cli`, `format-po`, `vite-plugin` | 6.12.0     | packages/web; `eslint-plugin-lingui` 0.16.0 at root (dev)                          |
 | `marked`                                          | 18.4.0     | packages/web; its lexer only, for agent replies                                    |
@@ -31,7 +29,7 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | `zod`                                             | 4.6.7      | plugins/web; the props of the Dashboard's OpenUI component library                 |
 | `@fontsource-variable/hanken-grotesk`             | 5.3.0      | packages/web; the UI face, `@import`ed by `src/styles.css`                         |
 | `vite`                                            | 8.4.1      | packages/web (dev)                                                                 |
-| `happy-dom`                                       | 21.0.4     | packages/web (dev)                                                                 |
+| `happy-dom`                                       | 21.0.4     | packages/web (dev); the DOM for the Page editor's Milkdown tests only              |
 | `typescript`                                      | 7.0.2      | root (dev)                                                                         |
 | `@effect/tsgo`                                    | 0.73.2     | root (dev); supports TS 7.0.2, oxlint 1.91–1.94, oxlint-tsgolint 7.0.2005–7.0.2007 |
 | `oxlint`, `@oxlint/plugins`                       | 1.94.0     | root (dev)                                                                         |
@@ -48,19 +46,20 @@ Prerelease: `drizzle-orm` 1.0.0-rc.5, pinned exactly. No patched packages beyond
 Deviations from the kickoff guides:
 
 - **Tests run on two runtimes.** `bun run test` runs the `caw` Vitest project under Bun (`bun --bun vitest`) with `pool: "threads"`, because `bun:sqlite` exists only under Bun and Vitest's default `forks` pool crashes there (`child.channel.unref is not a function`). It then runs the `oxlint` project (the vendored lint-rule tests) under Node, because oxlint's `RuleTester` refuses non-Node runtimes. `packages/core/src/sqlite.test.ts` proves Drizzle over `@effect/sql-sqlite-bun` runs in tests.
-- **One UI, `packages/web`**, a Foldkit app with StyleX and Lingui, in English only. It has no backend of its own: the Vite dev and preview servers proxy `/api/*` to the running daemon's web Channel and add its bearer token (`packages/web/dev/api-proxy.ts`), so the token never reaches the browser. The proxy forwards only requests with `Sec-Fetch-Site: same-origin` and answers 403 to the rest. `scripts/dev-web.sh` reads the Channel's URL and token from `caw web`. Skipped: TanStack, React, Playwright, the `react` and `jsx-a11y` lint rules, and ai-automation's React and UI-folder rules.
-- **Web layout.** The root program is split over `src/{model,message,command,update,view,sidebar-view,subscription}.ts` instead of one `src/main.ts`, which would pass 300 lines. Foldkit's `no-child-message-construction-in-root` rule treats only a top-level `message.ts` or `main.ts` as the root's Message, so the files sit in `src/` itself. Features keep `model.ts`, `message.ts`, `command.ts`, `update.ts` and `view.ts` beside each other. `src/runtime/caw-api.ts` is the one Api service, provided as the application's `resources`.
-- **Web tests run under Node** in the `web` Vitest project (happy-dom), outside the `caw` project's Bun run. `vitest/expect-expect` counts Foldkit's `story` and `scene` as assertions.
+- **One UI, `packages/web`**, an Effect UI app (`effect/ui`) with StyleX and Lingui, in English only. It has no backend of its own: the Vite dev and preview servers proxy `/api/*` to the running daemon's web Channel and add its bearer token (`packages/web/dev/api-proxy.ts`), so the token never reaches the browser. The proxy forwards only requests with `Sec-Fetch-Site: same-origin` and answers 403 to the rest. `scripts/dev-web.sh` reads the Channel's URL and token from `caw web`. Skipped: TanStack, React, Playwright, the `react` and `jsx-a11y` lint rules, and ai-automation's React and UI-folder rules.
+- **Web layout.** `src/services/CawApi.ts` is the one Api service over the web Channel, shared by every feature, so it sits outside `features/`. Features keep pure data steps in `features/<feature>/domain/`, and test fakes live in `src/testing/`.
+- **Web tests run under Node** in the `web` Vitest project, outside the `caw` project's Bun run. Stories and Scenes need no DOM; only the Page editor's Milkdown tests opt into happy-dom per file. `vitest/expect-expect` counts the `Story` and `Scene` expectations (`*.expect*`, `*.emitted`, `*.expectExact`) as assertions.
 - **`lingui/no-unlocalized-strings` is off.** It cannot tell copy from StyleX values and attribute strings in `h` builder calls; review copy by hand.
 - **`src/styles.css` holds one rule** (`:root { color-scheme: dark light }`) and the `@import` of the UI face. Vite 8 drops an empty stylesheet, and StyleX then has no CSS asset to append to, so the built page would load unstyled.
-- **The Page editor imports Crepe's stylesheets**, a framework boundary: `src/ui/page-editor/crepe-theme.css` `@import`s them into the `crepe` cascade layer, which `src/styles.css` declares before StyleX's layers, so StyleX classes override them. The editor's host maps Crepe's `--crepe-*` custom properties to the tokens.
-- **View inputs carry the locale, not an `I18n`.** Foldkit refuses functions nested inside `h.submodel` `viewInputs`, so each Submodel view calls `i18nFor(locale)`.
+- **The Page editor imports Crepe's stylesheets**, a framework boundary: `src/components/pageEditor/crepeTheme.css` `@import`s them into the `crepe` cascade layer, which `src/styles.css` declares before StyleX's layers, so StyleX classes override them. The editor's host maps Crepe's `--crepe-*` custom properties to the tokens.
+- **Components take the locale, not an `I18n`.** Props are Schemas, and an `I18n` is not encodable, so App passes `locale` and each component calls `i18nFor(locale)`.
+- **Effect UI ships no lint plugin,** so the Foldkit rules are gone with nothing in their place. Files in `packages/web/src` are PascalCase (components) or camelCase (other modules); the rest of the repo stays kebab-case.
+- **The page editor hands its element to Milkdown Crepe through `Mount.makeStream`,** which opens Crepe with `Effect.acquireRelease` and loads it on first use.
 - `effect/encoding` is in `allowedUnstableApis`: the live stream decodes Server-Sent Events with its `Sse` module.
 - **No OpenTelemetry.** The spec says logs are structured JSON in `~/.caw/logs/caw.log` with no telemetry, so there is no OTLP exporter and the Observability rules below say so.
 - **No backend, Alchemy or cloud**, so no `@alchemy.run/*`. There are no GitHub workflows yet (release-please, CI, PR-title check).
 - `@effect/language-service` is in the root Knip `ignoreDependencies`, since `@effect/tsgo` serves the tsconfig plugin under that name. `allowedUnstableApis` lists `@effect/vitest`, `@effect/platform-bun` and `@effect/sql-sqlite-bun`.
 - Knip `ignoreDependencies` per package are temporary: the placeholders do not import their package's dependencies yet. Delete each entry once code imports that dependency.
-- `@foldkit/devtools` is in the `packages/web` Knip `ignoreDependencies`, since `@foldkit/vite-plugin` imports it by name in dev.
 - `docs/spec.md` is excluded from Oxfmt, so the spec keeps its authored table layout.
 - `no-sql-type-parameter` is not enabled yet: enable it with the first SQL layer.
 
@@ -104,7 +103,7 @@ Deviations from the kickoff guides:
 
 ## Structure
 
-- Organize by feature: `features/<feature>/{domain,services,machines,components}`. Code that is shared and generic goes in a top-level `ui/` or `shared/`. A feature uses another feature only through that feature's service contract.
+- Organize by feature: `features/<feature>/{domain,services,machines,components}`. Code that is shared and generic goes in a top-level `components/` (UI) or `shared/`. A feature uses another feature only through that feature's service contract.
 - Put one concept in each file and give it a specific name. Files named `utils`, `helpers`, or `misc` are not allowed.
 - Write files that read in one pass. Aim for under 200 lines, and split any file that grows past 300 along a real seam. A state machine's states, events, and transitions are one seam and stay together. Move pure data steps to the domain, and give sub-flows their own machine.
 - Every module is owned by the feature that uses it. Extend the existing owner before creating a new file, service, or abstraction.
@@ -115,10 +114,6 @@ Deviations from the kickoff guides:
 - Swap dependencies through injection (test layers, fakes). Module mocking is not allowed, and tests must not assert on internal calls.
 - Start every bug fix with a test that fails on the bug. When existing tests specify the buggy behavior, rewrite them to the correct behavior first and watch them fail.
 - Tests are deterministic. They do not depend on wall-clock time, network, execution order, or shared state.
-- Tests are `it.effect`, `it.layer`, and the property forms `it.prop` and `it.effect.prop` from `@effect/vitest`. Never call `Effect.run*` or `ManagedRuntime.make` in a test file.
-- Test `update` with Foldkit stories (`foldkit/story`) and views with scenes (`foldkit/scene`, accessible locators such as `role` and `label`). Neither runs Command effects: a test resolves each Command to the Message it returns.
-- Generate a property's inputs from the domain schemas (`it.prop("...", { order: Order }, ({ order }) => ...)`), so they cover every value the schema allows and nothing it refuses. Constrain the schema, not the test, when generated values are wrong.
-- The Model's invariants (a state it must never reach, data a state always carries) are properties over generated Message sequences folded through `update`, not only the sequences you wrote.
 
 ## Stack changes
 
@@ -135,7 +130,7 @@ Deviations from the kickoff guides:
 
 ## TypeScript stack
 
-The core is Effect v4 on Bun. The web client is Foldkit (Elm-style Model, Message, update and view on Effect) with StyleX, built with Vite. Stateful flows in the daemon use `@typeonce/effect-machine`. SQL is sqlite through Drizzle's `drizzle-orm/effect-sqlite-bun` over `@effect/sql-sqlite-bun`. Tooling is TypeScript 7 with `@effect/tsgo`, Oxlint, Oxfmt, Knip, and Vitest with `@effect/vitest`.
+The core is Effect v4 on Bun. The web client is Effect UI (`effect/ui`: components with a Model, messages, and pure `update` and `view`) with StyleX, built with Vite. Stateful flows in the daemon use `@typeonce/effect-machine`. SQL is sqlite through Drizzle's `drizzle-orm/effect-sqlite-bun` over `@effect/sql-sqlite-bun`. Tooling is TypeScript 7 with `@effect/tsgo`, Oxlint, Oxfmt, Knip, and Vitest with `@effect/vitest`.
 
 ## Effect Best Practices
 
@@ -159,7 +154,7 @@ details when the documentation isn't enough.
 ## Effect
 
 - Business logic lives in `Context.Service` classes. Each one carries a `static readonly layer`, plus a `testLayer` where tests need one. Define methods with `Effect.fn("Service.method")`. Method signatures have no requirements (`R = never`). Dependencies are yielded inside the layer.
-- Provide layers once, at an entry point: the server main, the CLI main, or the atom runtime. Store any parameterized layer in a module-level constant so it is memoized.
+- Provide layers once, at an entry point: the server main, the CLI main, or the UI's mount. In a UI, each component provides the domain Layers its Commands and queries need with `Component.provide`, and the entry module provides only platform Layers (Router, HTTP client, tracing). Store any parameterized layer in a module-level constant so it is memoized.
 - Model data with `Schema.Class`, `Schema.TaggedClass`, and `Schema.Union`. Brand primitives with `Schema.brand`. Decode unknown input with Schema at the boundary.
 - Define errors with `Schema.TaggedError`. Recover with `catchTag` or `catchTags`. Wrap foreign errors in a `Schema.Defect()` field. Use `orDie` only for failures nothing can recover from.
 - Prefer Effect primitives to platform globals:
@@ -190,35 +185,39 @@ Use `@typeonce/effect-machine` for any flow with more than one mode, such as loa
 - Per-owner capabilities, such as navigation or a router, are Effect services provided through the owner's layer. They never go in state data or input, because snapshots must stay encodable.
 - Test machines with `MachineTest`: run event traces, then assert on reached states and invariants.
 
-## Foldkit
+## Effect UI
 
-Every interactive UI is a Foldkit program. Read the vendored `foldkit` skill (`.agents/skills/foldkit/`) before writing one, and https://foldkit.dev/llms.txt (any page as `<url>.md`) for an API it does not cover. Where they disagree with the installed package, the typechecker decides.
+Every interactive UI is built with Effect UI (`effect/ui`, shipped in `effect`). Before writing a component, read its guides in `node_modules/effect/ai-docs/src/90_ui/`: `01_basics/LLMS.md` first, then the guide for the task, and the fixtures its examples import. Read each `effect/ui` module's JSDoc for an API the guides do not cover. Every `effect/ui` module is unstable: where the guides disagree with the installed package, the typechecker decides.
 
-- The `Model` is a Schema; `Message` is a `defineMessageUnion`; `update(model, message)` is pure and returns `{ model, commands }`; `view(model, h)` is pure and builds HTML with the `h` builder. Nothing else holds state.
-- Messages are facts that happened, verb first in the past tense: `ClickedSave`, `ChangedTitle`, `SucceededLoadEntries`, `FailedLoadEntries`. Never setters (`SetLoading`) and never `NoOp`. A payload carries only what the Model cannot already tell.
-- `update` and `view` never read the clock or randomness and never call services. Side effects are Commands (`Command.define` with the Messages they can return), live inputs are Subscriptions derived from the Model, and both get time, randomness and services inside their Effect.
-- Services a Command or Subscription needs (the Api client, a storage service) come from the application's `resources` Layer, built once. Commands that need a missing service fail to typecheck.
+- A component is `Html.component({ name, props, model, message, events, queries })` with Schemas, finished by `.make({ init, update, view, subscriptions, head })`. `init`, `update` and `view` are pure. `update` has one handler per message tag, returning `$.evolve(...)`, `.run(Command)` and `.emit(Event)`.
+- Messages are facts that happened, verb first in the past tense: `ClickedSave`, `UpdatedTitle`, `SucceededRenameEntry`, `FailedRenameEntry`. Never setters (`SetLoading`), imperatives (`Save`) or `NoOp`: a Command with nothing to report has no `success`, or is piped through `Command.asNoop`. Events tell the parent what happened (`Renamed`) or ask it for a new prop value (`RequestedClose`). Follow `01_basics/20_naming.ts` for every other name.
+- `update` and `view` never read the clock or randomness and never call services. I/O is a `Command.Service` named for what its body does (`RenameEntry`), defined in the file of the component that runs it, whose layer captures the services it needs and returns the component's own messages, typed failures included. Live inputs are `subscriptions`, derived from the Model.
+- Data the server owns is a query in the component's `queries`, never copied into the Model. The runtime fetches, caches and shares it; the view reads `h.queries.<name>`.
+- The component file exports the bare component as `<Name>NoDeps` for Stories and Scenes and the provided one as `<Name>`, which parents and entries use. A component that needs no domain Layers has only the plain name.
 
 ### The Model is a statechart
 
-- Modes are states, never boolean flags: a Model field is a tagged union (`Loading | Loaded { entries } | Failed { error }`), not `isLoading` plus `entries?` plus `error?`.
-- A flat union of sibling states is the default to push past. Its signs: the same Message handled the same way in several states (`ClickedCancel`, `ClickedClose`), the same field copied into several states, or a state name that joins two modes (`EditingWhileSaving`). Each sign means a missing parent: `Open { document, mode: Viewing | Editing | Saving }` owns `document` and its close handling once. Put data on the lowest state that owns it.
-- Modes that change independently, such as a connection status beside an editor, are separate fields. Async work belongs to the state that needs it: a Command starts when `update` enters the state, and a Subscription runs while the Model is in it, so leaving the state ends it.
-- A part with its own states and Messages (a dialog, a form, a picker) is a Submodel: its own `Model`, `Message`, `update` and `view`, embedded by the parent through a `Got<Name>Message` envelope and `Update.foldChild`. A child talks upward only through its `OutMessage`. Use `@foldkit/ui` Submodels for dialogs, menus, listboxes, comboboxes, tabs and toasts instead of building their keyboard and focus handling.
+- Each value has one owner: a controlled prop, the component's Model, a query, or a shared owner (`05_state`). The Model holds only interaction state the component owns.
+- Modes are states, never boolean flags: a Model field is a tagged union (`Viewing | Editing { draft } | Saving { draft }`), not `isEditing` plus `draft?` plus `isSaving`.
+- A flat union of sibling states is the default to push past. Its signs: the same message handled the same way in several states, the same field copied into several states, or a state name that joins two modes (`EditingWhileSaving`). Each sign means a missing parent: `Open { document, mode: Viewing | Editing | Saving }` owns `document` and its close handling once. Put data on the lowest state that owns it.
+- Modes that change independently are separate fields. Async work belongs to the state that needs it: a Command starts when `update` enters the state, and a subscription runs while the Model is in it, so leaving the state ends it.
+- A part with its own states and messages (a dialog, a form, a picker) is a child component. The parent sees only its events, mapped to the parent's own messages (`PickedColorSelect`), never its messages. Restart a child by changing its key. Build dialogs, menus, selects, comboboxes, tabs, fields and toasts from `effect/ui/kit` instead of writing their keyboard and focus handling.
 
 ### Views
 
-- Views only render. Compute view data in plain functions over the Model, so the view maps values to elements. Branch on the Model with `Match` or the union's own `match`.
-- There are two kinds of view function:
-  - **Primitives** (`src/ui/`) are general-purpose. They import nothing from features, services, the router, or any data or API library. Their arguments describe the UI (`label`, `items: ReadonlyArray<{ id: string; label: string }>`, the Message to send on select), never API response shapes. Only primitives render native interactive elements (`button`, `input`, `a`, ...), through `@foldkit/ui`'s accessible helpers where one exists.
-  - **Feature views** (`src/features/<feature>/view.ts`) map one feature's Model to primitives. A feature view that needs new visuals gets them from a new or extended primitive.
+- Views only render. Compute view data in plain functions over the Model and props, so the view maps values to elements. Branch with `Match`, the union's own `match`, or a route union's `match`.
+- There are three kinds of view code:
+  - **Shared view functions** (`src/components/`) are plain functions of `h` (`<M>(h: Html.H<M>, options) => ...`) or small components, general-purpose and styled once. They import nothing from features, pages, queries or services. Their arguments describe the UI (`label`, `items: ReadonlyArray<{ id: string; label: string }>`, the message to send on select), never API response shapes. Kit components are styled only here, so features never repeat their markup.
+  - **Feature components** (`src/features/<feature>/components/`) render one feature's state through shared view functions. A feature component that needs new visuals gets them from a new or extended shared view function.
+  - **Pages** (`src/pages/`) are one component per route, composing feature components. Nothing imports a page except `App.ts`.
 
 ## URL state
 
-- Routes are Foldkit route parsers (`Route.literal`, `Route.int`, `Route.schemaSegment` for branded ids, `Route.query(Schema.Struct({ ... }))`), combined into one `defineRouteUnion` with a `NotFound` fallback. One definition parses a URL and builds it: links use the route (`entryRoute({ entryId })`), never a hand-written path.
-- Path segments name the page's resource. Query params hold only the filters, sort, page and tab that shape what it shows, each with a default (`Schema.withDecodingDefaultKey`) or optional. A default that needs the clock, such as the current month, stays optional and `update` replaces the URL with the resolved value.
-- The URL is the single source of truth for that state. The current route lives in the Model only as parsed from the URL, and changes only through `ChangedUrl`. Navigation is a Command (`Navigation.pushUrl`, `replaceUrl`). `init` receives the first URL and starts the same route Commands `ChangedUrl` does.
-- Sheets, dialogs, menus, pickers and wizard steps are states of the page's Model, never query params. Opening one adds no history entry. When a view deserves a link, make it a route (`/entries/:entryId`).
+- Routes are one `Route.union` in `src/routes.ts`, with `Route.make` per page, Schemas for `params` and `search`, and a `/*` catch-all last. One definition parses a URL and prints it: links use `AppRoute.<Page>.href(...)`, never a hand-written path. Plain anchors are enough: the browser Router intercepts URLs the routes parse.
+- Path segments name the page's resource. Search params hold only the filters, sort, page and tab that shape what it shows, each with a default (`Schema.withDecodingDefaultKey`) or optional. A default that needs the clock, such as the current month, stays optional and the page replaces the URL with the resolved value.
+- The URL is the single source of truth for that state. The root's Model holds the route as parsed, updated only by `Router.subscription`'s message (`ChangedRoute`). A page that uses search state takes its whole route as props and writes it with `Router.patchSearch`; no Model holds a copy. Navigation is a Command (`Router.navigable(AppRoute).<Page>.push()`).
+- Key each page by `AppRoute.printPath(route)`, so a new path mounts a fresh page and a search change updates it in place.
+- Sheets, dialogs, menus, pickers and wizard steps are states of the page's Model, never search params. Opening one adds no history entry. When a view deserves a link, make it a route (`/entries/:entryId`). Keep secrets and in-flight state out of what Back and forward restore (`restore`).
 - Browser storage is only for device preferences such as theme, and only behind an Effect service. Ephemeral interaction state, such as an in-progress draft, lives in the Model.
 
 ## Copy and locales
@@ -226,17 +225,46 @@ Every interactive UI is a Foldkit program. Read the vendored `foldkit` skill (`.
 - All user-visible text goes through Lingui: `msg` descriptors, translated in views with the active locale's `I18n` (`i18n._(descriptor)`). Never hard-code copy, and never use the global `i18n` instance.
 - `update`, Commands and services never produce translated strings. They return domain values or `msg` descriptors, and views translate them.
 - Format numbers, currencies and dates with the active locale (`i18n.number`, `i18n.date`, or `Intl` with `i18n.locale`). Never hard-code a locale.
-- Locales are listed only in `src/i18n/locales.ts`. The active locale comes from the URL's optional locale segment, and the Model holds it as parsed. After changing copy, run `i18n:extract` and commit `src/locales/`.
+- Locales are listed only in `src/i18n/locales.ts`. The active locale comes from the URL's locale prefix, and reaches components as a prop from the root. After changing copy, run `i18n:extract` and commit `src/locales/`.
 
 ## Styling and design system
 
-- StyleX is the only way to style. Views apply it with `h.Class(className(styles.x))`, where `className` is the one helper in `src/ui/` that returns `stylex.props(...).className`. Inline `h.Style`, CSS files with rules, and utility-class frameworks are not allowed.
-- Tokens live in `src/ui/tokens.stylex.ts`, defined with `stylex.defineVars`: color, space, size, radius, font, shadow, motion. Colors switch between dark and light with `light-dark()` inside the color tokens, which needs `packages/web/.browserslistrc`. Every raw value lives in a token file, and all other styles reference tokens. A value that changes at runtime is a variant chosen from the Model, never a computed style.
-- A primitive takes an extra style argument for layout overrides once a parent needs one.
+- StyleX is the only way to style. Views apply it with `.class(className(styles.x))`, where `className` is the one helper in `src/components/` that returns `stylex.props(...).className`. Inline `.style`, CSS files with rules, and utility-class frameworks are not allowed.
+- Tokens live in `src/components/tokens.stylex.ts`, defined with `stylex.defineVars`: color, space, size, radius, font, shadow, motion. Colors switch between dark and light with `light-dark()` inside the color tokens, which needs `packages/web/.browserslistrc`. Every raw value lives in a token file, and all other styles reference tokens. A value that changes at runtime is a variant chosen from the Model or props, never a computed style.
+- A shared view function takes an extra style argument for layout overrides once a caller needs one.
+
+## Tests
+
+- Tests are `it.effect`, `it.layer`, and the property forms `it.prop` and `it.effect.prop` from `@effect/vitest`. Never call `Effect.run*` or `ManagedRuntime.make` in a test file.
+- Test `update` with a `Story` and what the user sees with an `HtmlScene` (`effect/ui/testing`, `effect/ui/html/testing`), locating elements by role and accessible name. Neither runs effects: the test resolves each Command and loads each query result. Test a `Command.Service` body through its layer over a fake service. Write a few `HtmlPlay`s on `TestHost` for flows that need real Commands over test Layers. Follow `10_testing/LLMS.md`.
+- Generate a property's inputs from the domain schemas (`it.prop("...", { order: Order }, ({ order }) => ...)`), so they cover every value the schema allows and nothing it refuses. Constrain the schema, not the test, when generated values are wrong.
+- A component's invariants (a state it must never reach, data a state always carries) are checked with `Story.explore` across every order of messages and Command results, or `Story.check` when the state space is too large to search, not only the orders you wrote.
 
 ## Layout
 
+This layout is `packages/web/src/`. Domain types come from `@caw/plugin-web` and `@gloaming/caw-plugin-sdk`; `domain/` holds only the web client's own schemas and pure functions.
+
+```text
+src/
+  main.ts               the entry module: mounts App with platform Layers only
+  App.ts                the root component: route, locale, head, crew bar, chat sheet, dialogs, page switch
+  routes.ts             the Route.union, apart from App.ts so pages can link
+  domain/               the web client's own schemas and pure functions
+  services/CawApi.ts    the one Api service over the web Channel
+  queries/              one query per file, read by pages and components
+  features/<feature>/
+    domain/             the feature's pure data steps
+    components/         the feature's components and the Commands each runs
+  components/           tokens, the StyleX className helper, shared view functions
+  pages/                one component per route, folders mirroring the URL
+  i18n/                 locale list and per-locale I18n instances
+  locales/<locale>/     Lingui PO catalogs (extracted, then translated)
+  testing/              fixtures and fake Api answers for tests
+```
+
+- Import `domain/`, `queries/` and `components/` through subpath imports (`#domain/*`, `#queries/*`, `#components/*` in `package.json` `imports`); every other import is relative, with its `.ts` extension.
+- Dependency direction: `domain` imports only packages. `queries` import `domain` and services. Features import `domain`, `queries` and `components`. Pages import features, components and queries.
+- Component files are PascalCase and named after the component (`EntryEditor.ts`); other modules are camelCase.
 - Do not create barrel files or modules that only re-export. Import from the module that owns the code.
-- Put each test beside its module as `*.test.ts`; web `update` tests are `*.story.test.ts` and view tests `*.scene.test.ts`.
-- In `packages/web/src/`, primitives live in `ui/`, features in `features/<feature>/`, the route union in `route.ts`, locales in `i18n/` and the PO catalogs in `locales/`.
+- Put each test beside its module as `*.test.ts`; `update` tests are `<Component>.story.test.ts` and view tests `<Component>.scene.test.ts`.
 - When Knip reports unused files, exports, or dependencies, delete them. Ignore an entry only if a framework loads it in a way Knip cannot see.
