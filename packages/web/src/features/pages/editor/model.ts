@@ -1,4 +1,4 @@
-import { PageId, PageWork } from "@caw/plugin-web/page";
+import { PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
 import { Schema } from "effect";
 import { defineTaggedUnion } from "foldkit/schema";
 import { ApiProblem } from "../../../runtime/api-problem.ts";
@@ -28,6 +28,8 @@ export const Document = Schema.Struct({
   title: Schema.String,
   parentId: Schema.Option(PageId),
   work: PageWork,
+  /** Agents looking at the Page now, in the order they arrived. */
+  present: Schema.Array(PresentAgent),
   draft: Draft,
 });
 

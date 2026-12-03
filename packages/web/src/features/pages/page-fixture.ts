@@ -47,6 +47,7 @@ export const openPage = (draft: Draft): Model => ({
       title: "Homelab PC research",
       parentId: Option.none(),
       work: PageWork.cases.Idle.make({}),
+      present: [],
       draft,
     },
   }),

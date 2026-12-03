@@ -1,4 +1,4 @@
-import { Page, PageId, PageWork } from "@caw/plugin-web/page";
+import { Page, PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
 import { Schema } from "effect";
 import { Command } from "foldkit";
 import { defineMessageUnion } from "foldkit/message";
@@ -20,6 +20,7 @@ export const Message = defineMessageUnion({
   /** Caw said the Page's content changed, by an Agent or by a save. */
   ChangedPage: {},
   ChangedWork: { work: PageWork },
+  ChangedPresence: { present: Schema.Array(PresentAgent) },
 });
 
 export type Message = typeof Message.Type;

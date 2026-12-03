@@ -1,7 +1,8 @@
-import type { PageId, PageWork } from "@caw/plugin-web/page";
+import type { PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
+import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { Option, String } from "effect";
+import { Array, Option, String } from "effect";
 import { Submodel } from "foldkit";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { i18nFor } from "../../../i18n/i18n.ts";
@@ -9,6 +10,8 @@ import type { Locale } from "../../../i18n/locales.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { pageRouter } from "../../../route.ts";
 import { problemCopy } from "../../../runtime/api-problem.ts";
+import type { AvatarItem } from "../../../ui/avatar.ts";
+import { avatarStack } from "../../../ui/avatar.ts";
 import { boardSection } from "../../../ui/board.ts";
 import { breadcrumb } from "../../../ui/breadcrumb.ts";
 import { button, iconButton } from "../../../ui/button.ts";
@@ -49,9 +52,19 @@ const copy = {
   notSaved: msg`Not saved`,
   saveFailed: msg({ message: "Your changes are not saved yet. {reason}" }),
   retrySave: msg`Save again`,
+  present: msg`Agents on this page`,
+  presentAgent: msg({ message: "{name} is on this page" }),
+  presentMore: msg({
+    message:
+      "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}",
+  }),
+  presentMoreCount: msg({ message: "+{count}" }),
   subpages: msg`Subpages`,
   addSubpage: msg`Add subpage`,
 };
+
+/** The ground of an Agent's crow, as the sidebar shows it. */
+type AgentGround = Readonly<{ agentId: AgentId; ground: CrowGround }>;
 
 /** A Page shown around the editor, as the parent lists it. */
 type PageLinkInput = Readonly<{ id: PageId; title: string; work: PageWork }>;
@@ -60,12 +73,14 @@ type PageLinkInput = Readonly<{ id: PageId; title: string; work: PageWork }>;
  * View inputs reach the runtime as data, so the view looks up its `I18n` from
  * the locale itself. `listedTitle` is the title the Pages list holds, shown
  * while the Page loads, or empty while there is none. `agents` are the ones
- * the editor suggests when the person types `@`.
+ * the editor suggests when the person types `@`; `grounds` give each Agent
+ * the crow the sidebar shows it with.
  */
 export type ViewInputs = Readonly<{
   locale: Locale;
   mainAgentName: string;
   agents: ReadonlyArray<MentionAgent>;
+  grounds: ReadonlyArray<AgentGround>;
   listedTitle: string;
   ancestors: ReadonlyArray<PageLinkInput>;
   subpages: ReadonlyArray<PageLinkInput>;
@@ -74,8 +89,49 @@ export type ViewInputs = Readonly<{
 
 type Context = ViewInputs & Readonly<{ i18n: I18n }>;
 
+/** An Agent's avatar, named by `label`, on the ground the sidebar shows it with. */
+const agentAvatarItem = (
+  agentId: AgentId,
+  label: string,
+  grounds: ReadonlyArray<AgentGround>,
+): AvatarItem => ({
+  id: agentId,
+  label,
+  ground: Array.findFirst(grounds, (entry) => entry.agentId === agentId).pipe(
+    Option.map((entry) => entry.ground),
+    Option.getOrElse((): CrowGround => "Crimson"),
+  ),
+});
+
+const presenceView = (
+  present: ReadonlyArray<PresentAgent>,
+  context: Context,
+  h: HtmlBuilder<Message>,
+) =>
+  avatarStack(
+    {
+      label: context.i18n._(copy.present),
+      items: present.map((agent) =>
+        agentAvatarItem(
+          agent.agentId,
+          translateWith(context.i18n, copy.presentAgent, { name: agent.agentName }),
+          context.grounds,
+        ),
+      ),
+      overflow: (hidden) => ({
+        text: translateWith(context.i18n, copy.presentMoreCount, {
+          count: context.i18n.number(hidden.length),
+        }),
+        label: context.i18n._({ ...copy.presentMore, values: { count: hidden.length } }),
+      }),
+    },
+    h,
+  );
+
+/** The bar over the Page; Agents on it show at its end, beside `maybeStatus`. */
 const header = (
   title: string,
+  present: ReadonlyArray<PresentAgent>,
   maybeStatus: Option.Option<Html>,
   context: Context,
   h: HtmlBuilder<Message>,
@@ -94,7 +150,7 @@ const header = (
       ),
       title,
       maybeStatus: Option.none(),
-      actions: Option.toArray(maybeStatus),
+      actions: [presenceView(present, context, h), ...Option.toArray(maybeStatus)],
     },
     h,
   );
@@ -216,6 +272,7 @@ const openView = (document: Document, context: Context, h: HtmlBuilder<Message>)
     {
       header: header(
         document.title,
+        document.present,
         Option.some(saveStatus(document.draft, context.i18n, h)),
         context,
         h,
@@ -238,7 +295,7 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
     Loading: () =>
       scrollingPage(
         {
-          header: header(fallbackTitle(context), Option.none(), context, h),
+          header: header(fallbackTitle(context), [], Option.none(), context, h),
           content: [
             ...breadcrumbView(context, h),
             pageSkeleton({ label: context.i18n._(copy.loading) }, h),
@@ -249,7 +306,7 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
     Failed: ({ problem }) =>
       scrollingPage(
         {
-          header: header(fallbackTitle(context), Option.none(), context, h),
+          header: header(fallbackTitle(context), [], Option.none(), context, h),
           content: [
             hero(
               {

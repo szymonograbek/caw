@@ -3,9 +3,17 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Language: en\n"
 
+#: src/features/pages/editor/view.ts
+msgid "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
+msgstr "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
+
 #: src/features/dashboard/view.ts
 msgid "{count, plural, one {# part did not show} other {# parts did not show}}"
 msgstr "{count, plural, one {# part did not show} other {# parts did not show}}"
+
+#: src/features/pages/editor/view.ts
+msgid "{name} is on this page"
+msgstr "{name} is on this page"
 
 #: src/features/pages/work-label.ts
 msgid "{name} is reading"
@@ -19,6 +27,10 @@ msgstr "{name} is working"
 #: src/features/dashboard/view.ts
 msgid "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 msgstr "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
+
+#: src/features/pages/editor/view.ts
+msgid "+{count}"
+msgstr "+{count}"
 
 #: src/features/pages/list/view.ts
 msgid "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
@@ -35,6 +47,10 @@ msgstr "Agent"
 #: src/sidebar-view.ts
 msgid "Agents"
 msgstr "Agents"
+
+#: src/features/pages/editor/view.ts
+msgid "Agents on this page"
+msgstr "Agents on this page"
 
 #: src/features/new-agent/view.ts
 msgid "An agent has its own memory and keeps one continuous chat with you."

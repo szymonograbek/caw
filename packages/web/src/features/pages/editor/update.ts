@@ -1,4 +1,4 @@
-import type { Page, PageId, PageWork } from "@caw/plugin-web/page";
+import type { Page, PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
 import type { Update } from "foldkit";
 import { modifyFields } from "foldkit/struct";
 import type { ApiProblem } from "../../../runtime/api-problem.ts";
@@ -26,6 +26,7 @@ const openDocument = (page: Page): Document => ({
   title: page.title,
   parentId: page.parentId,
   work: page.work,
+  present: page.present,
   draft: Draft.Synced({ text: page.content, reload: Refresh.Idle() }),
 });
 
@@ -71,7 +72,11 @@ const reloaded = (pageId: PageId, page: Page) => (document: Document) =>
         ? { model: document }
         : reloadStep(
             pageId,
-            modifyFields(document, { title: () => page.title, work: () => page.work }),
+            modifyFields(document, {
+              title: () => page.title,
+              work: () => page.work,
+              present: () => page.present,
+            }),
             page.content,
             settleRefresh(reload),
           ),
@@ -130,6 +135,7 @@ const saved = (page: Page) => (document: Document) =>
       model: modifyFields(document, {
         title: () => page.title,
         work: () => page.work,
+        present: () => page.present,
         draft: () =>
           draft === sent
             ? Draft.Synced({ text: page.content, reload: Refresh.Idle() })
@@ -186,6 +192,14 @@ export const changedWork =
   (work: PageWork): Update.Step<Model, Message, CawApi> =>
   (model) =>
     inDocument(model, (document) => ({ model: modifyFields(document, { work: () => work }) }));
+
+/** The Agents looking at the Page changed. */
+export const changedPresence =
+  (present: ReadonlyArray<PresentAgent>): Update.Step<Model, Message, CawApi> =>
+  (model) =>
+    inDocument(model, (document) => ({
+      model: modifyFields(document, { present: () => present }),
+    }));
 
 const forThisPage = (model: Model, pageId: PageId, handle: () => Return): Return =>
   pageId === model.pageId ? handle() : { model };
@@ -246,4 +260,5 @@ export const update = (model: Model, message: Message): UpdateReturn =>
     ClickedMenu: () => ({ model, outMessage: OutMessage.RequestedNavigation() }),
     ChangedPage: () => changedPage(model),
     ChangedWork: ({ work }) => changedWork(work)(model),
+    ChangedPresence: ({ present }) => changedPresence(present)(model),
   });

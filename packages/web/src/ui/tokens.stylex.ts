@@ -72,6 +72,11 @@ export const size = stylex.defineVars({
   iconSmall: "16px",
   crowSmall: "28px",
   crowLarge: "72px",
+  /** Agents on a Page: four small crows, each after the first tucked under the one before. */
+  avatarStack: "88px",
+  avatarOverlap: "-8px",
+  liveRing: "1.5px",
+  liveRingInset: "-1.5px",
   control: "36px",
   composerMaxHeight: "40vh",
   composerMinHeight: "24px",
@@ -119,6 +124,8 @@ export const motion = stylex.defineVars({
   /** How long a load may take before its placeholder shows; a local load is usually done well within it. */
   grace: "300ms",
   call: "1.6s",
+  /** One breath of the ring around an Agent that is on a Page. */
+  breathe: "2.4s",
   ease: "cubic-bezier(0.2, 0, 0, 1)",
 });
 

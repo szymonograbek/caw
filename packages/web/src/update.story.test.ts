@@ -86,6 +86,15 @@ const workOf = (app: Model) =>
     }),
   );
 
+const presentOn = (app: Model) =>
+  Option.map(app.maybePage, (editor) =>
+    PageState.match(editor.state, {
+      Loading: () => expect.fail("the Page is still loading"),
+      Failed: () => expect.fail("the Page failed to load"),
+      Open: ({ document }) => document.present,
+    }),
+  );
+
 const emptyConversation = {
   messages: [],
   draft: "",
@@ -167,6 +176,30 @@ describe("the workspace's live stream", () => {
         expect(entriesOf(app.pageList).map((listed) => listed.work)).toEqual([working]);
         expect(workOf(app)).toEqual(Option.some(working));
       }),
+    );
+  });
+
+  test("Agents arriving on the open Page show on it, and those on another Page do not", () => {
+    const here = [{ agentId: shopping.id, agentName: shopping.name }];
+    const elsewhere = [{ agentId: caw.id, agentName: caw.name }];
+
+    story(
+      update,
+      given(onPage(syncedPage("Find a GPU."))),
+      message(
+        received(
+          WorkspaceEvent.cases.ChangedPresence.make({
+            pageId: PageId.make("other"),
+            present: elsewhere,
+          }),
+        ),
+      ),
+      model((app) => expect(presentOn(app)).toEqual(Option.some([]))),
+      message(received(WorkspaceEvent.cases.ChangedPresence.make({ pageId, present: here }))),
+      Command.expectNone(),
+      model((app) => expect(presentOn(app)).toEqual(Option.some(here))),
+      message(received(WorkspaceEvent.cases.ChangedPresence.make({ pageId, present: [] }))),
+      model((app) => expect(presentOn(app)).toEqual(Option.some([]))),
     );
   });
 

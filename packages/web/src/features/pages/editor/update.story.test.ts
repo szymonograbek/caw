@@ -214,6 +214,38 @@ describe("changes from Caw", () => {
   });
 });
 
+const presentOf = (editor: Model) =>
+  PageState.match(editor.state, {
+    Loading: () => expect.fail("still loading"),
+    Failed: () => expect.fail("failed"),
+    Open: ({ document }) => document.present,
+  });
+
+describe("who is on the Page", () => {
+  const present = [{ agentId: shopping.id, agentName: shopping.name }];
+
+  test("the Agents looking at the Page arrive with it, and leave as Caw announces", () => {
+    story(
+      update,
+      given(init(pageId).model),
+      message(Message.SucceededLoadPage({ page: page(request, { present }) })),
+      model((editor) => expect(presentOf(editor)).toEqual(present)),
+      message(Message.ChangedPresence({ present: [] })),
+      model((editor) => expect(presentOf(editor)).toEqual([])),
+    );
+  });
+
+  test("a reload brings who is on the Page now", () => {
+    story(
+      update,
+      given(syncedPage(request)),
+      message(Message.ChangedPage()),
+      Command.resolve(LoadPage, Message.SucceededLoadPage({ page: page(request, { present }) })),
+      model((editor) => expect(presentOf(editor)).toEqual(present)),
+    );
+  });
+});
+
 describe("around the editor", () => {
   test("Add subpage asks the parent for a new Page under this one", () => {
     story(
