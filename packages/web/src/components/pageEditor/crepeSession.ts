@@ -27,7 +27,13 @@ import type { Highlight } from "./highlights.ts";
 import { highlightPlugin, selectedAnchor, showHighlights } from "./highlights.ts";
 import { mentionMenu } from "./mentionMenu.ts";
 import type { MentionAgent } from "./mentions.ts";
-import { focusTitle, leavingTitle, pagePlaceholders, redrawPlaceholders } from "./pageTitle.ts";
+import {
+  bodyBelowTitle,
+  focusTitle,
+  leavingTitle,
+  pagePlaceholders,
+  redrawPlaceholders,
+} from "./pageTitle.ts";
 import type { TextAnchor } from "./textAnchor.ts";
 
 const styles = stylex.create({
@@ -210,6 +216,7 @@ export const openPageEditor = (
     .use(reportChanges)
     .use(pagePlaceholders(() => ({ title: labels.titlePlaceholder, body: labels.placeholder })))
     .use(leavingTitle(config.onLeaveTitle))
+    .use(bodyBelowTitle)
     .use(mentionMenu(config.agents))
     .use(
       highlightPlugin({

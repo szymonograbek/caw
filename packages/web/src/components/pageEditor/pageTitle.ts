@@ -7,7 +7,8 @@ import { $prose } from "@milkdown/kit/utils";
 
 /*
  * A Page's title is its first `# ` heading. These are the editor's parts that know it: the
- * title's placeholder, putting the caret in the title, and telling when the person leaves it.
+ * title's placeholder, putting the caret in the title, reaching the body below it, and telling
+ * when the person leaves it.
  */
 
 export type PlaceholderLabels = Readonly<{ title: string; body: string }>;
@@ -94,6 +95,57 @@ export const focusTitle = (view: EditorView): void => {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, end)));
   view.focus();
 };
+
+/** Whether `view`'s Page is a title and nothing else, so there is no body to move into yet. */
+const isOnlyTitle = (view: EditorView): boolean =>
+  view.state.doc.childCount === 1 && isTitle(view.state.doc.firstChild);
+
+/** Starts the body of a Page that is only its title: an empty paragraph, with the caret in it. */
+const startBody = (view: EditorView): boolean => {
+  const paragraph = view.state.schema.nodes["paragraph"];
+  const title = view.state.doc.firstChild;
+
+  if (paragraph === undefined || title === null) {
+    return false;
+  }
+
+  const transaction = view.state.tr.insert(title.nodeSize, paragraph.create());
+  view.dispatch(
+    transaction.setSelection(TextSelection.create(transaction.doc, title.nodeSize + 1)),
+  );
+
+  return true;
+};
+
+/**
+ * Lets the person reach the body of a Page that is only its title, as they would on a Page
+ * with text below it: ArrowDown on the title's last line, or a click below the title, starts
+ * the body and puts the caret there. Without it both leave the caret in the title.
+ */
+export const bodyBelowTitle = $prose(
+  () =>
+    new Plugin({
+      key: new PluginKey("caw-page-body-below-title"),
+      props: {
+        handleKeyDown: (view, event) =>
+          event.key === "ArrowDown" &&
+          !event.shiftKey &&
+          isOnlyTitle(view) &&
+          view.endOfTextblock("down") &&
+          startBody(view),
+        handleClick: (view, _position, event) => {
+          const title = view.nodeDOM(0);
+
+          return (
+            isOnlyTitle(view) &&
+            title instanceof HTMLElement &&
+            event.clientY > title.getBoundingClientRect().bottom &&
+            startBody(view)
+          );
+        },
+      },
+    }),
+);
 
 /**
  * Calls `onLeave` when the person leaves the title: the selection moves out of it (Enter,

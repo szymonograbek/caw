@@ -6,7 +6,13 @@ import { TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { Effect } from "effect";
 import { describe } from "vitest";
-import { focusTitle, isInTitle, leavingTitle, placeholdersIn } from "./pageTitle.ts";
+import {
+  bodyBelowTitle,
+  focusTitle,
+  isInTitle,
+  leavingTitle,
+  placeholdersIn,
+} from "./pageTitle.ts";
 
 /** An editor on `markdown` that counts how often the person left the title. */
 const opened = (markdown: string) =>
@@ -18,11 +24,13 @@ const opened = (markdown: string) =>
         const root = document.createElement("div");
         document.body.append(root);
         const builder = new CrepeBuilder({ root, defaultValue: markdown });
-        builder.editor.use(
-          leavingTitle(() => {
-            left.count += 1;
-          }),
-        );
+        builder.editor
+          .use(
+            leavingTitle(() => {
+              left.count += 1;
+            }),
+          )
+          .use(bodyBelowTitle);
 
         return builder.create();
       }),
@@ -138,6 +146,35 @@ describe("leaving the title", () => {
       // Back to the prototype's own `hasFocus`.
       Reflect.deleteProperty(document, "hasFocus");
       assert.strictEqual(left.count, 1);
+    }),
+  );
+});
+
+/** What the editor does with a key press, as its keydown handlers see it. */
+const pressed = (view: EditorView, key: string) =>
+  view.someProp("handleKeyDown", (handle) => handle(view, new KeyboardEvent("keydown", { key })));
+
+describe("reaching the body of a Page that is only its title", () => {
+  it.effect("ArrowDown starts the body and leaves the title", () =>
+    Effect.gen(function* () {
+      const { view, left } = yield* opened("# Homelab\n\n");
+      moveTo(view, 3);
+      view.focus();
+
+      assert.isTrue(pressed(view, "ArrowDown"));
+      assert.strictEqual(view.state.doc.childCount, 2);
+      assert.isFalse(isInTitle(view.state.selection));
+      assert.strictEqual(left.count, 1);
+    }),
+  );
+
+  it.effect("a Page with a body keeps the editor's own ArrowDown", () =>
+    Effect.gen(function* () {
+      const { view } = yield* opened("# Homelab\n\nBody");
+      moveTo(view, 3);
+
+      assert.isNotTrue(pressed(view, "ArrowDown"));
+      assert.strictEqual(view.state.doc.childCount, 2);
     }),
   );
 });
