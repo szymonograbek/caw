@@ -166,6 +166,8 @@ export const receivedWorkspaceEvent = (event: WorkspaceEvent): Step =>
     ChangedPages: () => pageListChanged,
     ChangedPage: ({ pageId }) => editorChanged(Option.some(pageId)),
     ChangedWork: ({ pageId, work }) => workChanged(pageId, work),
+    ChangedComments: (): Step => (model) => ({ model, commands: [] }),
+    ChangedPresence: (): Step => (model) => ({ model, commands: [] }),
     ChangedDashboard: () => dashboardChanged,
     // The list on screen stays until the new one arrives.
     ChangedAgents: (): Step => (model) => ({ model, commands: [LoadAgents()] }),

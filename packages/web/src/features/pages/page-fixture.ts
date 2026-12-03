@@ -22,6 +22,7 @@ export const page = (content: string, overrides: Partial<Page> = {}): Page =>
     parentId: Option.none(),
     content,
     work: PageWork.cases.Idle.make({}),
+    present: [],
     ...overrides,
   });
 

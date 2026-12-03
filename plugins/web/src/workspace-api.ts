@@ -30,7 +30,7 @@ export const workspaceRoutes = HttpRouter.addAll(
     );
 
     const withWork = (page: StoredPage) =>
-      Effect.map(review.workOf(page.id), (work) => new Page({ ...page, work }));
+      Effect.map(review.workOf(page.id), (work) => new Page({ ...page, work, present: [] }));
 
     const pageAnswer = (page: StoredPage, status = 200) =>
       Effect.flatMap(withWork(page), (full) =>

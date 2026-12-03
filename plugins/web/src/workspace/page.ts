@@ -20,6 +20,14 @@ export const PageWork = Schema.TaggedUnion({
 
 export type PageWork = typeof PageWork.Type;
 
+/**
+ * An Agent looking at a Page right now: one whose Turn is about the Page, or
+ * one whose tools read or wrote its file. It stays until that Turn ends.
+ */
+export const PresentAgent = Schema.Struct({ agentId: AgentId, agentName: Schema.String });
+
+export type PresentAgent = typeof PresentAgent.Type;
+
 /** One Page as `GET /pages` lists it, parents before their subpages. */
 export class PageEntry extends Schema.Class<PageEntry, { readonly brand: unique symbol }>(
   "PageEntry",
@@ -37,6 +45,8 @@ export class Page extends Schema.Class<Page, { readonly brand: unique symbol }>(
   parentId: Schema.OptionFromNullOr(PageId),
   content: Schema.String,
   work: PageWork,
+  /** Agents looking at the Page now, in the order they arrived. */
+  present: Schema.Array(PresentAgent),
 }) {}
 
 /** What `POST /pages` takes: the title, and the Page it goes under. */
@@ -63,6 +73,10 @@ export const WorkspaceEvent = Schema.TaggedUnion({
   /** A Page's content changed, by the person or by an Agent. */
   ChangedPage: { pageId: PageId },
   ChangedWork: { pageId: PageId, work: PageWork },
+  /** A comment thread on the Page was added, answered, resolved or reopened, or an Agent started or stopped replying. */
+  ChangedComments: { pageId: PageId },
+  /** The Agents looking at the Page changed. */
+  ChangedPresence: { pageId: PageId, present: Schema.Array(PresentAgent) },
   ChangedDashboard: {},
   /** An Agent was added, by the person or by an Agent with `caw agent add`. */
   ChangedAgents: {},
