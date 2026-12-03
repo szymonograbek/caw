@@ -16,6 +16,7 @@ import {
   agent,
   agentComment,
   anchor,
+  draftKey,
   entry,
   page,
   pageId,
@@ -30,13 +31,15 @@ import { OpenedPage } from "../domain/editorPage.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
 import {
   CreatePage,
+  FindDraftPage,
   ReloadCommentThreads,
   ResolveThread,
   SavePage,
   StartThread,
 } from "./pageEditorCommands.ts";
-import { PageEditorMessage } from "./pageEditorMessage.ts";
+import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
 import { SaveOnLeave } from "./saveOnLeave.ts";
+import { CreateOnLeave } from "./createOnLeave.ts";
 
 const caw = agent("agent-caw", "Caw");
 
@@ -259,7 +262,7 @@ describe("a Page", () => {
 
 /** The editor on a new draft under `pageId`, once the lists it reads have loaded. */
 const draftEditor = () =>
-  editor(OpenedPage.New({ maybeParentId: Option.some(pageId) })).pipe(
+  editor(OpenedPage.New({ draftKey, maybeParentId: Option.some(pageId) })).pipe(
     Effect.map((s) =>
       s
         .pipe(withLists)
@@ -273,9 +276,21 @@ const draftEditor = () =>
             opening: "InTitle",
             highlights: [],
           }),
-        ),
+        )
+        .expectMount(CreateOnLeave({ maybeCreate: Option.none() })),
     ),
   );
+
+/** What closing the tab sends for a draft under `pageId`: its text, from `base`. */
+const createOnClose = (base: string, text: string, title = "GPU") =>
+  CreateOnLeave({
+    maybeCreate: Option.some({
+      title,
+      parentId: Option.some(pageId),
+      content: Option.some({ base, text }),
+      draft: Option.some(draftKey),
+    }),
+  });
 
 describe("a new Page's draft", () => {
   it.effect("opens empty in its title, under its parent, with nothing a Page has yet", () =>
@@ -300,6 +315,7 @@ describe("a new Page's draft", () => {
       const s = yield* draftEditor();
 
       s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# GPU\n\n" }))
+        .expectMount(createOnClose("# GPU\n\n", "# GPU\n\n"))
         .mounted(AttachMarkdownEditor, EditorReport.LeftTitle())
         .fail(CreatePage, unavailable)
         .expect(Locator.text("Not saved"))
@@ -313,6 +329,84 @@ describe("a new Page's draft", () => {
         .toHaveText(/The page it goes under no longer exists/)
         .expect(HtmlLocator.role("button", { name: "Create it at the top level" }))
         .toExist();
+    }),
+  );
+});
+
+describe("closing the tab on a draft", () => {
+  it.effect("sends nothing for an empty draft, and the draft as it stands once written", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# GP" }))
+        .expectMount(createOnClose("# GP", "# GP", "GP"))
+        .mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# \n\n" }))
+        .expectMount(CreateOnLeave({ maybeCreate: Option.none() }));
+    }),
+  );
+
+  it.effect("while the draft is being created, sends what was typed since against it", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# GPU\n\n" }))
+        .expectMount(createOnClose("# GPU\n\n", "# GPU\n\n"))
+        .mounted(AttachMarkdownEditor, EditorReport.LeftTitle())
+        .expectExact(CreatePage)
+        .keepPending(CreatePage)
+        .mounted(
+          AttachMarkdownEditor,
+          EditorReport.ChangedMarkdown({ markdown: "# GPU\n\nQuiet one" }),
+        )
+        .expectMount(createOnClose("# GPU\n\n", "# GPU\n\nQuiet one"))
+        .fail(CreatePage, unavailable)
+        .expectMount(createOnClose("# GPU\n\nQuiet one", "# GPU\n\nQuiet one"));
+    }),
+  );
+});
+
+/** The editor on a draft's address opened again, asking Caw whether it became a Page. */
+const reopened = () =>
+  editor(OpenedPage.Reopened({ draftKey, maybeParentId: Option.some(pageId) })).pipe(
+    Effect.map((s) =>
+      s
+        .pipe(withLists)
+        .loaded("pages", [
+          entry("homelab", "Homelab", Option.none()),
+          entry(pageId, "Homelab PC research", Option.some("homelab")),
+        ])
+        .expectExact(FindDraftPage)
+        .expect(HtmlLocator.role("status", { name: "Loading the page" }))
+        .toExist()
+        .expectMount(CreateOnLeave({ maybeCreate: Option.none() })),
+    ),
+  );
+
+describe("a draft's address opened again", () => {
+  it.effect("opens the Page the draft became, and gives it the draft's address", () =>
+    Effect.gen(function* () {
+      const s = yield* reopened();
+      const found = page("# GPU\n\nQuiet one", { id: PageId.make("gpu") });
+
+      s.resolve(FindDraftPage, Option.some(found))
+        .emitted(PageEditorEvents.CreatedPage({ pageId: found.id, maybeLeaving: Option.none() }))
+        .loaded("page", found)
+        .loaded("threads", [])
+        .expectMount(editorMount("# GPU\n\nQuiet one", []))
+        .expectMount(SaveOnLeave({ pageId: found.id, maybeEdit: Option.none() }));
+    }),
+  );
+
+  it.effect("opens the empty draft in its title when it became no Page", () =>
+    Effect.gen(function* () {
+      const s = yield* reopened();
+
+      s.resolve(FindDraftPage, Option.none())
+        .expect(HtmlLocator.role("status", { name: "Loading the page" }))
+        .toBeAbsent()
+        .expectMount(
+          AttachMarkdownEditor({ ...editorArgs("# \n\n"), opening: "InTitle", highlights: [] }),
+        );
     }),
   );
 });

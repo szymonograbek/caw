@@ -1,9 +1,16 @@
-import { PageId } from "@caw/plugin-web/page";
+import { DraftKey, PageId } from "@caw/plugin-web/page";
 import { assert, describe, it } from "@effect/vitest";
 import { Option, Schema } from "effect";
 import { creationOf, draftTitle, emptyDraft, isBlankDraft } from "./newPage.ts";
 
 const homelab = PageId.make("homelab");
+const draftKey = DraftKey.make("k7q2m9x4t1b8");
+
+const draft = (text: string, maybeParentId: Option.Option<PageId> = Option.none()) => ({
+  text,
+  maybeParentId,
+  draftKey,
+});
 
 /** A draft as the editor writes it: a title heading or none, then any body. */
 const Draft = Schema.Struct({
@@ -50,32 +57,37 @@ describe("a blank draft", () => {
 describe("the Page a draft becomes", () => {
   it("keeps a named draft as written, under its parent", () => {
     assert.deepStrictEqual(
-      creationOf("# Homelab\n\nFind a GPU", Option.some(homelab), "Untitled"),
+      creationOf(draft("# Homelab\n\nFind a GPU", Option.some(homelab)), "Untitled"),
       {
         title: "Homelab",
         parentId: Option.some(homelab),
+        draft: draftKey,
         content: "# Homelab\n\nFind a GPU",
       },
     );
   });
 
   it("gives a draft with only a body the untitled heading above it", () => {
-    assert.deepStrictEqual(creationOf("# \n\nFind a GPU", Option.none(), "Untitled"), {
+    assert.deepStrictEqual(creationOf(draft("# \n\nFind a GPU"), "Untitled"), {
       title: "Untitled",
       parentId: Option.none(),
+      draft: draftKey,
       content: "# Untitled\n\nFind a GPU",
     });
     assert.strictEqual(
-      creationOf("Find a GPU", Option.none(), "Untitled").content,
+      creationOf(draft("Find a GPU"), "Untitled").content,
       "# Untitled\n\nFind a GPU",
     );
   });
 
   it.prop(
     "is titled with the heading its content starts with, whatever the draft held",
-    { draft: Draft },
-    ({ draft }) => {
-      const creation = creationOf(textOf(draft), Option.none(), "Untitled");
+    { written: Draft },
+    ({ written }) => {
+      const creation = creationOf(
+        { text: textOf(written), maybeParentId: Option.none(), draftKey },
+        "Untitled",
+      );
 
       assert.deepStrictEqual(draftTitle(creation.content), Option.some(creation.title));
     },

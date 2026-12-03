@@ -2,12 +2,12 @@ import { GetMainAgent } from "#queries/GetMainAgent";
 import { ListAgents } from "#queries/ListAgents";
 import { ListPages } from "#queries/ListPages";
 import { RefreshWorkspaceData, WorkspaceChange } from "#queries/workspaceChanges";
-import { PageId, WorkspaceEvent } from "@caw/plugin-web/page";
+import { DraftKey, PageId, WorkspaceEvent } from "@caw/plugin-web/page";
 import { AgentSummary } from "@caw/plugin-web/web-agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { Array, Effect, Layer, Option, Schedule, Schema, Stream } from "effect";
+import { Array, Effect, Layer, Option, Random, Schedule, Schema, Stream } from "effect";
 import { Command, Component, Head, Router, Subscription, UiSchema } from "effect/ui";
 import { Html, HtmlHead } from "effect/ui/html";
 import { AppFrame } from "#components/AppFrame";
@@ -67,6 +67,21 @@ export class ShowCreatedPage extends Command.Service<ShowCreatedPage>()("pages/S
   );
 }
 
+/** The characters of a draft's key: lowercase letters and digits. */
+const draftKeyDigits = 16;
+
+/** Makes up the key of a draft the person just started, from Effect's `Random`. */
+export class StartDraft extends Command.Service<StartDraft>()("pages/StartDraft", {
+  success: DraftKey,
+}) {
+  static readonly layer = this.toLayer(() =>
+    Effect.map(
+      Effect.replicateEffect(Random.nextIntBetween(0, 36, { halfOpen: true }), draftKeyDigits),
+      (digits) => DraftKey.make(digits.map((digit) => digit.toString(36)).join("")),
+    ),
+  );
+}
+
 export const ChatSheetState = UiSchema.TaggedEnum({
   Closed: {},
   Open: { agentId: AgentId },
@@ -105,6 +120,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ConnectedWorkspaceFeed: {},
   LostWorkspaceFeed: {},
   ReceivedWorkspaceEvent: { event: WorkspaceEvent },
+  StartedDraft: { draftKey: DraftKey },
   CreatedPage: { pageId: PageId, maybeLeaving: Schema.Option(Router.Attempt) },
   RequestedCloseDialog: {},
   CreatedAgent: { agent: AgentSummary },
@@ -180,6 +196,27 @@ const pageKey = (route: AppRoute, maybeCreated: Option.Option<CreatedDraft>): st
     NotFound: () => AppRoute.printPath(route),
   });
 
+/** A draft's address without its key yet, as links write it: the app makes one up. */
+const isUnkeyedDraft = (route: AppRoute): boolean =>
+  AppRoute.guards.NewPage(route) && route.search.draft === undefined;
+
+const startDraft = StartDraft.make().pipe(
+  Command.map((draftKey) => AppMessage.StartedDraft({ draftKey })),
+);
+
+/**
+ * How the editor opens the draft at `draftKey`: as one the person just started here, or as an
+ * address opened again, whose draft may have become a Page since.
+ */
+const openedDraft = (
+  draftKey: DraftKey,
+  maybeParentId: Option.Option<PageId>,
+  maybeStarted: Option.Option<DraftKey>,
+): OpenedPage =>
+  Option.contains(maybeStarted, draftKey)
+    ? OpenedPage.New({ draftKey, maybeParentId })
+    : OpenedPage.Reopened({ draftKey, maybeParentId });
+
 const suggestionOn = (route: AppRoute, suggestion: typeof Suggestion.Type) =>
   AppRoute.guards.Agent(route) && route.params.agentId === suggestion.agentId;
 
@@ -214,6 +251,8 @@ export const AppNoDeps = Html.component({
     workspaceFeed: WorkspaceFeedState,
     maybeSuggestion: Schema.Option(Suggestion),
     maybeCreatedDraft: Schema.Option(CreatedDraft),
+    /** The key of the draft the person just started here, while its address is shown. */
+    maybeStartedDraft: Schema.Option(DraftKey),
   }),
   message: AppMessage,
   queries: {
@@ -222,18 +261,23 @@ export const AppNoDeps = Html.component({
     pages: { query: ListPages, args: () => ({}) },
   },
 }).make({
-  init: ($) => ({
-    route: $.props.route,
-    chatSheet: ChatSheetState.Closed(),
-    dialog: DialogState.Closed(),
-    workspaceFeed: WorkspaceFeedState.Connecting(),
-    maybeSuggestion: Option.none(),
-    maybeCreatedDraft: Option.none(),
-  }),
+  init: ($) => {
+    const step = $.set({
+      route: $.props.route,
+      chatSheet: ChatSheetState.Closed(),
+      dialog: DialogState.Closed(),
+      workspaceFeed: WorkspaceFeedState.Connecting(),
+      maybeSuggestion: Option.none(),
+      maybeCreatedDraft: Option.none(),
+      maybeStartedDraft: Option.none(),
+    });
+
+    return isUnkeyedDraft($.props.route) ? step.run(startDraft) : step;
+  },
   update: ($, message) =>
     AppMessage.match(message, {
-      ChangedRoute: ({ route }) =>
-        $.evolve({
+      ChangedRoute: ({ route }) => {
+        const next = $.evolve({
           route: () => route,
           chatSheet: (chatSheet) => (takesSheet(route) ? chatSheet : ChatSheetState.Closed()),
           maybeSuggestion: (maybe) => Option.filter(maybe, (shown) => suggestionOn(route, shown)),
@@ -242,7 +286,27 @@ export const AppNoDeps = Html.component({
               maybe,
               (created) => AppRoute.guards.Page(route) && route.params.pageId === created.pageId,
             ),
-        }),
+          maybeStartedDraft: (maybe) =>
+            Option.filter(
+              maybe,
+              (started) => AppRoute.guards.NewPage(route) && route.search.draft === started,
+            ),
+        });
+
+        return isUnkeyedDraft(route) ? next.run(startDraft) : next;
+      },
+      // The key goes into the address in place of the one without it, so Back skips that.
+      StartedDraft: ({ draftKey }) => {
+        const route = $.model.route;
+
+        if (!AppRoute.guards.NewPage(route) || route.search.draft !== undefined) {
+          return $.model;
+        }
+
+        return $.evolve({ maybeStartedDraft: () => Option.some(draftKey) }).run(
+          Router.patchSearch(AppRoute, route, { draft: draftKey }).pipe(Command.asNoop),
+        );
+      },
       RequestedCloseChat: () => $.evolve({ chatSheet: () => ChatSheetState.Closed() }),
       ClickedCrewMate: ({ agentId }) =>
         takesSheet($.model.route)
@@ -328,15 +392,24 @@ export const AppNoDeps = Html.component({
           onEmit: { ChoseSuggestion: ({ text }) => AppMessage.ChoseSuggestion({ text }) },
         }),
       Pages: () => PagesPage(h, { key, props: { locale, mainAgentName } }),
+      // An address without a key shows nothing until the app has written one in, at once.
       NewPage: ({ search }) =>
-        PagePage(h, {
-          key,
-          props: {
-            locale,
-            opened: OpenedPage.New({ maybeParentId: Option.fromUndefinedOr(search.parent) }),
-            mainAgentName,
-          },
-          onEmit: { CreatedPage: (created) => AppMessage.CreatedPage(created) },
+        Option.match(Option.fromUndefinedOr(search.draft), {
+          onNone: () => null,
+          onSome: (draftKey) =>
+            PagePage(h, {
+              key,
+              props: {
+                locale,
+                opened: openedDraft(
+                  draftKey,
+                  Option.fromUndefinedOr(search.parent),
+                  model.maybeStartedDraft,
+                ),
+                mainAgentName,
+              },
+              onEmit: { CreatedPage: (created) => AppMessage.CreatedPage(created) },
+            }),
         }),
       Page: ({ params }) =>
         PagePage(h, {
@@ -416,6 +489,7 @@ export const App = AppNoDeps.pipe(
       RefreshWorkspaceData.layer,
       ReloadAgents.layer,
       ShowCreatedPage.layer,
+      StartDraft.layer,
     ).pipe(Layer.provideMerge(CawApi.layer)),
   ),
 );

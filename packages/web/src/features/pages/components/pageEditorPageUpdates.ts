@@ -8,6 +8,7 @@ import {
   createdPage,
   createFailed,
   EditorPage,
+  foundDraft,
   leftTitle,
   Leaving,
   requestedLeave,
@@ -44,8 +45,29 @@ export const pageUpdates = {
       onSome: (pageId) => $.run(ReloadPage.make({ pageId })),
     }),
   ),
+  SucceededFindDraftPage: PageEditorDef.update("SucceededFindDraftPage", ($, { maybePage }) => {
+    const next = $.evolve({ page: foundDraft($.model.page, maybePage) });
+
+    // The draft is a Page already: the app gives that Page the draft's address, as it does
+    // for a draft created here.
+    return Option.match(maybePage, {
+      onNone: () => next,
+      onSome: (page) =>
+        EditorPage.guards.Finding($.model.page)
+          ? next.emit(
+              PageEditorEvents.CreatedPage({ pageId: page.id, maybeLeaving: Option.none() }),
+            )
+          : next,
+    });
+  }),
+  // Caw did not say, so the person gets their blank draft back. Creating it later names the
+  // same key, so Caw still makes no second Page of it.
+  FailedFindDraftPage: PageEditorDef.update("FailedFindDraftPage", ($) =>
+    $.evolve({ page: foundDraft($.model.page, Option.none()) }),
+  ),
   ChangedMarkdown: PageEditorDef.update("ChangedMarkdown", ($, { markdown }) =>
     EditorPage.match($.model.page, {
+      Finding: () => $.model,
       New: (draft) => $.evolve({ page: typedDraft(draft, markdown) }),
       Saved: ({ pageId, draft }) =>
         Option.match(loadedValue(loadStateOf($.queries.page)), {

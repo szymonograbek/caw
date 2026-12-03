@@ -19,11 +19,12 @@ import { translateWith } from "../../../i18n/translate.ts";
 import { CawApi } from "../../../services/CawApi.ts";
 import { CommentPanel, PinnedView, shownThread } from "../domain/commentPanel.ts";
 import { isOpen } from "../domain/commentThreads.ts";
-import { EditorPage, openedPage } from "../domain/editorPage.ts";
+import { createOnUnload } from "../domain/createOnUnload.ts";
+import { Creation, EditorPage, openedPage } from "../domain/editorPage.ts";
 import { untitled } from "../domain/newPage.ts";
 import { shownText } from "../domain/pageDraft.ts";
 import { CommentsButton, CommentsPanel } from "./CommentsPanel.ts";
-import { pageEditorCommandsLayer } from "./pageEditorCommands.ts";
+import { findDraftPage, pageEditorCommandsLayer } from "./pageEditorCommands.ts";
 import { commentUpdates } from "./pageEditorCommentUpdates.ts";
 import { PageEditorDef } from "./pageEditorDef.ts";
 import { pageUpdates } from "./pageEditorPageUpdates.ts";
@@ -91,13 +92,19 @@ const editorMessage = (report: EditorReport): PageEditorMessage =>
   });
 
 export const PageEditorNoDeps = PageEditorDef.make({
-  init: ($) => ({
-    page: openedPage($.props.initialPage),
-    panel: CommentPanel.Closed(),
-    replies: [],
-    statusChanges: [],
-    detached: [],
-  }),
+  init: ($) => {
+    const page = openedPage($.props.initialPage);
+
+    const step = $.set({
+      page,
+      panel: CommentPanel.Closed(),
+      replies: [],
+      statusChanges: [],
+      detached: [],
+    });
+
+    return EditorPage.guards.Finding(page) ? step.run(findDraftPage(page.draftKey)) : step;
+  },
   update: { ...pageUpdates, ...commentUpdates },
   subscriptions: ({ model }) => [
     ...pageSubscriptions(model.page),
@@ -136,13 +143,23 @@ export const PageEditorNoDeps = PageEditorDef.make({
       }).key("editor");
 
     return EditorPage.match(model.page, {
+      Finding: (draft) =>
+        ScrollingPageWithRail(h, {
+          railLabel,
+          rail: null,
+          railWhenStacked: "Hidden",
+          content: [
+            DraftBar(h, context, { ...draft, creation: Creation.Writing() }, Option.none()),
+            PageSkeleton(h, { label: i18n._(copy.loading) }),
+          ],
+        }),
       New: (draft) =>
         ScrollingPageWithRail(h, {
           railLabel,
           rail: null,
           railWhenStacked: "Hidden",
           content: [
-            DraftBar(h, context, draft),
+            DraftBar(h, context, draft, createOnUnload(draft, i18n._(untitled))),
             CreateProblem(h, draft.creation, i18n),
             editor(draft.text, "InTitle", []),
             // The place a Page's subpages take, kept so the editor stays put when the draft becomes a Page.

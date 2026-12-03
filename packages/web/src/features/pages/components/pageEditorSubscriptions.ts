@@ -27,6 +27,7 @@ const after = <A>(delay: Duration.Duration, message: A) =>
  */
 export const pageSubscriptions = (page: EditorPage) =>
   EditorPage.match(page, {
+    Finding: () => [],
     New: () =>
       mustCreateBeforeLeaving(page)
         ? [Router.blocked("new-page", (attempt) => PageEditorMessage.RequestedLeave({ attempt }))]

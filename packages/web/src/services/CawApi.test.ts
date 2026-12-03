@@ -11,6 +11,7 @@ import {
   agentId,
   anchor,
   chatMessage,
+  draftKey,
   entry,
   page,
   pageId,
@@ -147,6 +148,41 @@ describe("CawApi", () => {
 
       expect(requests).toEqual([
         `PUT /api/pages/${pageId} {"base":"","text":"Find a GPU."} keepalive=true`,
+      ]);
+    }).pipe(
+      Effect.provide(
+        CawApi.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client))),
+      ),
+    );
+  });
+
+  it.effect("creates a draft as the tab closes with a request the browser keeps going", () => {
+    const requests: Array<string> = [];
+
+    const client = HttpClient.make((request, url, _signal, fiber) => {
+      const init = Context.getOrUndefined(fiber.context, FetchHttpClient.RequestInit);
+
+      requests.push(
+        `${request.method} ${url.pathname}${bodyText(request.body)} keepalive=${String(init?.keepalive)}`,
+      );
+
+      return Effect.succeed(
+        HttpClientResponse.fromWeb(request, new Response(null, { status: 201 })),
+      );
+    }).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(origin)));
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      yield* api.createPageOnUnload({
+        title: "Homelab",
+        parentId: Option.none(),
+        content: Option.some({ base: "# Homelab\n\n", text: "# Homelab\n\nFind a GPU." }),
+        draft: Option.some(draftKey),
+      });
+
+      expect(requests).toEqual([
+        `POST /api/pages {"title":"Homelab","parentId":null,"content":{"base":"# Homelab\\n\\n","text":"# Homelab\\n\\nFind a GPU."},"draft":"${draftKey}"} keepalive=true`,
       ]);
     }).pipe(
       Effect.provide(

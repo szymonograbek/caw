@@ -4,7 +4,7 @@ import { HtmlScene } from "effect/ui/html/testing";
 import { PageEditor } from "../../features/pages/components/PageEditor.ts";
 import { PageEditorEvents } from "../../features/pages/components/pageEditorMessage.ts";
 import { OpenedPage } from "../../features/pages/domain/editorPage.ts";
-import { pageId } from "../../testing/fixtures.ts";
+import { draftKey, pageId } from "../../testing/fixtures.ts";
 import { PagePageEvents, PagePageNoDeps } from "./PagePage.ts";
 
 describe("a new Page's draft on the Page route", () => {
@@ -12,7 +12,7 @@ describe("a new Page's draft on the Page route", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(PagePageNoDeps, {
         locale: "en",
-        opened: OpenedPage.New({ maybeParentId: Option.none() }),
+        opened: OpenedPage.New({ draftKey, maybeParentId: Option.none() }),
         mainAgentName: "Caw",
       });
 

@@ -1,4 +1,4 @@
-import { PageId } from "@caw/plugin-web/page";
+import { DraftKey, PageId } from "@caw/plugin-web/page";
 import { assert, describe, it } from "@effect/vitest";
 import { Match, Option, Schema } from "effect";
 import { Router } from "effect/ui";
@@ -11,6 +11,7 @@ import {
   OpenedPage,
   createFailed,
   createdPage,
+  foundDraft,
   leftTitle,
   Leaving,
   mustCreateBeforeLeaving,
@@ -19,16 +20,18 @@ import {
   retriedCreate,
   typedDraft,
 } from "./editorPage.ts";
-import { draftTitle, isBlankDraft } from "./newPage.ts";
+import { createOnUnload } from "./createOnUnload.ts";
+import { creationOf, draftTitle, emptyDraft, isBlankDraft } from "./newPage.ts";
 import { DraftSave, PageDraft } from "./pageDraft.ts";
 
 const untitled = "Untitled";
 const homelab = PageId.make("homelab");
+const draftKey = DraftKey.make("k7q2m9x4t1b8");
 const toPages: Router.Attempt = Router.Attempt.members[0].make({ href: "/pages", replace: false });
 
 /** The draft the editor opens under `maybeParentId`. */
 const draft = (maybeParentId: Option.Option<PageId> = Option.none()) => {
-  const opened = openedPage(OpenedPage.New({ maybeParentId }));
+  const opened = openedPage(OpenedPage.New({ draftKey, maybeParentId }));
   assert(EditorPage.guards.New(opened), "a new Page opens as a draft");
 
   return opened;
@@ -52,7 +55,12 @@ describe("committing a draft", () => {
 
     assert.deepStrictEqual(
       step.maybeCreate,
-      Option.some({ title: "Homelab", parentId: Option.none(), content: "# Homelab\n\n" }),
+      Option.some({
+        title: "Homelab",
+        parentId: Option.none(),
+        draft: draftKey,
+        content: "# Homelab\n\n",
+      }),
     );
     assert.isTrue(mustCreateBeforeLeaving(step.page));
   });
@@ -151,6 +159,118 @@ describe("a draft the server refused", () => {
       Option.map(retriedCreate(refused("NotFound"), untitled).maybeCreate, (c) => c.parentId),
       Option.some(Option.none()),
     );
+  });
+});
+
+/** What `POST /pages` carries when the tab closes on the draft: `text`, edited from `base`. */
+const unloadCreate = (
+  content: { readonly base: string; readonly text: string },
+  title = "Homelab",
+  parentId: Option.Option<PageId> = Option.none(),
+) =>
+  Option.some({
+    title,
+    parentId,
+    content: Option.some(content),
+    draft: Option.some(draftKey),
+  });
+
+describe("closing the tab on a draft", () => {
+  it("sends nothing for an empty draft", () => {
+    assert.deepStrictEqual(createOnUnload(draft(), untitled), Option.none());
+    assert.deepStrictEqual(createOnUnload(typed("# \n\n  \n"), untitled), Option.none());
+  });
+
+  it("creates a draft with only a title, as it is", () => {
+    assert.deepStrictEqual(
+      createOnUnload(typed("# Homelab\n\n"), untitled),
+      unloadCreate({ base: "# Homelab\n\n", text: "# Homelab\n\n" }),
+    );
+  });
+
+  it("creates a draft with only a body as Untitled", () => {
+    assert.deepStrictEqual(
+      createOnUnload(typed("# \n\nFind a GPU"), untitled),
+      unloadCreate(
+        { base: "# Untitled\n\nFind a GPU", text: "# Untitled\n\nFind a GPU" },
+        untitled,
+      ),
+    );
+  });
+
+  it("sends a draft being created again, with what was typed since against what it sent", () => {
+    const sending = leftTitle(typed("# Homelab\n\n"), untitled).page;
+
+    const typedOn = EditorPage.guards.New(sending)
+      ? typedDraft(sending, "# Homelab\n\nFind a GPU")
+      : sending;
+
+    assert.deepStrictEqual(
+      createOnUnload(sending, untitled),
+      unloadCreate({ base: "# Homelab\n\n", text: "# Homelab\n\n" }),
+    );
+    assert.deepStrictEqual(
+      createOnUnload(typedOn, untitled),
+      unloadCreate({ base: "# Homelab\n\n", text: "# Homelab\n\nFind a GPU" }),
+    );
+  });
+
+  it("sends a refused draft as Try again would, at the top level when its parent is gone", () => {
+    const sent = { base: "# Homelab\n\nFind a GPU", text: "# Homelab\n\nFind a GPU" };
+
+    assert.deepStrictEqual(
+      createOnUnload(refused("Unavailable"), untitled),
+      unloadCreate(sent, "Homelab", Option.some(homelab)),
+    );
+    assert.deepStrictEqual(createOnUnload(refused("NotFound"), untitled), unloadCreate(sent));
+  });
+
+  it("sends nothing once the draft is a Page, or while Caw says whether it is one", () => {
+    const sending = leftTitle(typed("# Homelab\n\n"), untitled).page;
+    const created = createdPage(sending, savedAs("# Homelab\n\n", { id: homelab }));
+    const finding = openedPage(OpenedPage.Reopened({ draftKey, maybeParentId: Option.none() }));
+
+    assert.deepStrictEqual(
+      Option.flatMap(created, ({ page }) => createOnUnload(page, untitled)),
+      Option.none(),
+    );
+    assert.deepStrictEqual(createOnUnload(finding, untitled), Option.none());
+  });
+});
+
+describe("a draft's address opened again", () => {
+  const finding = openedPage(
+    OpenedPage.Reopened({ draftKey, maybeParentId: Option.some(homelab) }),
+  );
+
+  it("waits for Caw, holding nothing back", () => {
+    assert.isTrue(EditorPage.guards.Finding(finding));
+    assert.isFalse(mustCreateBeforeLeaving(finding));
+  });
+
+  it("opens the Page the draft became", () => {
+    assert.deepStrictEqual(
+      foundDraft(finding, Option.some(savedAs("# Homelab\n\nFind a GPU", { id: homelab }))),
+      EditorPage.Saved({ pageId: homelab, draft: PageDraft.Synced() }),
+    );
+  });
+
+  it("opens the blank draft, under its parent, when it became no Page", () => {
+    assert.deepStrictEqual(
+      foundDraft(finding, Option.none()),
+      EditorPage.New({
+        draftKey,
+        maybeParentId: Option.some(homelab),
+        text: emptyDraft,
+        creation: Creation.Writing(),
+      }),
+    );
+  });
+
+  it("changes nothing once the editor holds a draft or a Page", () => {
+    const found = Option.some(savedAs("# Homelab\n\n", { id: homelab }));
+
+    assert.deepStrictEqual(foundDraft(draft(), found), draft());
   });
 });
 
@@ -265,6 +385,42 @@ describe("whatever the person and the server do", () => {
       for (const { before } of ran(events).sends) {
         assert.isTrue(EditorPage.guards.New(before) && !Creation.guards.Creating(before.creation));
       }
+    },
+    { arbitrary: { seed: 20261203, runs: 2000 } },
+  );
+
+  it.prop(
+    "closing the tab sends all a draft holds, and nothing for a blank one",
+    { events: Events },
+    ({ events }) => {
+      const { page } = ran(events);
+
+      if (!EditorPage.guards.New(page)) {
+        return;
+      }
+
+      const maybeCreate = createOnUnload(page, untitled);
+      const isBlankAndUnsent = isBlankDraft(page.text) && !Creation.guards.Creating(page.creation);
+
+      if (isBlankAndUnsent) {
+        assert.deepStrictEqual(maybeCreate, Option.none());
+
+        return;
+      }
+
+      const text = Option.map(
+        Option.flatMap(maybeCreate, (create) => create.content),
+        (content) => content.text,
+      );
+
+      assert.deepStrictEqual(Option.isSome(text), true);
+      assert.isTrue(
+        isBlankDraft(page.text) || Option.contains(text, creationOf(page, untitled).content),
+      );
+      assert.deepStrictEqual(
+        Option.flatMap(maybeCreate, (create) => create.draft),
+        Option.some(draftKey),
+      );
     },
     { arbitrary: { seed: 20261203, runs: 2000 } },
   );

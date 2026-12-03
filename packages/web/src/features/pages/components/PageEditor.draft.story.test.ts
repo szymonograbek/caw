@@ -4,12 +4,12 @@ import { Effect, Option, Schema } from "effect";
 import { Router } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import { ApiError } from "#domain/apiProblem";
-import { page } from "../../../testing/fixtures.ts";
+import { draftKey, page } from "../../../testing/fixtures.ts";
 import { Creation, EditorPage, OpenedPage } from "../domain/editorPage.ts";
 import { draftTitle, isBlankDraft } from "../domain/newPage.ts";
 import { DraftSave, PageDraft } from "../domain/pageDraft.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
-import { CreatePage } from "./pageEditorCommands.ts";
+import { CreatePage, FindDraftPage } from "./pageEditorCommands.ts";
 import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
 
 const homelab = PageId.make("homelab");
@@ -23,7 +23,7 @@ const created = (content: string) => page(content, { id: homelab, title: "Homela
 
 const props = (maybeParentId: Option.Option<PageId> = Option.none()) => ({
   locale: "en" as const,
-  initialPage: OpenedPage.New({ maybeParentId }),
+  initialPage: OpenedPage.New({ draftKey, maybeParentId }),
   mainAgentName: "Caw",
 });
 
@@ -74,7 +74,14 @@ describe("a new Page's draft", () => {
       s.send(PageEditorMessage.ChangedMarkdown({ markdown: named }))
         .send(PageEditorMessage.LeftTitle())
         .expectExact(CreatePage)
-        .check(sentCreate({ title: "Homelab", parentId: Option.none(), content: named }))
+        .check(
+          sentCreate({
+            title: "Homelab",
+            parentId: Option.none(),
+            draft: draftKey,
+            content: named,
+          }),
+        )
         .resolve(CreatePage, created(named))
         .emitted(PageEditorEvents.CreatedPage({ pageId: homelab, maybeLeaving: Option.none() }))
         .pipe(opened(named));
@@ -94,7 +101,14 @@ describe("a new Page's draft", () => {
 
         s.send(PageEditorMessage.ChangedMarkdown({ markdown: named }))
           .send(PageEditorMessage.LeftTitle())
-          .check(sentCreate({ title: "Homelab", parentId: Option.some(research), content: named }))
+          .check(
+            sentCreate({
+              title: "Homelab",
+              parentId: Option.some(research),
+              draft: draftKey,
+              content: named,
+            }),
+          )
           .keepPending(CreatePage)
           .send(PageEditorMessage.ChangedMarkdown({ markdown: written }))
           .send(PageEditorMessage.LeftTitle())
@@ -122,7 +136,14 @@ describe("a new Page's draft", () => {
         s.send(PageEditorMessage.ChangedMarkdown({ markdown: written }))
           .subscription(leaveBlock, PageEditorMessage.RequestedLeave({ attempt: toPages }))
           .expectExact(CreatePage)
-          .check(sentCreate({ title: "Homelab", parentId: Option.none(), content: written }))
+          .check(
+            sentCreate({
+              title: "Homelab",
+              parentId: Option.none(),
+              draft: draftKey,
+              content: written,
+            }),
+          )
           .resolve(CreatePage, created(written))
           .emitted(
             PageEditorEvents.CreatedPage({ pageId: homelab, maybeLeaving: Option.some(toPages) }),
@@ -142,6 +163,7 @@ describe("a new Page's draft", () => {
           sentCreate({
             title: "Untitled",
             parentId: Option.none(),
+            draft: draftKey,
             content: "# Untitled\n\nFind a quiet GPU",
           }),
         )
@@ -164,6 +186,7 @@ describe("a new Page's draft", () => {
       assert.deepStrictEqual(
         s.model.page,
         EditorPage.New({
+          draftKey,
           maybeParentId: Option.none(),
           text: written,
           creation: Creation.Failed({ problem: "Unavailable" }),
@@ -174,7 +197,14 @@ describe("a new Page's draft", () => {
 
       s.send(PageEditorMessage.ClickedRetryCreate())
         .expectExact(CreatePage)
-        .check(sentCreate({ title: "Homelab", parentId: Option.none(), content: written }))
+        .check(
+          sentCreate({
+            title: "Homelab",
+            parentId: Option.none(),
+            draft: draftKey,
+            content: written,
+          }),
+        )
         .resolve(CreatePage, created(written))
         .emitted(PageEditorEvents.CreatedPage({ pageId: homelab, maybeLeaving: Option.none() }))
         .pipe(opened(written));
@@ -195,6 +225,46 @@ describe("a new Page's draft", () => {
           PageEditorEvents.CreatedPage({ pageId: homelab, maybeLeaving: Option.some(toPages) }),
         )
         .pipe(opened(named));
+    }),
+  );
+});
+
+describe("a draft's address opened again", () => {
+  const reopened = Story.make(PageEditorNoDeps, {
+    locale: "en",
+    initialPage: OpenedPage.Reopened({ draftKey, maybeParentId: Option.none() }),
+    mainAgentName: "Caw",
+  }).pipe(Effect.map((s) => s.loaded("pages", []).loaded("agents", [])));
+
+  it.effect("goes to the Page the draft became, so a reload lands on it", () =>
+    Effect.gen(function* () {
+      const s = yield* reopened;
+
+      s.expectExact(FindDraftPage)
+        .resolve(FindDraftPage, Option.some(created(written)))
+        .emitted(PageEditorEvents.CreatedPage({ pageId: homelab, maybeLeaving: Option.none() }))
+        .pipe(opened(written));
+      assert.deepStrictEqual(
+        s.model.page,
+        EditorPage.Saved({ pageId: homelab, draft: PageDraft.Synced() }),
+      );
+    }),
+  );
+
+  it.effect("opens the blank draft when Caw cannot say, as creating it later makes one Page", () =>
+    Effect.gen(function* () {
+      const s = yield* reopened;
+
+      s.expectExact(FindDraftPage).fail(FindDraftPage, unavailable).expectNone();
+      assert.deepStrictEqual(
+        s.model.page,
+        EditorPage.New({
+          draftKey,
+          maybeParentId: Option.none(),
+          text: "# \n\n",
+          creation: Creation.Writing(),
+        }),
+      );
     }),
   );
 });

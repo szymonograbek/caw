@@ -1,4 +1,4 @@
-import type { Page, PageEntry, PresentAgent } from "@caw/plugin-web/page";
+import type { NewPage, Page, PageEntry, PresentAgent } from "@caw/plugin-web/page";
 import { PageId, PageWork } from "@caw/plugin-web/page";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
@@ -24,6 +24,7 @@ import { Creation } from "../domain/editorPage.ts";
 import { DraftSave, PageDraft, editOnLeave } from "../domain/pageDraft.ts";
 import { ancestorsOf, pathAbove, subpagesOf } from "../domain/pageTree.ts";
 import { agentAvatar } from "./agentAvatar.ts";
+import { CreateOnLeave } from "./createOnLeave.ts";
 import type { CommentsButton } from "./CommentsPanel.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 import { SaveOnLeave } from "./saveOnLeave.ts";
@@ -207,15 +208,23 @@ export const PathBar = (h: H, context: PageContext, pageId: PageId) =>
     end: [],
   });
 
-/** The row above a draft's text: where it will go, and how its creation is doing. */
+/**
+ * The row above a draft's text: where it will go, and how its creation is doing. The status
+ * stays while it is empty: when the tab closes, it sends `maybeCreate`.
+ */
 export const DraftBar = (
   h: H,
   context: PageContext,
   draft: { readonly maybeParentId: Option.Option<PageId>; readonly creation: Creation },
+  maybeCreate: Option.Option<NewPage>,
 ) =>
   ColumnBar(h, {
     start: PathView(h, context, pathAbove(context.entries, draft.maybeParentId)),
-    end: [statusText(h, creationStatusCopy(draft.creation), context.i18n)],
+    end: [
+      statusText(h, creationStatusCopy(draft.creation), context.i18n).onMount(
+        CreateOnLeave({ maybeCreate }),
+      ),
+    ],
   });
 
 /** The row above the Page's text: where it sits, how its save is going, and who is on it and working. */

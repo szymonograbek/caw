@@ -4,7 +4,7 @@ import { Effect, Option, Predicate } from "effect";
 import { Component, Router } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { AppMessage, AppNoDeps, ReloadAgents, ShowCreatedPage } from "./App.ts";
+import { AppMessage, AppNoDeps, ReloadAgents, ShowCreatedPage, StartDraft } from "./App.ts";
 import { AgentMenu, AgentMenuEvents } from "./features/agents/components/AgentMenu.ts";
 import {
   NewAgentDialog,
@@ -15,7 +15,8 @@ import { ChatEvents } from "./features/chat/components/chatModel.ts";
 import { HomePage, HomePageEvents } from "./pages/HomePage.ts";
 import { PagePage, PagePageEvents } from "./pages/pages/PagePage.ts";
 import { AppRoute } from "./routes.ts";
-import { agent, pageId } from "./testing/fixtures.ts";
+import { OpenedPage } from "./features/pages/domain/editorPage.ts";
+import { agent, draftKey, pageId } from "./testing/fixtures.ts";
 
 const caw = agent("7d0c4b6e-1f2a-4c3d-8e9f-0a1b2c3d4e5f", "Caw");
 const atlas = agent("0b6f1d0e-6a4f-4c8e-9a51-6f0e2c1b7d3a", "Atlas");
@@ -160,17 +161,74 @@ const mainPageKey = (s: { readonly current: HtmlScene.Steps<typeof AppNoDeps>["c
   return Predicate.hasProperty(page, "key") ? page.key : undefined;
 };
 
+const draftRoute = AppRoute.NewPage({ search: { draft: draftKey } });
+const draftPath = AppRoute.print(draftRoute);
+
+/** What the page in the main area opens, as its props say. */
+const mainOpened = (s: { readonly current: HtmlScene.Steps<typeof AppNoDeps>["current"] }) => {
+  const page = s.current.get(Locator.tag("main")).children?.[0];
+
+  return Predicate.hasProperty(page, "props") && Predicate.hasProperty(page.props, "opened")
+    ? page.props.opened
+    : undefined;
+};
+
 describe("a new Page's draft", () => {
+  it.effect("a link to a new Page gets the draft's key into its address before it opens", () =>
+    Effect.gen(function* () {
+      const s = yield* loadedOn(AppRoute.NewPage({ search: { parent: pageId } }));
+
+      assert.strictEqual(mainPageKey(s), undefined);
+
+      s.expectExact(StartDraft)
+        .resolve(StartDraft, draftKey)
+        .expectExact(Router.PatchSearch)
+        .check((current) =>
+          assert.deepStrictEqual(current.pending[0]?.command.args, {
+            route: AppRoute.NewPage({ search: { parent: pageId } }),
+            patch: { draft: draftKey },
+            history: "replace",
+            scroll: false,
+          }),
+        )
+        .resolve(Router.PatchSearch, "navigated")
+        .subscription(
+          "effect/ui/Router",
+          AppMessage.ChangedRoute({
+            route: AppRoute.NewPage({ search: { parent: pageId, draft: draftKey } }),
+          }),
+        );
+
+      // Nothing can hold a key made up just now, so the draft opens at once.
+      assert.deepStrictEqual(
+        mainOpened(s),
+        OpenedPage.New({ draftKey, maybeParentId: Option.some(pageId) }),
+      );
+    }),
+  );
+
+  it.effect("a draft's address opened again asks whether it became a Page", () =>
+    Effect.gen(function* () {
+      const s = yield* loadedOn(draftRoute);
+
+      s.expectNone();
+      assert.deepStrictEqual(
+        mainOpened(s),
+        OpenedPage.Reopened({ draftKey, maybeParentId: Option.none() }),
+      );
+    }),
+  );
+
   it.effect(
     "once created, the address becomes the Page's in place, and the same editor stays open",
     () =>
       Effect.gen(function* () {
-        const s = yield* loadedOn(AppRoute.NewPage({ search: {} }));
-        const draftKey = mainPageKey(s);
+        const s = yield* loadedOn(draftRoute);
+        const mountKey = mainPageKey(s);
 
         s.childEmit(
           PagePage,
-          "/pages/new",
+          draftPath,
           PagePageEvents.CreatedPage({ pageId, maybeLeaving: Option.none() }),
         )
           .expectExact(ShowCreatedPage)
@@ -186,18 +244,18 @@ describe("a new Page's draft", () => {
             AppMessage.ChangedRoute({ route: AppRoute.Page({ params: { pageId } }) }),
           );
 
-        assert.strictEqual(draftKey, "/pages/new");
-        assert.strictEqual(mainPageKey(s), draftKey);
+        assert.strictEqual(mountKey, draftPath);
+        assert.strictEqual(mainPageKey(s), mountKey);
       }),
   );
 
   it.effect("the Page opened again later is a fresh one", () =>
     Effect.gen(function* () {
-      const s = yield* loadedOn(AppRoute.NewPage({ search: {} }));
+      const s = yield* loadedOn(draftRoute);
 
       s.childEmit(
         PagePage,
-        "/pages/new",
+        draftPath,
         PagePageEvents.CreatedPage({ pageId, maybeLeaving: Option.none() }),
       )
         .resolve(ShowCreatedPage, Component.noop)
@@ -217,12 +275,12 @@ describe("a new Page's draft", () => {
 
   it.effect("a draft created as the person left hands that leaving on with the Page", () =>
     Effect.gen(function* () {
-      const s = yield* loadedOn(AppRoute.NewPage({ search: {} }));
+      const s = yield* loadedOn(draftRoute);
       const back = Router.Attempt.members[2].make({ index: 0 });
 
       s.childEmit(
         PagePage,
-        "/pages/new",
+        draftPath,
         PagePageEvents.CreatedPage({ pageId, maybeLeaving: Option.some(back) }),
       )
         .expectExact(ShowCreatedPage)

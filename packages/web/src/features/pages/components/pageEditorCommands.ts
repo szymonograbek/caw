@@ -1,5 +1,5 @@
 import { CommentAnchor, CommentThread, ThreadId } from "@caw/plugin-web/page-comment";
-import { Page, PageId } from "@caw/plugin-web/page";
+import { DraftKey, Page, PageId } from "@caw/plugin-web/page";
 import { Duration, Effect, Layer, Option, Schema } from "effect";
 import { Command } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
@@ -9,6 +9,7 @@ import { ListPages } from "#queries/ListPages";
 import { ApiError } from "#domain/apiProblem";
 import { CawApi } from "../../../services/CawApi.ts";
 import type { PageCreation } from "../domain/newPage.ts";
+import { createRequest } from "../domain/newPage.ts";
 import { NewCommentField, ThreadCard } from "./CommentsPanel.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 
@@ -30,13 +31,17 @@ export class SavePage extends Command.Service<SavePage>()("pages/SavePage", {
 }
 
 /**
- * Creates the Page a draft becomes: `POST /pages` names it, then `PUT` writes the rest of
- * `content` when there is more than the heading. A Page that exists but missed its content
- * still succeeds: the editor sees the content is not on the server and saves it as an edit.
- * The new Page has no comment threads yet, so the editor opens on it with nothing to load.
+ * Creates the Page a draft becomes, with its content, in one request. A draft Caw already made
+ * a Page of answers that Page as it is: the editor sees what the Page lacks and saves it as an
+ * edit. The new Page has no comment threads yet, so the editor opens on it with nothing to load.
  */
 export class CreatePage extends Command.Service<CreatePage>()("pages/CreatePage", {
-  args: { title: Schema.String, parentId: Schema.Option(PageId), content: Schema.String },
+  args: {
+    title: Schema.String,
+    parentId: Schema.Option(PageId),
+    draft: DraftKey,
+    content: Schema.String,
+  },
   success: Page,
   error: ApiError,
   writes: (page) => [
@@ -49,16 +54,27 @@ export class CreatePage extends Command.Service<CreatePage>()("pages/CreatePage"
     Effect.gen(function* () {
       const api = yield* CawApi;
 
-      return ({ title, parentId, content }) =>
-        api.createPage({ title, parentId, content: Option.none(), draft: Option.none() }).pipe(
-          Effect.filterOrElse(
-            (created) => created.content === content,
-            (created) =>
-              api
-                .savePage(created.id, { base: created.content, text: content })
-                .pipe(Effect.orElseSucceed(() => created)),
-          ),
-        );
+      return (creation) => api.createPage(createRequest(creation, creation.content));
+    }),
+  );
+}
+
+/**
+ * Asks Caw which Page a reopened draft became, if any. The Page it finds goes into the
+ * editor's query, so the editor shows it without loading it again.
+ */
+export class FindDraftPage extends Command.Service<FindDraftPage>()("pages/FindDraftPage", {
+  args: { draft: DraftKey },
+  success: Schema.Option(Page),
+  error: ApiError,
+  writes: (maybePage) =>
+    Option.toArray(Option.map(maybePage, (page) => GetPage.set({ pageId: page.id }, page))),
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      return ({ draft }) => api.draftPage(draft);
     }),
   );
 }
@@ -148,6 +164,14 @@ export const savePage = (pageId: PageId, edit: { readonly base: string; readonly
     }),
   );
 
+export const findDraftPage = (draft: DraftKey) =>
+  FindDraftPage.make({ draft }).pipe(
+    Command.match({
+      onSuccess: (maybePage) => PageEditorMessage.SucceededFindDraftPage({ maybePage }),
+      onFailure: ({ problem }) => PageEditorMessage.FailedFindDraftPage({ problem }),
+    }),
+  );
+
 export const createPage = (creation: PageCreation) =>
   CreatePage.make(creation).pipe(
     Command.match({
@@ -206,6 +230,7 @@ export const reopenThread = (pageId: PageId, threadId: ThreadId) =>
 
 export const pageEditorCommandsLayer = Layer.mergeAll(
   CreatePage.layer,
+  FindDraftPage.layer,
   SavePage.layer,
   ReloadPage.layer,
   ReloadCommentThreads.layer,

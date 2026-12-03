@@ -6,6 +6,8 @@ import { ApiProblem } from "#domain/apiProblem";
 
 export const PageEditorMessage = UiSchema.TaggedEnum({
   ClickedRetryLoad: {},
+  SucceededFindDraftPage: { maybePage: Schema.Option(Page) },
+  FailedFindDraftPage: { problem: ApiProblem },
   ChangedMarkdown: { markdown: Schema.String },
   LeftTitle: {},
   RequestedLeave: { attempt: Router.Attempt },

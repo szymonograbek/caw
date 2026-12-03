@@ -1,4 +1,4 @@
-import { PageId } from "@caw/plugin-web/page";
+import { DraftKey, PageId } from "@caw/plugin-web/page";
 import type { Page, PageEdit } from "@caw/plugin-web/page";
 import { Data, Option, Schema } from "effect";
 import { Router, UiSchema } from "effect/ui";
@@ -22,31 +22,61 @@ export const Creation = UiSchema.TaggedEnum({
 export type Creation = typeof Creation.Type;
 
 /**
- * The Page in the editor: a draft that exists only here (`New`, under `maybeParentId`), or a
- * Page on the server with the person's unsaved edits (`Saved`). A draft becomes `Saved` once;
- * nothing turns a `Saved` Page back into a draft.
+ * The Page in the editor: a draft that exists only here (`New`, under `maybeParentId`), a
+ * reopened draft while Caw says whether it already became a Page (`Finding`), or a Page on the
+ * server with the person's unsaved edits (`Saved`). A draft becomes `Saved` once; nothing
+ * turns a `Saved` Page back into a draft.
  */
 export const EditorPage = UiSchema.TaggedEnum({
-  New: { maybeParentId: Schema.Option(PageId), text: Schema.String, creation: Creation },
+  Finding: { draftKey: DraftKey, maybeParentId: Schema.Option(PageId) },
+  New: {
+    draftKey: DraftKey,
+    maybeParentId: Schema.Option(PageId),
+    text: Schema.String,
+    creation: Creation,
+  },
   Saved: { pageId: PageId, draft: PageDraft },
 });
 
 export type EditorPage = typeof EditorPage.Type;
 
-/** What the editor opens: a new draft under `maybeParentId`, or the Page `pageId`. */
+/**
+ * What the editor opens: a draft under `maybeParentId` that the person just started, so no
+ * Page can have its key yet (`New`); a draft's address opened again, by a reload, history or
+ * a link, whose draft may be a Page by now (`Reopened`); or the Page `pageId`.
+ */
 export const OpenedPage = UiSchema.TaggedEnum({
-  New: { maybeParentId: Schema.Option(PageId) },
+  New: { draftKey: DraftKey, maybeParentId: Schema.Option(PageId) },
+  Reopened: { draftKey: DraftKey, maybeParentId: Schema.Option(PageId) },
   Existing: { pageId: PageId },
 });
 
 export type OpenedPage = typeof OpenedPage.Type;
 
+const blankDraft = (draftKey: DraftKey, maybeParentId: Option.Option<PageId>) =>
+  EditorPage.New({ draftKey, maybeParentId, text: emptyDraft, creation: Creation.Writing() });
+
 /** The editor's Page as it opens; a draft starts as `emptyDraft`. */
 export const openedPage = (opened: OpenedPage): EditorPage =>
   OpenedPage.match(opened, {
-    New: ({ maybeParentId }) =>
-      EditorPage.New({ maybeParentId, text: emptyDraft, creation: Creation.Writing() }),
+    New: ({ draftKey, maybeParentId }) => blankDraft(draftKey, maybeParentId),
+    Reopened: ({ draftKey, maybeParentId }) => EditorPage.Finding({ draftKey, maybeParentId }),
     Existing: ({ pageId }) => EditorPage.Saved({ pageId, draft: PageDraft.Synced() }),
+  });
+
+/**
+ * Caw answered which Page a reopened draft became, if any: the editor opens that Page, or
+ * the blank draft the person left. Only a `Finding` draft waits for that answer.
+ */
+export const foundDraft = (page: EditorPage, maybeFound: Option.Option<Page>): EditorPage =>
+  EditorPage.match(page, {
+    Finding: ({ draftKey, maybeParentId }) =>
+      Option.match(maybeFound, {
+        onNone: () => blankDraft(draftKey, maybeParentId),
+        onSome: (found) => EditorPage.Saved({ pageId: found.id, draft: PageDraft.Synced() }),
+      }),
+    New: () => page,
+    Saved: () => page,
   });
 
 type New = Extract<EditorPage, { readonly _tag: "New" }>;
@@ -64,7 +94,7 @@ const sending = (
   maybeLeaving: Option.Option<Router.Attempt>,
   untitledTitle: string,
 ): CreationStep => {
-  const creation = creationOf(page.text, page.maybeParentId, untitledTitle);
+  const creation = creationOf(page, untitledTitle);
 
   return {
     page: EditorPage.New({
@@ -77,6 +107,7 @@ const sending = (
 
 export const savedPageId = (page: EditorPage): Option.Option<PageId> =>
   EditorPage.match(page, {
+    Finding: () => Option.none(),
     New: () => Option.none(),
     Saved: ({ pageId }) => Option.some(pageId),
   });
@@ -87,6 +118,7 @@ export const savedPageId = (page: EditorPage): Option.Option<PageId> =>
  */
 export const mustCreateBeforeLeaving = (page: EditorPage): boolean =>
   EditorPage.match(page, {
+    Finding: () => false,
     New: ({ text, creation }) =>
       Creation.match(creation, {
         Writing: () => !isBlankDraft(text),
@@ -105,6 +137,7 @@ export const typedDraft = (page: New, text: string): New => EditorPage.New({ ...
 /** The person left the title: a draft with a title becomes a Page. */
 export const leftTitle = (page: EditorPage, untitledTitle: string): CreationStep =>
   EditorPage.match(page, {
+    Finding: () => unchanged(page),
     Saved: () => unchanged(page),
     New: (draft) =>
       Creation.match(draft.creation, {
@@ -127,6 +160,7 @@ export const leftTitle = (page: EditorPage, untitledTitle: string): CreationStep
  */
 export const retriedCreate = (page: EditorPage, untitledTitle: string): CreationStep =>
   EditorPage.match(page, {
+    Finding: () => unchanged(page),
     Saved: () => unchanged(page),
     New: (draft) => {
       if (!Creation.guards.Failed(draft.creation)) {
@@ -167,6 +201,7 @@ export const requestedLeave = (
   const go = Leaving.Go();
 
   return EditorPage.match(page, {
+    Finding: () => go,
     Saved: () => go,
     New: (draft) =>
       Creation.match(draft.creation, {
@@ -209,6 +244,7 @@ export const createdPage = (
   readonly maybeLeaving: Option.Option<Router.Attempt>;
 }> =>
   EditorPage.match(page, {
+    Finding: () => Option.none(),
     Saved: () => Option.none(),
     New: (draft) =>
       Creation.match(draft.creation, {
@@ -238,6 +274,7 @@ export const createdPage = (
 /** The server refused the draft: it stays a draft, with the problem to show. */
 export const createFailed = (page: EditorPage, problem: ApiProblem): EditorPage =>
   EditorPage.match(page, {
+    Finding: () => page,
     Saved: () => page,
     New: (draft) =>
       Creation.guards.Creating(draft.creation)
@@ -254,6 +291,7 @@ export interface SavedStep {
 /** Applies `step` to a saved Page's edits. A draft has no saved edits, so it stays as it is. */
 export const stepSaved = (page: EditorPage, step: (draft: PageDraft) => DraftStep): SavedStep =>
   EditorPage.match(page, {
+    Finding: () => ({ page, maybeSave: Option.none() }),
     New: () => ({ page, maybeSave: Option.none() }),
     Saved: ({ pageId, draft }) => {
       const next = step(draft);

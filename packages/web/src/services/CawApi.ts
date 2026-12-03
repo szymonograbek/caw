@@ -1,11 +1,11 @@
 import { DashboardView } from "@caw/plugin-web/dashboard-node";
 import { NewPage, Page, PageEdit, PageEntry, WorkspaceEvent } from "@caw/plugin-web/page";
-import type { PageId } from "@caw/plugin-web/page";
+import type { DraftKey, PageId } from "@caw/plugin-web/page";
 import { CommentThread, NewReply, NewThread } from "@caw/plugin-web/page-comment";
 import type { ThreadId } from "@caw/plugin-web/page-comment";
 import { WebMessage, WebStreamEvent } from "@caw/plugin-web/web-message";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import { Context, Data, Effect, Layer, PubSub, Schema, Stream } from "effect";
+import { Context, Data, Effect, Layer, Option, PubSub, Schema, Stream } from "effect";
 import { Sse } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { AgentSummary, NewAgentBody } from "@caw/plugin-web/web-agent";
@@ -65,6 +65,13 @@ const withJsonBody = <S extends Schema.Constraint>(
 const pageEditRequest = (pageId: PageId, edit: PageEdit) =>
   withJsonBody(PageEdit, edit, HttpClientRequest.put(pagePath(pageId)));
 
+const newPageRequest = (page: NewPage) =>
+  withJsonBody(NewPage, page, HttpClientRequest.post(`${base}/pages`));
+
+/** Sends `request` so the browser keeps it going after the page is gone. */
+const keepingAlive = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(Effect.provideService(FetchHttpClient.RequestInit, { keepalive: true }));
+
 const decodeChatEvents = Sse.decodeDataSchema(WebStreamEvent);
 
 const decodeWorkspaceEvents = Sse.decodeDataSchema(WorkspaceEvent);
@@ -89,6 +96,10 @@ export class CawApi extends Context.Service<
     readonly dashboard: Effect.Effect<DashboardView, ApiError>;
     readonly pages: Effect.Effect<ReadonlyArray<PageEntry>, ApiError>;
     readonly createPage: (page: NewPage) => Effect.Effect<Page, ApiError>;
+    /** Creates a draft as its tab closes, as `savePageOnUnload` saves a Page. */
+    readonly createPageOnUnload: (page: NewPage) => Effect.Effect<void, ApiError>;
+    /** The Page the draft `draft` became, or none when it has not become one. */
+    readonly draftPage: (draft: DraftKey) => Effect.Effect<Option.Option<Page>, ApiError>;
     readonly page: (pageId: PageId) => Effect.Effect<Page, ApiError>;
     readonly savePage: (pageId: PageId, edit: PageEdit) => Effect.Effect<Page, ApiError>;
     /**
@@ -217,13 +228,26 @@ export class CawApi extends Context.Service<
           Effect.withSpan("CawApi.pages"),
         ),
         createPage: Effect.fn("CawApi.createPage")(function* (page: NewPage) {
-          const request = yield* withJsonBody(
-            NewPage,
-            page,
-            HttpClientRequest.post(`${base}/pages`),
-          );
+          const request = yield* newPageRequest(page);
 
           return yield* read(Page, request);
+        }),
+        createPageOnUnload: Effect.fn("CawApi.createPageOnUnload")(function* (page: NewPage) {
+          const request = yield* newPageRequest(page);
+
+          yield* keepingAlive(send(request));
+        }),
+        draftPage: Effect.fn("CawApi.draftPage")(function* (draft: DraftKey) {
+          return yield* read(
+            Page,
+            HttpClientRequest.get(`${base}/drafts/${encodeURIComponent(draft)}`),
+          ).pipe(
+            Effect.asSome,
+            Effect.catchIf(
+              (error) => error.problem === "NotFound",
+              () => Effect.succeedNone,
+            ),
+          );
         }),
         page: Effect.fn("CawApi.page")(function* (pageId: PageId) {
           return yield* read(Page, HttpClientRequest.get(pagePath(pageId)));
@@ -239,9 +263,7 @@ export class CawApi extends Context.Service<
         ) {
           const request = yield* pageEditRequest(pageId, edit);
 
-          yield* send(request).pipe(
-            Effect.provideService(FetchHttpClient.RequestInit, { keepalive: true }),
-          );
+          yield* keepingAlive(send(request));
         }),
         threads: Effect.fn("CawApi.threads")(function* (pageId: PageId) {
           return yield* read(

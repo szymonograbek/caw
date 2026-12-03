@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { Head } from "effect/ui";
 import { Story } from "effect/ui/testing";
-import { entry, page, pageId } from "../../testing/fixtures.ts";
+import { draftKey, entry, page, pageId } from "../../testing/fixtures.ts";
 import { OpenedPage } from "../../features/pages/domain/editorPage.ts";
 import { PagePageNoDeps } from "./PagePage.ts";
 
@@ -39,7 +39,7 @@ describe("the Page route", () => {
 
   it.effect("a new Page's draft is named New page in the tab, and loads no Page", () =>
     Effect.gen(function* () {
-      const s = yield* pagePage(OpenedPage.New({ maybeParentId: Option.none() }));
+      const s = yield* pagePage(OpenedPage.New({ draftKey, maybeParentId: Option.none() }));
 
       s.loaded("pages", []);
       assert.deepStrictEqual(Story.head(s.current), [Head.title("New page")]);

@@ -46,6 +46,7 @@ export const PagePageNoDeps = Html.component({
       args: ({ props }) =>
         OpenedPage.match(props.opened, {
           New: () => undefined,
+          Reopened: () => undefined,
           Existing: ({ pageId }) => ({ pageId }),
         }),
     },
@@ -61,6 +62,7 @@ export const PagePageNoDeps = Html.component({
 
     const title = OpenedPage.match(props.opened, {
       New: () => Option.some(i18n._(copy.newPage)),
+      Reopened: () => Option.some(i18n._(copy.newPage)),
       Existing: ({ pageId }) =>
         loadedValue(loadStateOf(queries.page)).pipe(
           Option.map((page) => page.title),

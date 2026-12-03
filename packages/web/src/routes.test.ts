@@ -5,6 +5,7 @@ import { Option } from "effect";
 import { isPrefixedLocale, localeBase, localeOfPath, LocaleSchema } from "./i18n/localePrefix.ts";
 import { sourceLocale } from "./i18n/locales.ts";
 import { AppRoute } from "./routes.ts";
+import { draftKey } from "./testing/fixtures.ts";
 
 const routeOf = (path: string) =>
   Option.getOrElse(AppRoute.parse(path), () => assert.fail(`no route for ${path}`));
@@ -45,6 +46,10 @@ describe("routes", () => {
     assert.deepStrictEqual(
       routeOf("/pages/new?parent=homelab"),
       AppRoute.NewPage({ search: { parent } }),
+    );
+    assert.deepStrictEqual(
+      routeOf(`/pages/new?parent=homelab&draft=${draftKey}`),
+      AppRoute.NewPage({ search: { parent, draft: draftKey } }),
     );
   });
 
