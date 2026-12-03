@@ -6,17 +6,16 @@ import { msg } from "@lingui/core/macro";
 import { DateTime, Option } from "effect";
 import type { View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Button } from "#components/Button";
+import { Button, IconButton } from "#components/Button";
 import type { ThreadComment } from "#components/CommentThread";
 import { CommentThread as CommentThreadCard } from "#components/CommentThread";
-import { Composer } from "#components/Composer";
+import { CompactComposer } from "#components/Composer";
 import { DisclosureSection } from "#components/DisclosureSection";
 import { HintText } from "#components/HintText";
 import { parseMarkdown } from "#components/markdown";
 import { ActionNotice } from "#components/Notice";
 import { StatusText } from "#components/StatusText";
 import { RailPanel, RailPanelHeader } from "#components/RailPanel";
-import { Toolbar } from "#components/Toolbar";
 import type { ApiProblem } from "#domain/apiProblem";
 import { problemCopy } from "#domain/apiProblem";
 import type { LoadState } from "#domain/loadState";
@@ -105,12 +104,21 @@ const threadComment = (comment: Comment, input: CommentsPanelInput): ThreadComme
   return {
     id: comment.id,
     author: name,
-    maybeFace: CommentAuthor.match(comment.author, {
-      Person: () => Option.none(),
-      Agent: ({ agentId }) => Option.some(agentAvatar(input.agents, agentId, name)),
+    face: CommentAuthor.match(comment.author, {
+      Person: () => ({ _tag: "Initial" as const, name }),
+      Agent: ({ agentId }) => ({
+        _tag: "Picture" as const,
+        item: agentAvatar(input.agents, agentId, name),
+      }),
     }),
     time: input.i18n.date(DateTime.toDateUtc(comment.at), {
-      dateStyle: "medium",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+    fullTime: input.i18n.date(DateTime.toDateUtc(comment.at), {
+      dateStyle: "full",
       timeStyle: "short",
     }),
     dateTime: DateTime.formatIso(comment.at),
@@ -148,7 +156,7 @@ const ReplyView = (h: H, threadId: ThreadId, input: CommentsPanelInput) => {
   const submit = PageEditorMessage.SubmittedReply({ threadId });
 
   return [
-    Composer(h, {
+    CompactComposer(h, {
       key: `${threadId}-reply`,
       maybeRef: Option.none(),
       label: input.i18n._(copy.replyLabel),
@@ -177,6 +185,7 @@ const ReplyView = (h: H, threadId: ThreadId, input: CommentsPanelInput) => {
   ];
 };
 
+/** Resolve or Reopen, which sits at the top of a thread, and says so while Caw works on it. */
 const StatusAction = (h: H, thread: CommentThread, input: CommentsPanelInput) => {
   const maybeChange = statusChangeOf(input.statusChanges, thread.id);
 
@@ -189,10 +198,28 @@ const StatusAction = (h: H, thread: CommentThread, input: CommentsPanelInput) =>
   );
 
   const action = isOpen(thread)
-    ? { label: copy.resolve, onPress: PageEditorMessage.ClickedResolve({ threadId: thread.id }) }
-    : { label: copy.reopen, onPress: PageEditorMessage.ClickedReopen({ threadId: thread.id }) };
+    ? {
+        label: copy.resolve,
+        icon: "check" as const,
+        onPress: PageEditorMessage.ClickedResolve({ threadId: thread.id }),
+      }
+    : {
+        label: copy.reopen,
+        icon: "retry" as const,
+        onPress: PageEditorMessage.ClickedReopen({ threadId: thread.id }),
+      };
 
-  const failure = Option.flatMap(maybeChange, (change) =>
+  return IconButton(h, {
+    label: Option.getOrElse(pendingLabel, () => input.i18n._(action.label)),
+    icon: action.icon,
+    onPress: action.onPress,
+    isDisabled: Option.isSome(pendingLabel),
+    variant: "Ghost",
+  });
+};
+
+const statusFailure = (h: H, thread: CommentThread, input: CommentsPanelInput) =>
+  Option.flatMap(statusChangeOf(input.statusChanges, thread.id), (change) =>
     StatusChanges.match(change, {
       Resolving: () => Option.none(),
       Reopening: () => Option.none(),
@@ -206,22 +233,7 @@ const StatusAction = (h: H, thread: CommentThread, input: CommentsPanelInput) =>
           }),
         ),
     }),
-  );
-
-  return [
-    Toolbar(h).children(
-      Button(h, {
-        label: Option.getOrElse(pendingLabel, () => input.i18n._(action.label)),
-        variant: "Ghost",
-        onPress: action.onPress,
-        isDisabled: Option.isSome(pendingLabel),
-        maybeIcon: Option.none(),
-        isWide: false,
-      }),
-    ),
-    Option.getOrNull(failure),
-  ];
-};
+  ).pipe(Option.getOrNull);
 
 const ThreadView = (
   h: H,
@@ -233,15 +245,16 @@ const ThreadView = (
     maybeRef: Option.some(ThreadCard.at(thread.id)),
     label: translateWith(input.i18n, copy.threadLabel, { quote: shortQuote(thread.anchor.quote) }),
     quote: thread.anchor.quote,
-    isSelected: false,
+    actions: StatusAction(h, thread, input),
     maybeNote: input.detached.includes(thread.id)
       ? Option.some(input.i18n._(copy.detached))
       : Option.none(),
     comments: thread.comments.map((comment) => threadComment(comment, input)),
     maybeStatus: replyingStatus(thread, input.i18n),
-    footer: isOpen(thread)
-      ? [...ReplyView(h, thread.id, input), ...StatusAction(h, thread, input)]
-      : StatusAction(h, thread, input),
+    footer: [
+      statusFailure(h, thread, input),
+      ...(isOpen(thread) ? ReplyView(h, thread.id, input) : []),
+    ],
     maybeOnSelect,
   }).key(thread.id);
 
@@ -254,12 +267,12 @@ const NewCommentView = (
     maybeRef: Option.none(),
     label: input.i18n._(copy.newComment),
     quote: view.anchor.quote,
-    isSelected: false,
+    actions: null,
     maybeNote: Option.none(),
     comments: [],
     maybeStatus: isSending(view.send) ? Option.some(input.i18n._(copy.sending)) : Option.none(),
     footer: [
-      Composer(h, {
+      CompactComposer(h, {
         key: "new-comment",
         maybeRef: Option.some(NewCommentField),
         label: input.i18n._(copy.composerLabel),

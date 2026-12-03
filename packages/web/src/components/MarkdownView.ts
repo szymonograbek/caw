@@ -120,14 +120,54 @@ const styles = stylex.create({
   },
 });
 
+/** The compact scale: body text at the size of the text around it, and tighter spacing. */
+const compact = stylex.create({
+  body: {
+    fontSize: font.sizeSm,
+    lineHeight: font.lineBody,
+  },
+  gap: {
+    marginBottom: { default: space.sm, ":last-child": space.none },
+  },
+  heading: {
+    fontSize: font.sizeSm,
+    marginBottom: space.xs,
+    marginTop: { default: space.md, ":first-child": space.none },
+  },
+  headingLarge: {
+    fontSize: font.sizeMd,
+  },
+  list: {
+    paddingInlineStart: space.lg,
+  },
+});
+
+/**
+ * `Regular` reads as a message on its own, such as an Agent's reply in chat. `Compact` sits
+ * beside other text at its size, such as a comment in a thread.
+ */
+type MarkdownScale = "Regular" | "Compact";
+
 const headingStyle = {
-  1: styles.headingLarge,
-  2: styles.headingLarge,
-  3: styles.headingMedium,
-  4: styles.headingSmall,
-  5: styles.headingSmall,
-  6: styles.headingSmall,
+  Regular: {
+    1: [styles.headingLarge],
+    2: [styles.headingLarge],
+    3: [styles.headingMedium],
+    4: [styles.headingSmall],
+    5: [styles.headingSmall],
+    6: [styles.headingSmall],
+  },
+  Compact: {
+    1: [compact.heading, compact.headingLarge],
+    2: [compact.heading, compact.headingLarge],
+    3: [compact.heading],
+    4: [compact.heading],
+    5: [compact.heading],
+    6: [compact.heading],
+  },
 } as const;
+
+const isCompact = (scale: MarkdownScale) => scale === "Compact";
 
 const InlineView = <M>(h: Html.H<M>, inline: Inline): View.Content<M> | string =>
   InlineCase.$match(inline, {
@@ -149,13 +189,13 @@ const InlinesView = <M>(
   inlines: ReadonlyArray<Inline>,
 ): ReadonlyArray<View.Content<M> | string> => inlines.map((inline) => InlineView(h, inline));
 
-const ListItemView = <M>(h: Html.H<M>, item: ListItem) =>
+const ListItemView = <M>(h: Html.H<M>, item: ListItem, scale: MarkdownScale) =>
   h.li.class(className(styles.listItem)).children(
     Option.match(item.maybeChecked, {
       onNone: () => null,
       onSome: (checked) => (checked ? "☑ " : "☐ "),
     }),
-    BlocksView(h, item.blocks),
+    BlocksView(h, item.blocks, scale),
   );
 
 const CodeBlockView = <M>(h: Html.H<M>, language: Option.Option<string>, code: string) =>
@@ -203,25 +243,29 @@ const TableView = <M>(
 const headingElement = <M>(h: Html.H<M>, level: 1 | 2 | 3 | 4 | 5 | 6) =>
   ({ 1: h.h1, 2: h.h2, 3: h.h3, 4: h.h4, 5: h.h5, 6: h.h6 })[level];
 
-const BlockView = <M>(h: Html.H<M>, block: Block): View.Content<M> =>
+const BlockView = <M>(h: Html.H<M>, block: Block, scale: MarkdownScale): View.Content<M> =>
   BlockCase.$match(block, {
     Paragraph: ({ inlines }) =>
-      h.p.class(className(styles.paragraph)).children(InlinesView(h, inlines)),
+      h.p
+        .class(className(styles.paragraph, isCompact(scale) && compact.gap))
+        .children(InlinesView(h, inlines)),
     Plain: ({ inlines }) => h.p.class(className(styles.plain)).children(InlinesView(h, inlines)),
     Heading: ({ level, inlines }) =>
       headingElement(h, level)
-        .class(className(styles.heading, headingStyle[level]))
+        .class(className(styles.heading, ...headingStyle[scale][level]))
         .children(InlinesView(h, inlines)),
     CodeBlock: ({ language, code }) => CodeBlockView(h, language, code),
     Quote: ({ blocks }) =>
-      h.blockquote.class(className(styles.quote)).children(BlocksView(h, blocks)),
-    List: ({ ordered, start, items }) =>
-      ordered
-        ? h.ol
-            .attr("start", String(start))
-            .class(className(styles.list))
-            .children(items.map((item) => ListItemView(h, item)))
-        : h.ul.class(className(styles.list)).children(items.map((item) => ListItemView(h, item))),
+      h.blockquote
+        .class(className(styles.quote, isCompact(scale) && compact.gap))
+        .children(BlocksView(h, blocks, scale)),
+    List: ({ ordered, start, items }) => {
+      const list = ordered ? h.ol.attr("start", String(start)) : h.ul;
+
+      return list
+        .class(className(styles.list, isCompact(scale) && [compact.list, compact.gap]))
+        .children(items.map((item) => ListItemView(h, item, scale)));
+    },
     Rule: () => h.hr.class(className(styles.rule)),
     Table: ({ header, rows }) => TableView(h, header, rows),
   });
@@ -229,7 +273,23 @@ const BlockView = <M>(h: Html.H<M>, block: Block): View.Content<M> =>
 const BlocksView = <M>(
   h: Html.H<M>,
   blocks: ReadonlyArray<Block>,
-): ReadonlyArray<View.Content<M>> => blocks.map((block) => BlockView(h, block));
+  scale: MarkdownScale,
+): ReadonlyArray<View.Content<M>> => blocks.map((block) => BlockView(h, block, scale));
+
+const MarkdownBody = <M>(
+  h: Html.H<M>,
+  blocks: ReadonlyArray<Block>,
+  scale: MarkdownScale,
+): View.Content<M> =>
+  h.div
+    .class(className(styles.body, isCompact(scale) && compact.body))
+    .children(BlocksView(h, blocks, scale));
 
 export const MarkdownView = <M>(h: Html.H<M>, blocks: ReadonlyArray<Block>): View.Content<M> =>
-  h.div.class(className(styles.body)).children(BlocksView(h, blocks));
+  MarkdownBody(h, blocks, "Regular");
+
+/** Markdown at the size of the text around it, such as an Agent's comment beside a person's. */
+export const CompactMarkdownView = <M>(
+  h: Html.H<M>,
+  blocks: ReadonlyArray<Block>,
+): View.Content<M> => MarkdownBody(h, blocks, "Compact");

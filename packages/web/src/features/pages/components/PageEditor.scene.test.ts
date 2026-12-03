@@ -347,7 +347,7 @@ describe("the comments beside a Page", () => {
     }),
   );
 
-  it.effect("a thread shows its quote, who said what, and an Agent replying", () =>
+  it.effect("a thread shows its quote, a face for each author, and an Agent replying", () =>
     Effect.gen(function* () {
       const busy = thread({
         comments: [
@@ -367,8 +367,8 @@ describe("the comments beside a Page", () => {
         .toExist()
         .expect(HtmlLocator.role("button", { name: anchor.quote }))
         .toExist()
-        .expect(Locator.text("You"))
-        .toExist()
+        .expect(HtmlLocator.role("img", { name: "You" }))
+        .toHaveText("Y")
         .expect(HtmlLocator.role("img", { name: longName }))
         .toExist()
         .expect(Locator.text("Homelab Researcher is replying…"))
