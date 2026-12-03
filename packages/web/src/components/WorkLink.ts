@@ -14,7 +14,7 @@ const styles = stylex.create({
     textDecoration: "none",
     alignItems: "center",
     color: { default: color.faint, ":hover": color.text },
-    display: { default: "flex", [breakpoint.narrow]: "none" },
+    display: "flex",
     fontSize: font.sizeXs,
     outlineColor: { default: null, ":focus-visible": color.focus },
     outlineStyle: { default: null, ":focus-visible": "solid" },
@@ -32,6 +32,8 @@ const styles = stylex.create({
   },
   text: {
     overflow: "hidden",
+    // A narrow bar has room for the crow and the count only; the link's label still names the Page.
+    display: { default: null, [breakpoint.narrow]: "none" },
     textOverflow: "ellipsis",
     minWidth: space.none,
   },
@@ -42,7 +44,7 @@ const styles = stylex.create({
   },
 });
 
-/** A quiet link to where an agent is working: its crow, a short line, and a count of the others. */
+/** A quiet link to where an agent is working: its crow, a short line on wide screens, and a count of the others. */
 export const WorkLink = <M>(
   h: Html.H<M>,
   options: {
