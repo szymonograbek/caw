@@ -194,6 +194,7 @@ const PageEditorDef = Html.component({
 const editorMessage = (report: EditorReport): PageEditorMessage =>
   EditorReport.$match(report, {
     ChangedMarkdown: ({ markdown }) => PageEditorMessage.ChangedMarkdown({ markdown }),
+    LeftTitle: () => PageEditorMessage.LeftTitle(),
     RequestedComment: ({ anchor }) => PageEditorMessage.RequestedComment({ anchor }),
     SelectedHighlight: ({ id }) =>
       PageEditorMessage.ClickedHighlight({ threadId: ThreadId.make(id) }),
@@ -222,6 +223,7 @@ export const PageEditorNoDeps = PageEditorDef.make({
         onNone: () => $.model,
         onSome: (page) => $.evolve({ draft: typed($.model.draft, page.content, markdown) }),
       }),
+    LeftTitle: ($) => $.model,
     ElapsedSaveDelay: ($) => {
       const step = pausedTyping($.model.draft);
 
@@ -392,10 +394,11 @@ export const PageEditorNoDeps = PageEditorDef.make({
           SaveProblem(h, model.draft, i18n),
           MarkdownEditor(h, {
             markdown: shownText(model.draft, page.content),
-            opening: isUntouched(page.content, i18n._(untitled)) ? "TitleSelected" : "Unfocused",
+            opening: isUntouched(page.content, i18n._(untitled)) ? "InTitle" : "Unfocused",
             agents: agents.map(mentionAgent),
             label: i18n._(copy.editorLabel),
             placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),
+            titlePlaceholder: i18n._(untitled),
             highlights: highlightsOf(
               Option.getOrElse(loadedValue(threads), () => []),
               shownThread(model.panel),

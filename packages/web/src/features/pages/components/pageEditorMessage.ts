@@ -7,6 +7,7 @@ import { ApiProblem } from "#domain/apiProblem";
 export const PageEditorMessage = UiSchema.TaggedEnum({
   ClickedRetryLoad: {},
   ChangedMarkdown: { markdown: Schema.String },
+  LeftTitle: {},
   ElapsedSaveDelay: {},
   SucceededSavePage: { page: Page },
   FailedSavePage: { problem: ApiProblem },

@@ -62,6 +62,7 @@ const editorArgs = (markdown: string) => ({
   agents: mentionable,
   label: "Page content",
   placeholder: emptyHint,
+  titlePlaceholder: "Untitled",
   commentLabel: "Comment",
 });
 
@@ -244,7 +245,7 @@ describe("a Page", () => {
           .expectMount(
             AttachMarkdownEditor({
               ...editorArgs(untouched),
-              opening: "TitleSelected",
+              opening: "InTitle",
               highlights: [],
             }),
           )

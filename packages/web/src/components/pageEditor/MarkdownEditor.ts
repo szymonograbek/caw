@@ -43,12 +43,14 @@ export type EditorReport = Data.TaggedEnum<{
   HoveredHighlight: { readonly id: string };
   LeftHighlight: { readonly id: string };
   PlacedHighlights: { readonly missing: ReadonlyArray<string> };
+  /** The person left the Page's title: see `leavingTitle`. */
+  LeftTitle: {};
 }>;
 
 export const EditorReport = Data.taggedEnum<EditorReport>();
 
-/** Where the cursor goes when the editor opens; later values are ignored. */
-export const EditorOpening = Schema.Literals(["Unfocused", "TitleSelected"]);
+/** Where the caret goes when the editor opens; later values are ignored. */
+export const EditorOpening = Schema.Literals(["Unfocused", "InTitle"]);
 
 export type EditorOpening = typeof EditorOpening.Type;
 
@@ -59,6 +61,7 @@ const sameAgents = Schema.toEquivalence(Schema.Array(MentionAgent));
 const sameLabels = Equivalence.Struct({
   label: Equivalence.String,
   placeholder: Equivalence.String,
+  titlePlaceholder: Equivalence.String,
 });
 
 export const AttachMarkdownEditor = Mount.makeStream(
@@ -70,6 +73,7 @@ export const AttachMarkdownEditor = Mount.makeStream(
       agents: Schema.Array(MentionAgent),
       label: Schema.String,
       placeholder: Schema.String,
+      titlePlaceholder: Schema.String,
       highlights: Schema.Array(Highlight),
       commentLabel: Schema.String,
     },
@@ -87,7 +91,11 @@ export const AttachMarkdownEditor = Mount.makeStream(
               root,
               markdown: opened.markdown,
               opening: opened.opening,
-              labels: { label: opened.label, placeholder: opened.placeholder },
+              labels: {
+                label: opened.label,
+                placeholder: opened.placeholder,
+                titlePlaceholder: opened.titlePlaceholder,
+              },
               agents: () => MutableRef.get(agents),
               commentLabel: opened.commentLabel,
               onChange: (markdown) => {
@@ -104,6 +112,7 @@ export const AttachMarkdownEditor = Mount.makeStream(
                 Queue.offerUnsafe(queue, EditorReport.LeftHighlight({ id })),
               onPlaceHighlights: (missing) =>
                 Queue.offerUnsafe(queue, EditorReport.PlacedHighlights({ missing })),
+              onLeaveTitle: () => Queue.offerUnsafe(queue, EditorReport.LeftTitle()),
             }),
           ),
           (opening) => Effect.sync(() => opening.destroy()),
@@ -137,7 +146,7 @@ export const AttachMarkdownEditor = Mount.makeStream(
           (next) => MutableRef.set(agents, next),
         );
         yield* follow(
-          ({ label, placeholder }) => ({ label, placeholder }),
+          ({ label, placeholder, titlePlaceholder }) => ({ label, placeholder, titlePlaceholder }),
           sameLabels,
           (labels) => session.relabel(labels),
         );
@@ -158,6 +167,7 @@ export const MarkdownEditor = <M>(
     readonly agents: ReadonlyArray<MentionAgent>;
     readonly label: string;
     readonly placeholder: string;
+    readonly titlePlaceholder: string;
     readonly highlights: ReadonlyArray<Highlight>;
     readonly commentLabel: string;
     readonly onReport: (report: EditorReport) => M;
@@ -170,6 +180,7 @@ export const MarkdownEditor = <M>(
       agents: options.agents,
       label: options.label,
       placeholder: options.placeholder,
+      titlePlaceholder: options.titlePlaceholder,
       highlights: options.highlights,
       commentLabel: options.commentLabel,
     }).pipe(Mount.map(options.onReport)),

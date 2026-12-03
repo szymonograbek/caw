@@ -7,14 +7,13 @@ import { codeMirror } from "@milkdown/crepe/feature/code-mirror";
 import { cursor } from "@milkdown/crepe/feature/cursor";
 import { linkTooltip } from "@milkdown/crepe/feature/link-tooltip";
 import { listItem } from "@milkdown/crepe/feature/list-item";
-import { placeholder, placeholderConfig } from "@milkdown/crepe/feature/placeholder";
 import { table } from "@milkdown/crepe/feature/table";
 import { toolbar } from "@milkdown/crepe/feature/toolbar";
 import { editorViewCtx, editorViewOptionsCtx, parserCtx } from "@milkdown/kit/core";
 import { headingAttr, linkAttr } from "@milkdown/kit/preset/commonmark";
 import { keymap } from "@milkdown/kit/prose/keymap";
 import { Slice } from "@milkdown/kit/prose/model";
-import { Plugin, PluginKey, Selection, TextSelection } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, Selection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { Option } from "effect";
@@ -28,6 +27,7 @@ import type { Highlight } from "./highlights.ts";
 import { highlightPlugin, selectedAnchor, showHighlights } from "./highlights.ts";
 import { mentionMenu } from "./mentionMenu.ts";
 import type { MentionAgent } from "./mentions.ts";
+import { focusTitle, leavingTitle, pagePlaceholders, redrawPlaceholders } from "./pageTitle.ts";
 import type { TextAnchor } from "./textAnchor.ts";
 
 const styles = stylex.create({
@@ -93,21 +93,12 @@ const headingStyle = (level: number) => {
   return styles.headingSmall;
 };
 
-export type EditorLabels = Readonly<{ label: string; placeholder: string }>;
-
-/** Focuses `view` with the text of its first heading selected, so typing replaces it. */
-const selectTitle = (view: EditorView): void => {
-  const first = view.state.doc.firstChild;
-
-  if (first === null || first.type.name !== "heading") {
-    return;
-  }
-
-  const from = 1;
-  const selection = TextSelection.create(view.state.doc, from, from + first.content.size);
-  view.dispatch(view.state.tr.setSelection(selection));
-  view.focus();
-};
+/** The editor's accessible name, the writing hint in an empty body, and an empty title's placeholder. */
+export type EditorLabels = Readonly<{
+  label: string;
+  placeholder: string;
+  titlePlaceholder: string;
+}>;
 
 const commentIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/></svg>`;
 
@@ -141,9 +132,11 @@ export const openPageEditor = (
     onHoverHighlight: (id: string) => void;
     onLeaveHighlight: (id: string) => void;
     onPlaceHighlights: (missing: ReadonlyArray<string>) => void;
+    onLeaveTitle: () => void;
   }>,
 ): Promise<PageEditorSession> => {
   const crepe = new CrepeBuilder({ root: config.root, defaultValue: config.markdown });
+  let labels = config.labels;
   let maybeMarkdown = Option.none<EditorMarkdown>();
   let loaded: Loaded = { source: { blocks: [], trailing: "" }, text: config.markdown };
 
@@ -201,8 +194,7 @@ export const openPageEditor = (
       },
     })
     .addFeature(table)
-    .addFeature(codeMirror)
-    .addFeature(placeholder, { text: config.labels.placeholder, mode: "doc" });
+    .addFeature(codeMirror);
 
   crepe.editor
     .config((ctx) => {
@@ -216,6 +208,8 @@ export const openPageEditor = (
       ctx.set(linkAttr.key, () => ({ class: className(styles.link) }));
     })
     .use(reportChanges)
+    .use(pagePlaceholders(() => ({ title: labels.titlePlaceholder, body: labels.placeholder })))
+    .use(leavingTitle(config.onLeaveTitle))
     .use(mentionMenu(config.agents))
     .use(
       highlightPlugin({
@@ -235,8 +229,8 @@ export const openPageEditor = (
       maybeMarkdown = Option.some(markdown);
       loaded = { source, text: markdown.markdownOf(source, view.state.doc) };
 
-      if (config.opening === "TitleSelected") {
-        selectTitle(view);
+      if (config.opening === "InTitle") {
+        focusTitle(view);
       }
 
       return {
@@ -256,12 +250,10 @@ export const openPageEditor = (
           view.dispatch(transaction);
         },
         highlight: (highlights: ReadonlyArray<Highlight>) => showHighlights(view, highlights),
-        relabel: (labels: EditorLabels) => {
-          ctx.update(placeholderConfig.key, (current) => ({
-            ...current,
-            text: labels.placeholder,
-          }));
-          view.setProps({ attributes: documentAttributes(labels) });
+        relabel: (next: EditorLabels) => {
+          labels = next;
+          view.setProps({ attributes: documentAttributes(next) });
+          redrawPlaceholders(view);
         },
         destroy: () => {
           void crepe.destroy();
