@@ -24,27 +24,43 @@ const styles = stylex.create({
     minHeight: size.control,
     minWidth: space.none,
   },
+  faces: {
+    alignItems: "center",
+    display: "flex",
+    flexShrink: 0,
+  },
   face: {
     borderRadius: radius.sm,
     overflow: "hidden",
     display: "flex",
     flexShrink: 0,
   },
+  stacked: {
+    boxShadow: `0 0 0 ${size.focusRing} ${color.page}`,
+    marginInlineStart: { default: size.crowOverlap, ":first-child": space.none },
+  },
   text: {
     overflow: "hidden",
-    // A narrow bar has room for the crow and the count only; the link's label still names the Page.
+    // A narrow bar has room for the crows and the short text only; the link's label still says it all.
     display: { default: null, [breakpoint.narrow]: "none" },
     textOverflow: "ellipsis",
     minWidth: space.none,
   },
-  more: {
+  short: {
     color: color.muted,
+    display: { default: "none", [breakpoint.narrow]: "inline" },
     flexShrink: 0,
     fontVariantNumeric: "tabular-nums",
   },
 });
 
-/** A quiet link to where an agent is working: its crow, a short line on wide screens, and a count of the others. */
+/** The most crows the link stacks; its text and label count the rest. */
+const shownFaces = 3;
+
+/**
+ * A quiet link to where agents are at work: their crows, then a line that truncates on wide
+ * screens and gives way to a short text, if any, on narrow ones.
+ */
 export const WorkLink = <M>(
   h: Html.H<M>,
   options: {
@@ -52,20 +68,26 @@ export const WorkLink = <M>(
     /** The full sentence, for assistive technology and the tooltip. */
     readonly label: string;
     readonly text: string;
-    readonly ground: CrowGround;
-    readonly maybeMore: Option.Option<string>;
+    /** What a narrow bar shows after the crows instead of the text. */
+    readonly maybeShort: Option.Option<string>;
+    readonly grounds: readonly [CrowGround, ...ReadonlyArray<CrowGround>];
   },
 ) =>
   h.a
     .attrs({ href: options.href, "aria-label": options.label, title: options.label })
     .class(className(styles.link))
     .children(
-      h.span
-        .class(className(styles.face))
-        .children(Crow(h, { ground: options.ground, size: "Tiny", isCalling: true })),
+      h.span.class(className(styles.faces)).children(
+        options.grounds.slice(0, shownFaces).map((ground, index) =>
+          h.span
+            .key(String(index))
+            .class(className(styles.face, options.grounds.length > 1 && styles.stacked))
+            .children(Crow(h, { ground, size: "Tiny", isCalling: true })),
+        ),
+      ),
       h.span.class(className(styles.text)).children(options.text),
-      Option.match(options.maybeMore, {
+      Option.match(options.maybeShort, {
         onNone: () => null,
-        onSome: (more) => h.span.class(className(styles.more)).children(more),
+        onSome: (short) => h.span.class(className(styles.short)).children(short),
       }),
     );

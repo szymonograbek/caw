@@ -134,28 +134,24 @@ describe("the agent menu", () => {
     }),
   );
 
-  it.effect("beside the button, the first Agent at work links to its Page", () =>
+  it.effect("beside the button, nothing links to a Page while no Agent is at work", () =>
+    Effect.gen(function* () {
+      const s = yield* loadedMenu();
+
+      s.loaded("pages", [entry("gear", "Gear", Option.none())])
+        .expect(HtmlLocator.role("link"))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("beside the button, the one Agent at work says who it is and links to its Page", () =>
     Effect.gen(function* () {
       const s = yield* loadedMenu();
 
       s.expect(HtmlLocator.role("link", { name: "Planner is working on Tracker" }))
-        .toHaveAttribute("href", "/pages/tracker")
+        .toHaveAttributes({ href: "/pages/tracker", title: "Planner is working on Tracker" })
         .expect(HtmlLocator.role("link", { name: "Planner is working on Tracker" }))
-        .toHaveText("working on Tracker");
-    }),
-  );
-
-  it.effect("when several Agents are at work, the link counts the others", () =>
-    Effect.gen(function* () {
-      const s = yield* loadedMenu();
-
-      s.loaded("pages", [tracker, gifts])
-        .expect(
-          HtmlLocator.role("link", {
-            name: "Planner is working on Tracker. 1 more agent is working",
-          }),
-        )
-        .toHaveText("working on Tracker+1");
+        .toHaveText("Planner is working on Tracker");
     }),
   );
 
@@ -168,10 +164,27 @@ describe("the agent menu", () => {
 
         s.loaded("pages", [inbox])
           .expect(HtmlLocator.role("link", { name: "Caw is reading Inbox" }))
-          .toHaveText("reading Inbox")
+          .toHaveText("Caw is reading Inbox")
           .childEmit(Menu, MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null }))
           .expect(row(/^Caw/))
           .toHaveText("CawReading Inbox");
+      }),
+  );
+
+  it.effect(
+    "once a second Agent starts, the link counts them and goes to the Pages list instead of switching Agent",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loadedMenu();
+        const both = `2 agents working: Planner is working on Tracker and ${longName} is working on Gifts`;
+
+        s.loaded("pages", [tracker, gifts])
+          .expect(HtmlLocator.role("link", { name: "Planner is working on Tracker" }))
+          .toBeAbsent()
+          .expect(HtmlLocator.role("link", { name: both }))
+          .toHaveAttributes({ href: "/pages", title: both })
+          .expect(HtmlLocator.role("link", { name: both }))
+          .toHaveText("2 agents working2");
       }),
   );
 

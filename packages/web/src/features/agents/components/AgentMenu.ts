@@ -21,11 +21,12 @@ import { LocaleSchema } from "../../../i18n/localePrefix.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { AppRoute } from "../../../routes.ts";
 import { CawApi } from "../../../services/CawApi.ts";
-import type { CrewWork } from "../domain/agentMenu.ts";
+import type { BusyMember } from "../domain/agentMenu.ts";
 import {
   AgentMenuChoice,
   agentValue,
   choiceOf,
+  CrewWork,
   crewWorkOf,
   newAgentValue,
   shownMemberOf,
@@ -38,24 +39,23 @@ const copy = {
   heading: msg`Chat with`,
   newAgent: msg`New agent`,
   retry: msg({ message: "Your agents did not load. {reason} Try again" }),
-  moreWork: msg({ message: "+{count}" }),
-  moreWorkLabel: msg({
-    message:
-      "{work}. {count, plural, one {# more agent is working} other {# more agents are working}}",
+  severalWorking: msg({
+    message: "{count, plural, one {# agent working} other {# agents working}}",
+  }),
+  severalWorkingLabel: msg({
+    message: "{count, plural, one {# agent working} other {# agents working}}: {work}",
   }),
 };
 
-/** How each kind of work reads: on the Agent's menu row, in the link beside the button, and as that link's full label. */
+/** How each kind of work reads: on the Agent's menu row, and as a sentence in the link beside the button. */
 const workCopy = AgentWork.$match({
   Reading: () => ({
     row: msg({ message: "Reading {page}" }),
-    link: msg({ message: "reading {page}" }),
-    label: msg({ message: "{name} is reading {page}" }),
+    sentence: msg({ message: "{name} is reading {page}" }),
   }),
   Working: () => ({
     row: msg({ message: "Working on {page}" }),
-    link: msg({ message: "working on {page}" }),
-    label: msg({ message: "{name} is working on {page}" }),
+    sentence: msg({ message: "{name} is working on {page}" }),
   }),
 });
 
@@ -127,30 +127,43 @@ const choiceFor = (
   isChosen: Option.contains(maybeOpenAgentId, member.agent.id),
 });
 
-const workView = <M>(h: Html.H<M>, crewWork: CrewWork, i18n: I18n) => {
-  const { member, work, others } = crewWork;
+const sentenceOf = ({ member, work }: BusyMember, i18n: I18n) =>
+  translateWith(i18n, workCopy(work).sentence, { name: member.agent.name, page: work.page.title });
 
-  const wording = workCopy(work);
+const workView = <M>(h: Html.H<M>, crewWork: CrewWork, i18n: I18n) =>
+  CrewWork.$match(crewWork, {
+    One: (busy) => {
+      const sentence = sentenceOf(busy, i18n);
 
-  const label = translateWith(i18n, wording.label, {
-    name: member.agent.name,
-    page: work.page.title,
+      return WorkLink(h, {
+        href: AppRoute.Page.href({ params: { pageId: busy.work.page.id } }),
+        label: sentence,
+        text: sentence,
+        maybeShort: Option.none(),
+        grounds: [busy.member.ground],
+      });
+    },
+    Several: ({ busy }) => {
+      const count = busy.length;
+      const [first, ...rest] = busy;
+
+      return WorkLink(h, {
+        href: AppRoute.Pages.href(),
+        label: i18n._({
+          ...copy.severalWorkingLabel,
+          values: {
+            count,
+            work: new Intl.ListFormat(i18n.locale, { type: "conjunction" }).format(
+              busy.map((each) => sentenceOf(each, i18n)),
+            ),
+          },
+        }),
+        text: i18n._({ ...copy.severalWorking, values: { count } }),
+        maybeShort: Option.some(i18n.number(count)),
+        grounds: [first.member.ground, ...rest.map(({ member }) => member.ground)],
+      });
+    },
   });
-
-  return WorkLink(h, {
-    href: AppRoute.Page.href({ params: { pageId: work.page.id } }),
-    label:
-      others === 0
-        ? label
-        : i18n._({ ...copy.moreWorkLabel, values: { work: label, count: others } }),
-    text: translateWith(i18n, wording.link, { page: work.page.title }),
-    ground: member.ground,
-    maybeMore:
-      others === 0
-        ? Option.none()
-        : Option.some(translateWith(i18n, copy.moreWork, { count: i18n.number(others) })),
-  });
-};
 
 export const AgentMenuNoDeps = Html.component({
   name: "AgentMenu",

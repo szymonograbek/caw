@@ -7,6 +7,14 @@ msgstr ""
 msgid "{count, plural, =0 {Comments} one {# comment} other {# comments}}"
 msgstr "{count, plural, =0 {Comments} one {# comment} other {# comments}}"
 
+#: src/features/agents/components/AgentMenu.ts
+msgid "{count, plural, one {# agent working} other {# agents working}}"
+msgstr "{count, plural, one {# agent working} other {# agents working}}"
+
+#: src/features/agents/components/AgentMenu.ts
+msgid "{count, plural, one {# agent working} other {# agents working}}: {work}"
+msgstr "{count, plural, one {# agent working} other {# agents working}}: {work}"
+
 #: src/features/agents/components/NewAgentDialog.ts
 msgid "{count, plural, one {# character left.} other {# characters left.}}"
 msgstr "{count, plural, one {# character left.} other {# characters left.}}"
@@ -52,11 +60,6 @@ msgstr "{name} is working on {page}"
 msgid "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 msgstr "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 
-#: src/features/agents/components/AgentMenu.ts
-msgid "{work}. {count, plural, one {# more agent is working} other {# more agents are working}}"
-msgstr "{work}. {count, plural, one {# more agent is working} other {# more agents are working}}"
-
-#: src/features/agents/components/AgentMenu.ts
 #: src/features/pages/components/PageEditorSections.ts
 msgid "+{count}"
 msgstr "+{count}"
@@ -298,10 +301,6 @@ msgid "Purpose"
 msgstr "Purpose"
 
 #: src/features/agents/components/AgentMenu.ts
-msgid "reading {page}"
-msgstr "reading {page}"
-
-#: src/features/agents/components/AgentMenu.ts
 msgid "Reading {page}"
 msgstr "Reading {page}"
 
@@ -456,10 +455,6 @@ msgstr "What went wrong"
 #: src/features/pages/components/PageEditorSections.ts
 msgid "Where this page sits"
 msgstr "Where this page sits"
-
-#: src/features/agents/components/AgentMenu.ts
-msgid "working on {page}"
-msgstr "working on {page}"
 
 #: src/features/agents/components/AgentMenu.ts
 msgid "Working on {page}"

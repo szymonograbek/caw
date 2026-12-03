@@ -39,23 +39,42 @@ export const shownMemberOf = (
     Array.findFirst(crew, (member) => member.agent.id === agentId),
   ).pipe(Option.orElse(() => Array.head(crew)));
 
-export interface CrewWork {
+/** One crew member at work on a Page. */
+export interface BusyMember {
   readonly member: CrewMember;
   readonly work: AgentWork;
-  /** How many other Agents are at work on a Page too. */
-  readonly others: number;
 }
 
-/** The first Agent at work on a Page, in crew order, and how many more are. */
+/**
+ * Who is at work, as the top bar shows it: the one Agent and its Page, or, once two or more
+ * are busy, all of them at once. Showing all of them keeps the bar from switching to another
+ * Agent when a second one starts.
+ */
+export type CrewWork = Data.TaggedEnum<{
+  One: BusyMember;
+  Several: { readonly busy: readonly [BusyMember, BusyMember, ...ReadonlyArray<BusyMember>] };
+}>;
+
+export const CrewWork = Data.taggedEnum<CrewWork>();
+
+/** Who in the crew is at work on a Page, in crew order. */
 export const crewWorkOf = (crew: ReadonlyArray<CrewMember>): Option.Option<CrewWork> => {
-  const working = crew.flatMap((member) =>
+  const busy = crew.flatMap((member) =>
     Option.match(member.maybeWork, {
       onNone: () => [],
       onSome: (work) => [{ member, work }],
     }),
   );
 
-  return Array.head(working).pipe(
-    Option.map(({ member, work }) => ({ member, work, others: working.length - 1 })),
-  );
+  const [first, second, ...rest] = busy;
+
+  if (first === undefined) {
+    return Option.none();
+  }
+
+  if (second === undefined) {
+    return Option.some(CrewWork.One(first));
+  }
+
+  return Option.some(CrewWork.Several({ busy: [first, second, ...rest] }));
 };
