@@ -2,8 +2,8 @@ import { GetMainAgent } from "#queries/GetMainAgent";
 import { ListAgents } from "#queries/ListAgents";
 import { ListPages } from "#queries/ListPages";
 import { RefreshWorkspaceData, WorkspaceChange } from "#queries/workspaceChanges";
-import { WorkspaceEvent } from "@caw/plugin-web/page";
-import type { AgentSummary } from "@caw/plugin-web/web-agent";
+import { Page, PageId, WorkspaceEvent } from "@caw/plugin-web/page";
+import { AgentSummary } from "@caw/plugin-web/web-agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
@@ -13,8 +13,10 @@ import { Html, HtmlHead } from "effect/ui/html";
 import { AppFrame } from "#components/AppFrame";
 import { loadedValue, loadStateOf } from "#domain/loadState";
 import { CrewBar } from "./features/agents/components/CrewBar.ts";
+import { NewAgentDialog } from "./features/agents/components/NewAgentDialog.ts";
 import type { Section } from "./features/agents/components/CrewBar.ts";
 import { ChatSheet } from "./features/chat/components/ChatSheet.ts";
+import { NewPageDialog } from "./features/pages/components/NewPageDialog.ts";
 import { i18nFor } from "./i18n/i18n.ts";
 import { LocaleSchema } from "./i18n/localePrefix.ts";
 import { translateWith } from "./i18n/translate.ts";
@@ -47,6 +49,12 @@ export const ChatSheetState = UiSchema.TaggedEnum({
 
 export type ChatSheetState = typeof ChatSheetState.Type;
 
+export const DialogState = UiSchema.TaggedEnum({
+  Closed: {},
+  NewAgent: {},
+  NewPage: { maybeParentId: Schema.Option(PageId) },
+});
+
 export const WorkspaceFeedState = UiSchema.TaggedEnum({
   Connecting: {},
   Live: {},
@@ -62,6 +70,10 @@ export const AppMessage = UiSchema.TaggedEnum({
   LostWorkspaceFeed: {},
   ReceivedWorkspaceEvent: { event: WorkspaceEvent },
   RequestedNewPage: {},
+  RequestedSubpage: { parentId: PageId },
+  RequestedCloseDialog: {},
+  CreatedAgent: { agent: AgentSummary },
+  CreatedPage: { page: Page },
   ChoseSuggestion: { text: Schema.String },
 });
 
@@ -136,6 +148,7 @@ export const AppNoDeps = Html.component({
   model: Schema.Struct({
     route: AppRoute,
     chatSheet: ChatSheetState,
+    dialog: DialogState,
     workspaceFeed: WorkspaceFeedState,
   }),
   message: AppMessage,
@@ -148,6 +161,7 @@ export const AppNoDeps = Html.component({
   init: ($) => ({
     route: $.props.route,
     chatSheet: ChatSheetState.Closed(),
+    dialog: DialogState.Closed(),
     workspaceFeed: WorkspaceFeedState.Connecting(),
   }),
   update: ($, message) =>
@@ -161,7 +175,7 @@ export const AppNoDeps = Html.component({
         takesSheet($.model.route)
           ? $.evolve({ chatSheet: (chatSheet) => toggledSheet(chatSheet, agentId) })
           : $.run(AppNavigation.Agent.push({ params: { agentId } }).pipe(Command.asNoop)),
-      ClickedNewAgent: () => $.model,
+      ClickedNewAgent: () => $.evolve({ dialog: DialogState.NewAgent() }),
       ClickedRetryAgents: () => $.run(ReloadAgents.make()),
       ConnectedWorkspaceFeed: () => {
         const wasLost = WorkspaceFeedState.guards.Lost($.model.workspaceFeed);
@@ -174,7 +188,19 @@ export const AppNoDeps = Html.component({
       LostWorkspaceFeed: () => $.evolve({ workspaceFeed: () => WorkspaceFeedState.Lost() }),
       ReceivedWorkspaceEvent: ({ event }) =>
         $.run(RefreshWorkspaceData.make({ change: WorkspaceChange.Announced({ event }) })),
-      RequestedNewPage: () => $.model,
+      RequestedNewPage: () =>
+        $.evolve({ dialog: DialogState.NewPage({ maybeParentId: Option.none() }) }),
+      RequestedSubpage: ({ parentId }) =>
+        $.evolve({ dialog: DialogState.NewPage({ maybeParentId: Option.some(parentId) }) }),
+      RequestedCloseDialog: () => $.evolve({ dialog: DialogState.Closed() }),
+      CreatedAgent: ({ agent }) =>
+        $.evolve({ dialog: DialogState.Closed() }).run(
+          AppNavigation.Agent.push({ params: { agentId: agent.id } }).pipe(Command.asNoop),
+        ),
+      CreatedPage: ({ page }) =>
+        $.evolve({ dialog: DialogState.Closed() }).run(
+          AppNavigation.Page.push({ params: { pageId: page.id } }).pipe(Command.asNoop),
+        ),
       ChoseSuggestion: () =>
         Option.match(loadedValue(loadStateOf($.queries.mainAgent)), {
           onNone: () => $.model,
@@ -247,7 +273,29 @@ export const AppNoDeps = Html.component({
         }))
       : Option.none();
 
-    return AppFrame(h, {
+    const dialog = DialogState.match(model.dialog, {
+      Closed: () => null,
+      NewAgent: () =>
+        NewAgentDialog(h, {
+          key: "new-agent",
+          props: { locale },
+          onEmit: {
+            CreatedAgent: ({ agent }) => AppMessage.CreatedAgent({ agent }),
+            RequestedClose: () => AppMessage.RequestedCloseDialog(),
+          },
+        }),
+      NewPage: ({ maybeParentId }) =>
+        NewPageDialog(h, {
+          key: "new-page",
+          props: { locale, maybeParentId },
+          onEmit: {
+            CreatedPage: ({ page }) => AppMessage.CreatedPage({ page }),
+            RequestedClose: () => AppMessage.RequestedCloseDialog(),
+          },
+        }),
+    });
+
+    const frame = AppFrame(h, {
       nav: CrewBar(h, {
         i18n,
         section: sectionOf(model.route),
@@ -262,6 +310,8 @@ export const AppNoDeps = Html.component({
       main,
       maybeSheet,
     });
+
+    return h.div.children(frame, dialog);
   },
 });
 

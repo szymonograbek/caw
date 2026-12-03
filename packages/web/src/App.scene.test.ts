@@ -1,9 +1,14 @@
 import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
+import { Router } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { ApiError } from "#domain/apiProblem";
 import { AppNoDeps } from "./App.ts";
+import {
+  NewAgentDialog,
+  NewAgentDialogEvents,
+} from "./features/agents/components/NewAgentDialog.ts";
 import { AppRoute } from "./routes.ts";
 import { agent } from "./testing/fixtures.ts";
 
@@ -115,6 +120,19 @@ describe("Home", () => {
         .toHaveAttribute("aria-current", "page")
         .expect(HtmlLocator.role("complementary"))
         .toBeAbsent();
+    }),
+  );
+});
+
+describe("the New agent dialog", () => {
+  it.effect("the crew bar's New agent opens it, and the Agent it creates opens", () =>
+    Effect.gen(function* () {
+      const s = yield* loadedOn(AppRoute.Pages());
+
+      s.click(HtmlLocator.role("button", { name: "New agent" }))
+        .childEmit(NewAgentDialog, "new-agent", NewAgentDialogEvents.CreatedAgent({ agent: atlas }))
+        .expectExact(Router.Push)
+        .resolve(Router.Push, "navigated");
     }),
   );
 });
