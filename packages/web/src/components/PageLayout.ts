@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { className } from "./className.ts";
-import { breakpoint, color, font, size, space } from "./tokens.stylex.ts";
+import { breakpoint, color, font, layer, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   page: {
@@ -42,18 +42,28 @@ const styles = stylex.create({
   },
   rail: {
     gridColumn: "3",
-    marginInline: { default: null, [breakpoint.stacked]: "auto" },
     alignSelf: "start",
-    position: { default: "sticky", [breakpoint.stacked]: "static" },
+    position: "sticky",
+    maxHeight: `calc(${size.viewportHeight} - ${space.huge} - ${space.lg})`,
+    minWidth: space.none,
+    overflowY: "auto",
+    top: space.sm,
+    width: size.commentRail,
+  },
+  railHiddenWhenStacked: {
+    display: { default: null, [breakpoint.stacked]: "none" },
+  },
+  railSheetWhenStacked: {
+    insetInline: { default: null, [breakpoint.stacked]: space.sm },
+    position: { default: "sticky", [breakpoint.stacked]: "fixed" },
+    zIndex: { default: null, [breakpoint.stacked]: layer.sheet },
+    bottom: { default: null, [breakpoint.stacked]: space.sm },
     maxHeight: {
       default: `calc(${size.viewportHeight} - ${space.huge} - ${space.lg})`,
-      [breakpoint.stacked]: "none",
+      [breakpoint.stacked]: size.bottomSheet,
     },
-    maxWidth: size.readingColumn,
-    minWidth: space.none,
-    overflowY: { default: "auto", [breakpoint.stacked]: "visible" },
-    top: space.sm,
-    width: { default: size.commentRail, [breakpoint.stacked]: null },
+    top: { default: space.sm, [breakpoint.stacked]: "auto" },
+    width: { default: size.commentRail, [breakpoint.stacked]: "auto" },
   },
   open: {
     paddingBlock: `${space.xxxl} ${space.huge}`,
@@ -96,9 +106,14 @@ const styles = stylex.create({
 });
 
 /**
+ * How the rail shows below the stacked breakpoint, where there is no room beside the text:
+ * `Hidden` leaves it out, and `Sheet` floats it over the bottom of the page.
+ */
+export type RailWhenStacked = "Hidden" | "Sheet";
+
+/**
  * A reading column with a side rail for notes about it, such as comments. The rail's column
- * is always reserved, so the text never moves when the rail fills or empties. Below the
- * stacked breakpoint the rail leaves the flow, so its content places itself.
+ * is always reserved, so the text never moves when the rail fills or empties.
  */
 export const ScrollingPageWithRail = <
   M,
@@ -110,25 +125,27 @@ export const ScrollingPageWithRail = <
     readonly content: C;
     readonly rail: Rail;
     readonly railLabel: string;
+    readonly railWhenStacked: RailWhenStacked;
   },
 ) =>
-  h.div
-    .class(className(styles.page))
-    .children(
-      h.div
-        .class(className(styles.scroller))
-        .children(
-          h.div
-            .class(className(styles.withRail))
-            .children(
-              h.div.class(className(styles.column, styles.railColumn)).children(options.content),
-              h.aside
-                .attr("aria-label", options.railLabel)
-                .class(className(styles.rail))
-                .children(options.rail),
+  h.div.class(className(styles.page)).children(
+    h.div.class(className(styles.scroller)).children(
+      h.div.class(className(styles.withRail)).children(
+        h.div.class(className(styles.column, styles.railColumn)).children(options.content),
+        h.aside
+          .attr("aria-label", options.railLabel)
+          .class(
+            className(
+              styles.rail,
+              options.railWhenStacked === "Sheet"
+                ? styles.railSheetWhenStacked
+                : styles.railHiddenWhenStacked,
             ),
-        ),
-    );
+          )
+          .children(options.rail),
+      ),
+    ),
+  );
 
 /** The row above a column's text: where the page sits on the left, its tools on the right. */
 export const ColumnBar = <M, S extends View.Input<M, unknown>, E extends View.Children<M>>(

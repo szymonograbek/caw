@@ -7,7 +7,7 @@ import { GetPage } from "#queries/GetPage";
 import { ListCommentThreads } from "#queries/ListCommentThreads";
 import { ApiError } from "#domain/apiProblem";
 import { CawApi } from "../../../services/CawApi.ts";
-import { NewCommentField, ThreadCard } from "./CommentsRail.ts";
+import { NewCommentField, ThreadCard } from "./CommentsPanel.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 
 const refetchBudget = Duration.seconds(5);
@@ -120,10 +120,8 @@ const focusOn = (ref: typeof NewCommentField | typeof ThreadCard) =>
 
 export const focusNewComment = [scrollTo(NewCommentField), focusOn(NewCommentField)];
 
-export const focusThread = (threadId: ThreadId) => [
-  scrollTo(ThreadCard.at(threadId)),
-  focusOn(ThreadCard.at(threadId)),
-];
+/** The pinned thread is the panel's only content, so it needs focus but no scrolling. */
+export const focusThread = (threadId: ThreadId) => [focusOn(ThreadCard.at(threadId))];
 
 const statusChanged = (threadId: ThreadId) =>
   Command.match({

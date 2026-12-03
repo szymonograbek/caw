@@ -138,6 +138,8 @@ export const openPageEditor = (
     onChange: (markdown: string) => void;
     onRequestComment: (anchor: TextAnchor) => void;
     onSelectHighlight: (id: string) => void;
+    onHoverHighlight: (id: string) => void;
+    onLeaveHighlight: (id: string) => void;
     onPlaceHighlights: (missing: ReadonlyArray<string>) => void;
   }>,
 ): Promise<PageEditorSession> => {
@@ -215,7 +217,14 @@ export const openPageEditor = (
     })
     .use(reportChanges)
     .use(mentionMenu(config.agents))
-    .use(highlightPlugin({ onSelect: config.onSelectHighlight, onPlace: config.onPlaceHighlights }))
+    .use(
+      highlightPlugin({
+        onSelect: config.onSelectHighlight,
+        onPlace: config.onPlaceHighlights,
+        onHover: config.onHoverHighlight,
+        onLeave: config.onLeaveHighlight,
+      }),
+    )
     .use(commentKey);
 
   return crepe.create().then((editor) =>

@@ -102,10 +102,62 @@ const highlightAt = (state: HighlightState, pos: number): Option.Option<string> 
   );
 };
 
+const highlightIdAt = (target: EventTarget | null): string | undefined =>
+  target instanceof Element
+    ? (target.closest("[data-highlight]")?.getAttribute("data-highlight") ?? undefined)
+    : undefined;
+
+/**
+ * Reports a mouse or pen moving onto and off each highlight. A touch has no hover, so it
+ * reports nothing; a tap is a click.
+ */
+const hoverTracker = (
+  config: Readonly<{ onHover: (id: string) => void; onLeave: (id: string) => void }>,
+) => {
+  let hovered: string | undefined = undefined;
+
+  const moveTo = (next: string | undefined) => {
+    if (next === hovered) {
+      return;
+    }
+
+    if (hovered !== undefined) {
+      config.onLeave(hovered);
+    }
+
+    hovered = next;
+
+    if (next !== undefined) {
+      config.onHover(next);
+    }
+  };
+
+  return {
+    pointerover: (_: EditorView, event: PointerEvent) => {
+      if (event.pointerType !== "touch") {
+        moveTo(highlightIdAt(event.target));
+      }
+
+      return false;
+    },
+    pointerout: (view: EditorView, event: PointerEvent) => {
+      const into = event.relatedTarget;
+
+      if (!(into instanceof globalThis.Node) || !view.dom.contains(into)) {
+        moveTo(undefined);
+      }
+
+      return false;
+    },
+  };
+};
+
 export const highlightPlugin = (
   config: Readonly<{
     onSelect: (id: string) => void;
     onPlace: (missing: ReadonlyArray<string>) => void;
+    onHover: (id: string) => void;
+    onLeave: (id: string) => void;
   }>,
 ) =>
   $prose(
@@ -158,6 +210,7 @@ export const highlightPlugin = (
           };
         },
         props: {
+          handleDOMEvents: hoverTracker(config),
           decorations: (state) => highlightKey.getState(state)?.decorations,
           handleClick: (view, pos) => {
             const state = highlightKey.getState(view.state);

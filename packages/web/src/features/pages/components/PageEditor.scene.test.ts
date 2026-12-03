@@ -110,6 +110,11 @@ const onThisPage = HtmlLocator.role("group", { name: "Agents on this page" });
 const threadNamed = (quote: string) =>
   HtmlLocator.role("article", { name: `Comment on “${quote}”` });
 
+const commentsPanel = HtmlLocator.role("region", { name: "Comments" });
+
+const openComments = <S extends HtmlScene.Steps<typeof PageEditorNoDeps>>(s: S): S =>
+  s.click(HtmlLocator.role("button", { name: /^(Comments|\d+ comments?)$/ }));
+
 const longName = `Homelab Researcher ${"and Power Budget Analyst ".repeat(8)}`.trim();
 
 describe("a Page", () => {
@@ -311,7 +316,10 @@ describe("the comments beside a Page", () => {
     Effect.gen(function* () {
       const s = yield* openOn("Find a GPU.");
 
-      s.expect(HtmlLocator.role("heading", { name: "Comments" }))
+      s.expect(commentsPanel)
+        .toBeAbsent()
+        .pipe(openComments)
+        .expect(commentsPanel)
         .toExist()
         .expect(Locator.text(emptyRail))
         .toExist();
@@ -328,6 +336,7 @@ describe("the comments beside a Page", () => {
         .loaded("page", page("Find a GPU."))
         .expectMount(editorMount("Find a GPU."))
         .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() }))
+        .pipe(openComments)
         .expect(HtmlLocator.role("alert"))
         .toHaveText(/The comments did not load/)
         .click(HtmlLocator.role("button", { name: "Try again" }))
@@ -353,7 +362,8 @@ describe("the comments beside a Page", () => {
 
       const s = yield* openOn("Find a GPU.", { threads: [busy] });
 
-      s.expect(threadNamed(anchor.quote))
+      s.pipe(openComments)
+        .expect(threadNamed(anchor.quote))
         .toExist()
         .expect(HtmlLocator.role("button", { name: anchor.quote }))
         .toExist()
@@ -376,7 +386,8 @@ describe("the comments beside a Page", () => {
         threads: [thread({ anchor: { quote, prefix: "", suffix: "" } })],
       });
 
-      s.expect(HtmlLocator.role("article", { name: /^Comment on “A very long passage.*…”$/ }))
+      s.pipe(openComments)
+        .expect(HtmlLocator.role("article", { name: /^Comment on “A very long passage.*…”$/ }))
         .toExist()
         .expect(HtmlLocator.role("button", { name: quote }))
         .toHaveAttribute("title", quote);
@@ -388,6 +399,7 @@ describe("the comments beside a Page", () => {
       const s = yield* openOn("Find a GPU.", { threads: [thread()] });
 
       s.mounted(AttachMarkdownEditor, EditorReport.PlacedHighlights({ missing: [threadId] }))
+        .pipe(openComments)
         .expect(Locator.text("The text this comment was on is gone."))
         .toExist();
     }),
@@ -397,7 +409,8 @@ describe("the comments beside a Page", () => {
     Effect.gen(function* () {
       const s = yield* openOn("Find a GPU.", { threads: [thread()] });
 
-      s.click(HtmlLocator.role("button", { name: "Resolve" }))
+      s.pipe(openComments)
+        .click(HtmlLocator.role("button", { name: "Resolve" }))
         .expect(HtmlLocator.role("button", { name: "Resolving…" }))
         .toHaveAttribute("aria-disabled", "true")
         .resolve(ResolveThread, resolvedThread)
@@ -429,12 +442,64 @@ describe("the comments beside a Page", () => {
 
       const s = yield* openOn("Find a GPU.", { threads });
 
-      s.expect(threadNamed("Quote 0"))
+      s.pipe(openComments)
+        .expect(threadNamed("Quote 0"))
         .toExist()
         .expect(threadNamed("Quote 29"))
         .toExist()
         .expect(HtmlLocator.role("textbox", { name: "Reply" }))
         .toHaveCount(30);
+    }),
+  );
+});
+
+describe("the comments panel", () => {
+  it.effect("hovering a quote shows its thread; clicking pins it, with a close button", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", { threads: [thread()] });
+
+      s.mounted(AttachMarkdownEditor, EditorReport.HoveredHighlight({ id: threadId }))
+        .expect(commentsPanel)
+        .toBeAbsent()
+        .subscription(`hoverDelay:"${threadId}"`, PageEditorMessage.ElapsedHoverDelay())
+        .expectMount(
+          AttachMarkdownEditor({
+            ...editorArgs("Find a GPU."),
+            highlights: [{ id: threadId, anchor, emphasis: "Selected" }],
+          }),
+        )
+        .expect(threadNamed(anchor.quote))
+        .toExist()
+        .expect(HtmlLocator.role("button", { name: "Close comments" }))
+        .toBeAbsent()
+        .mounted(AttachMarkdownEditor, EditorReport.SelectedHighlight({ id: threadId }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .expect(HtmlLocator.role("button", { name: "All comments" }))
+        .toExist()
+        .click(HtmlLocator.role("button", { name: "Close comments" }))
+        .expectMount(editorMount("Find a GPU.", [thread()]))
+        .expect(commentsPanel)
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("the Comments button counts open threads and says when the list is open", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", {
+        threads: [
+          thread(),
+          thread({ id: ThreadId.make("thread-2") }),
+          thread({ id: ThreadId.make("thread-3"), status: resolvedThread.status }),
+        ],
+      });
+
+      s.expect(HtmlLocator.role("button", { name: "2 comments" }))
+        .toHaveAttribute("aria-expanded", "false")
+        .click(HtmlLocator.role("button", { name: "2 comments" }))
+        .expect(HtmlLocator.role("button", { name: "2 comments" }))
+        .toHaveAttribute("aria-expanded", "true")
+        .expect(HtmlLocator.role("button", { name: "Resolved (1)" }))
+        .toExist();
     }),
   );
 });

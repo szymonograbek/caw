@@ -5,7 +5,7 @@ import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import { msg } from "@lingui/core/macro";
 import { Duration, Effect, Layer, Option, Schema, Stream } from "effect";
 import { Component, Subscription } from "effect/ui";
-import { Html } from "effect/ui/html";
+import { Html, HtmlSubscription } from "effect/ui/html";
 import { GetMainAgent } from "#queries/GetMainAgent";
 import { GetPage } from "#queries/GetPage";
 import { ListAgents } from "#queries/ListAgents";
@@ -20,27 +20,37 @@ import { i18nFor } from "../../../i18n/i18n.ts";
 import { LocaleSchema } from "../../../i18n/localePrefix.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { CawApi } from "../../../services/CawApi.ts";
+import { ReplyDraft, StatusChange, withReply, withStatusChange } from "../domain/commentDrafts.ts";
 import {
-  NewComment,
-  ReplyDraft,
-  ResolvedList,
-  StatusChange,
-  withReply,
-  withStatusChange,
-} from "../domain/commentDrafts.ts";
-import {
-  cancelledComment,
-  editedComment,
   editedReply,
   failedReply,
   failedStatusChange,
-  failedThread,
-  requestedComment,
   startedStatusChange,
-  startedThread,
-  submittedComment,
   submittedReply,
 } from "../domain/commentFlow.ts";
+import {
+  closedPanel,
+  CommentPanel,
+  editedComment,
+  elapsedHoverDelay,
+  elapsedPeekGrace,
+  engagedPeek,
+  enteredPanel,
+  failedThread,
+  hoveredHighlight,
+  leftHighlight,
+  leftPanel,
+  pickedThread,
+  PinnedView,
+  requestedComment,
+  resolvedThread,
+  shownThread,
+  startedThread,
+  submittedComment,
+  toggledAllThreads,
+  toggledResolved,
+  wentBackToAllThreads,
+} from "../domain/commentPanel.ts";
 import { isOpen } from "../domain/commentThreads.ts";
 import { isUntouched, untitled } from "../domain/newPage.ts";
 import type { DraftStep } from "../domain/pageDraft.ts";
@@ -54,7 +64,7 @@ import {
   typed,
   waitingText,
 } from "../domain/pageDraft.ts";
-import { CommentsRail } from "./CommentsRail.ts";
+import { CommentsButton, CommentsPanel } from "./CommentsPanel.ts";
 import {
   focusNewComment,
   focusThread,
@@ -91,6 +101,15 @@ const copy = {
 
 const saveDelay = Duration.seconds(1);
 
+/** How long the pointer rests on a highlight before its thread peeks. */
+const hoverDelay = Duration.millis(200);
+
+/** How long a peek stays after the pointer leaves, so it can travel to the panel. */
+const peekGrace = Duration.millis(300);
+
+const after = <A>(delay: Duration.Duration, message: A) =>
+  Stream.fromEffect(Effect.sleep(delay).pipe(Effect.as(message)));
+
 const mentionAgent = (agent: AgentSummary) => ({
   handle: agent.handle,
   name: agent.name,
@@ -99,7 +118,7 @@ const mentionAgent = (agent: AgentSummary) => ({
 
 const highlightsOf = (
   threads: ReadonlyArray<CommentThread>,
-  maybeSelected: Option.Option<ThreadId>,
+  maybeShown: Option.Option<ThreadId>,
 ): ReadonlyArray<Highlight> =>
   threads.flatMap((thread) =>
     isOpen(thread)
@@ -107,22 +126,55 @@ const highlightsOf = (
           {
             id: thread.id,
             anchor: thread.anchor,
-            emphasis: Option.contains(maybeSelected, thread.id) ? "Selected" : "Normal",
+            emphasis: Option.contains(maybeShown, thread.id) ? "Selected" : "Normal",
           },
         ]
       : [],
   );
+
+const openThreadIds = (
+  threads: Parameters<typeof loadStateOf<ReadonlyArray<CommentThread>>>[0],
+): ReadonlyArray<ThreadId> =>
+  Option.match(loadedValue(loadStateOf(threads)), {
+    onNone: () => [],
+    onSome: (loaded) => loaded.filter(isOpen).map((thread) => thread.id),
+  });
+
+const isListOpen = (panel: CommentPanel): boolean =>
+  CommentPanel.guards.Pinned(panel) && PinnedView.guards.AllThreads(panel.view);
+
+/** The waits a peek runs on, and Escape while the panel is pinned open. */
+const panelSubscriptions = (panel: CommentPanel) =>
+  CommentPanel.match(panel, {
+    Closed: () => [],
+    Hovering: ({ threadId }) => [
+      Subscription.make("hoverDelay", threadId, () =>
+        after(hoverDelay, PageEditorMessage.ElapsedHoverDelay()),
+      ),
+    ],
+    Peeking: ({ threadId, pointer }) =>
+      pointer === "Away"
+        ? [
+            Subscription.make("peekGrace", threadId, () =>
+              after(peekGrace, PageEditorMessage.ElapsedPeekGrace()),
+            ),
+          ]
+        : [],
+    Pinned: () => [
+      HtmlSubscription.keySequences([
+        { key: "Escape", message: PageEditorMessage.PressedEscape(), whileTyping: true },
+      ]),
+    ],
+  });
 
 const PageEditorDef = Html.component({
   name: "PageEditor",
   props: Schema.Struct({ locale: LocaleSchema, pageId: PageId, mainAgentName: Schema.String }),
   model: Schema.Struct({
     draft: PageDraft,
-    newComment: NewComment,
+    panel: CommentPanel,
     replies: Schema.Array(ReplyDraft),
     statusChanges: Schema.Array(StatusChange),
-    maybeSelected: Schema.Option(ThreadId),
-    resolvedList: ResolvedList,
     detached: Schema.Array(ThreadId),
   }),
   message: PageEditorMessage,
@@ -141,6 +193,9 @@ const editorMessage = (report: EditorReport): PageEditorMessage =>
     RequestedComment: ({ anchor }) => PageEditorMessage.RequestedComment({ anchor }),
     SelectedHighlight: ({ id }) =>
       PageEditorMessage.ClickedHighlight({ threadId: ThreadId.make(id) }),
+    HoveredHighlight: ({ id }) =>
+      PageEditorMessage.HoveredHighlight({ threadId: ThreadId.make(id) }),
+    LeftHighlight: ({ id }) => PageEditorMessage.LeftHighlight({ threadId: ThreadId.make(id) }),
     PlacedHighlights: ({ missing }) =>
       PageEditorMessage.PlacedHighlights({ detached: missing.map((id) => ThreadId.make(id)) }),
   });
@@ -151,11 +206,9 @@ const saveCommands = (step: DraftStep, pageId: PageId) =>
 export const PageEditorNoDeps = PageEditorDef.make({
   init: () => ({
     draft: PageDraft.Synced(),
-    newComment: NewComment.Closed(),
+    panel: CommentPanel.Closed(),
     replies: [],
     statusChanges: [],
-    maybeSelected: Option.none(),
-    resolvedList: "Collapsed",
     detached: [],
   }),
   update: {
@@ -178,39 +231,51 @@ export const PageEditorNoDeps = PageEditorDef.make({
       return $.evolve({ draft: step.draft }).run(...saveCommands(step, $.props.pageId));
     },
     RequestedComment: ($, { anchor }) =>
-      Option.match(requestedComment($.model.newComment, anchor), {
+      Option.match(requestedComment($.model.panel, anchor), {
         onNone: () => $.model,
-        onSome: (newComment) => $.evolve({ newComment }).run(...focusNewComment),
+        onSome: (panel) => $.evolve({ panel }).run(...focusNewComment),
       }),
-    ClickedHighlight: ($, { threadId }) =>
-      $.evolve({ maybeSelected: Option.some(threadId) }).run(...focusThread(threadId)),
+    ClickedHighlight: ($, { threadId }) => {
+      const panel = pickedThread($.model.panel, threadId, openThreadIds($.queries.threads));
+
+      return panel === $.model.panel ? $.model : $.evolve({ panel }).run(...focusThread(threadId));
+    },
+    HoveredHighlight: ($, { threadId }) =>
+      $.evolve({
+        panel: hoveredHighlight($.model.panel, threadId, openThreadIds($.queries.threads)),
+      }),
+    LeftHighlight: ($, { threadId }) => $.evolve({ panel: leftHighlight($.model.panel, threadId) }),
+    ElapsedHoverDelay: ($) => $.evolve({ panel: elapsedHoverDelay($.model.panel) }),
+    ElapsedPeekGrace: ($) => $.evolve({ panel: elapsedPeekGrace($.model.panel) }),
+    EnteredPanel: ($) => $.evolve({ panel: enteredPanel($.model.panel) }),
+    LeftPanel: ($) => $.evolve({ panel: leftPanel($.model.panel) }),
+    EngagedPanel: ($) => $.evolve({ panel: engagedPeek($.model.panel) }),
+    ClickedComments: ($) => $.evolve({ panel: toggledAllThreads($.model.panel) }),
+    ClickedAllComments: ($) => $.evolve({ panel: wentBackToAllThreads($.model.panel) }),
+    ClickedClosePanel: ($) => $.evolve({ panel: closedPanel($.model.panel) }),
+    PressedEscape: ($) => $.evolve({ panel: closedPanel($.model.panel) }),
     PlacedHighlights: ($, { detached }) => $.evolve({ detached }),
     ClickedRetryLoadThreads: ($) => $.run(ReloadCommentThreads.make({ pageId: $.props.pageId })),
     UpdatedComment: ($, { value }) =>
-      Option.match(editedComment($.model.newComment, value), {
+      Option.match(editedComment($.model.panel, value), {
         onNone: () => $.model,
-        onSome: (newComment) => $.evolve({ newComment }),
+        onSome: (panel) => $.evolve({ panel }),
       }),
     SubmittedComment: ($) =>
-      Option.match(submittedComment($.model.newComment), {
+      Option.match(submittedComment($.model.panel), {
         onNone: () => $.model,
         onSome: ({ next, anchor, text }) =>
-          $.evolve({ newComment: next }).run(startThread($.props.pageId, anchor, text)),
-      }),
-    ClickedCancelComment: ($) =>
-      Option.match(cancelledComment($.model.newComment), {
-        onNone: () => $.model,
-        onSome: (newComment) => $.evolve({ newComment }),
+          $.evolve({ panel: next }).run(startThread($.props.pageId, anchor, text)),
       }),
     SucceededStartThread: ($, { thread }) =>
-      Option.match(startedThread($.model.newComment), {
+      Option.match(startedThread($.model.panel, thread.id), {
         onNone: () => $.model,
-        onSome: (newComment) => $.evolve({ newComment, maybeSelected: Option.some(thread.id) }),
+        onSome: (panel) => $.evolve({ panel }),
       }),
     FailedStartThread: ($, { problem }) =>
-      Option.match(failedThread($.model.newComment, problem), {
+      Option.match(failedThread($.model.panel, problem), {
         onNone: () => $.model,
-        onSome: (newComment) => $.evolve({ newComment }),
+        onSome: (panel) => $.evolve({ panel }),
       }),
     UpdatedReply: ($, { threadId, value }) =>
       Option.match(editedReply($.model.replies, threadId, value), {
@@ -251,28 +316,32 @@ export const PageEditorNoDeps = PageEditorDef.make({
     SucceededChangeStatus: ($, { thread }) =>
       $.evolve({
         statusChanges: (changes) => withStatusChange(changes, thread.id, Option.none()),
-        maybeSelected: (selected) =>
-          isOpen(thread) ? selected : Option.filter(selected, (id) => id !== thread.id),
+        panel: (panel) => (isOpen(thread) ? panel : resolvedThread(panel, thread.id)),
       }),
     FailedChangeStatus: ($, { threadId, problem }) =>
       Option.match(failedStatusChange($.model.statusChanges, threadId, problem), {
         onNone: () => $.model,
         onSome: (statusChanges) => $.evolve({ statusChanges }),
       }),
-    ClickedThread: ($, { threadId }) => $.evolve({ maybeSelected: Option.some(threadId) }),
+    ClickedThread: ($, { threadId }) => {
+      const panel = pickedThread($.model.panel, threadId, openThreadIds($.queries.threads));
+
+      return panel === $.model.panel ? $.model : $.evolve({ panel }).run(...focusThread(threadId));
+    },
     ToggledResolved: ($, { isOpen: isExpanded }) =>
-      $.evolve({ resolvedList: isExpanded ? "Expanded" : "Collapsed" }),
+      $.evolve({
+        panel: toggledResolved($.model.panel, isExpanded ? "Expanded" : "Collapsed"),
+      }),
   },
   subscriptions: ({ model }) => [
     Option.match(waitingText(model.draft), {
       onNone: () => null,
       onSome: (text) =>
         Subscription.make("autosave", text, () =>
-          Stream.fromEffect(
-            Effect.sleep(saveDelay).pipe(Effect.as(PageEditorMessage.ElapsedSaveDelay())),
-          ),
+          after(saveDelay, PageEditorMessage.ElapsedSaveDelay()),
         ),
     }),
+    ...panelSubscriptions(model.panel),
   ],
   view: (h, model) => {
     const i18n = i18nFor(h.props.locale);
@@ -289,26 +358,34 @@ export const PageEditorNoDeps = PageEditorDef.make({
       entries: Option.getOrElse(loadedValue(loadStateOf(h.queries.pages)), () => []),
     };
 
-    const rail = CommentsRail(h, {
+    const rail = CommentsPanel(h, {
       i18n,
       agents,
       threads,
-      newComment: model.newComment,
+      panel: model.panel,
       replies: model.replies,
       statusChanges: model.statusChanges,
-      maybeSelected: model.maybeSelected,
-      resolvedList: model.resolvedList,
       detached: model.detached,
+    });
+
+    const commentsButton = CommentsButton(h, {
+      i18n,
+      openCount: Option.match(loadedValue(threads), {
+        onNone: () => 0,
+        onSome: (loaded) => loaded.filter(isOpen).length,
+      }),
+      isListOpen: isListOpen(model.panel),
     });
 
     return ScrollingPageWithRail(h, {
       railLabel: i18n._(copy.comments),
       rail,
+      railWhenStacked: CommentPanel.guards.Pinned(model.panel) ? "Sheet" : "Hidden",
       content: LoadState.$match(loadStateOf(h.queries.page), {
         Loading: () => [PathBar(h, context), PageSkeleton(h, { label: i18n._(copy.loading) })],
         Failed: ({ problem }) => FailedContent(h, problem, context),
         Loaded: ({ value: page }) => [
-          PageBar(h, context, { page, draft: model.draft }),
+          PageBar(h, context, { page, draft: model.draft, commentsButton }),
           WorkView(h, page.work, context),
           SaveProblem(h, model.draft, i18n),
           MarkdownEditor(h, {
@@ -319,7 +396,7 @@ export const PageEditorNoDeps = PageEditorDef.make({
             placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),
             highlights: highlightsOf(
               Option.getOrElse(loadedValue(threads), () => []),
-              model.maybeSelected,
+              shownThread(model.panel),
             ),
             commentLabel: i18n._(copy.comment),
             onReport: editorMessage,

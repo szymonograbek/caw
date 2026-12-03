@@ -70,6 +70,7 @@ export const size = stylex.defineVars({
   liveRing: "1.5px",
   liveRingInset: "-1.5px",
   commentRail: "320px",
+  bottomSheet: "70dvh",
   quoteLines: "3",
   control: "36px",
   composerMaxHeight: "40vh",

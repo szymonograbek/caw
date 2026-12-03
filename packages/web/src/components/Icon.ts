@@ -5,6 +5,9 @@ import { size } from "./tokens.stylex.ts";
 
 const paths = {
   arrowUp: ["M12 19V5", "M5 12l7-7 7 7"],
+  arrowLeft: ["M19 12H5", "M12 19l-7-7 7-7"],
+  check: ["M5 12.5l4.5 4.5L19 7"],
+  comment: ["M5 5h14v10H10l-5 4z"],
   stop: ["M7 7h10v10H7z"],
   plus: ["M12 5v14", "M5 12h14"],
   menu: ["M4 7h16", "M4 12h16", "M4 17h16"],

@@ -1,11 +1,10 @@
-import type { CommentAnchor, ThreadId } from "@caw/plugin-web/page-comment";
+import type { ThreadId } from "@caw/plugin-web/page-comment";
 import { Option } from "effect";
 import type { ApiProblem } from "#domain/apiProblem";
 import type { ReplyDraft } from "./commentDrafts.ts";
 import {
   isChanging,
   isSending,
-  NewComment,
   replyOf,
   Send,
   sendableText,
@@ -14,64 +13,10 @@ import {
   withStatusChange,
 } from "./commentDrafts.ts";
 
-type Open = Extract<NewComment, { readonly _tag: "Open" }>;
-
-const openNotSending = (newComment: NewComment): Option.Option<Open> =>
-  NewComment.guards.Open(newComment) && !isSending(newComment.send)
-    ? Option.some(newComment)
-    : Option.none();
-
-const openSending = (newComment: NewComment): Option.Option<Open> =>
-  NewComment.guards.Open(newComment) && isSending(newComment.send)
-    ? Option.some(newComment)
-    : Option.none();
-
 export interface Submission<A> {
   readonly next: A;
   readonly text: string;
 }
-
-export const requestedComment = (
-  newComment: NewComment,
-  anchor: CommentAnchor,
-): Option.Option<NewComment> =>
-  NewComment.match(newComment, {
-    Closed: () => Option.some(NewComment.Open({ anchor, text: "", send: Send.Writing() })),
-    Open: ({ text, send }) =>
-      isSending(send)
-        ? Option.none()
-        : Option.some(NewComment.Open({ anchor, text, send: Send.Writing() })),
-  });
-
-export const editedComment = (newComment: NewComment, value: string): Option.Option<NewComment> =>
-  Option.map(openNotSending(newComment), ({ anchor }) =>
-    NewComment.Open({ anchor, text: value, send: Send.Writing() }),
-  );
-
-export const submittedComment = (
-  newComment: NewComment,
-): Option.Option<Submission<NewComment> & { readonly anchor: CommentAnchor }> =>
-  Option.flatMap(openNotSending(newComment), ({ anchor, text }) =>
-    Option.map(sendableText(text), (trimmed) => ({
-      next: NewComment.Open({ anchor, text, send: Send.Sending() }),
-      text: trimmed,
-      anchor,
-    })),
-  );
-
-export const cancelledComment = (newComment: NewComment): Option.Option<NewComment> =>
-  Option.map(openNotSending(newComment), () => NewComment.Closed());
-
-export const startedThread = (newComment: NewComment): Option.Option<NewComment> =>
-  Option.map(openSending(newComment), () => NewComment.Closed());
-
-export const failedThread = (
-  newComment: NewComment,
-  problem: ApiProblem,
-): Option.Option<NewComment> =>
-  Option.map(openSending(newComment), ({ anchor, text }) =>
-    NewComment.Open({ anchor, text, send: Send.Failed({ problem }) }),
-  );
 
 export const editedReply = (
   replies: ReadonlyArray<ReplyDraft>,

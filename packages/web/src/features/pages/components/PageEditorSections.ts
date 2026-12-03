@@ -26,6 +26,7 @@ import { agentCrowGround } from "../../agents/domain/agentCrow.ts";
 import { DraftSave, PageDraft, unsavedEdit } from "../domain/pageDraft.ts";
 import { ancestorsOf, subpagesOf } from "../domain/pageTree.ts";
 import { agentAvatar } from "./agentAvatar.ts";
+import type { CommentsButton } from "./CommentsPanel.ts";
 import { KeepDraftOnLeave } from "./keepDraftOnLeave.ts";
 import { NewPageButton } from "./NewPageButton.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
@@ -203,6 +204,7 @@ export const PageBar = (
   options: {
     readonly page: Page;
     readonly draft: PageDraft;
+    readonly commentsButton: ReturnType<typeof CommentsButton>;
   },
 ) =>
   ColumnBar(h, {
@@ -210,6 +212,7 @@ export const PageBar = (
     end: [
       SaveStatus(h, options.draft, options.page.id, context.i18n),
       PresenceView(h, options.page.present, context.agents, context.i18n),
+      options.commentsButton,
     ],
   });
 

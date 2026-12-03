@@ -6,7 +6,6 @@ import { msg } from "@lingui/core/macro";
 import { DateTime, Option } from "effect";
 import type { View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { BoardSection } from "#components/Board";
 import { Button } from "#components/Button";
 import type { ThreadComment } from "#components/CommentThread";
 import { CommentThread as CommentThreadCard } from "#components/CommentThread";
@@ -16,34 +15,38 @@ import { HintText } from "#components/HintText";
 import { parseMarkdown } from "#components/markdown";
 import { ActionNotice } from "#components/Notice";
 import { StatusText } from "#components/StatusText";
+import { RailPanel, RailPanelHeader } from "#components/RailPanel";
 import { Toolbar } from "#components/Toolbar";
 import type { ApiProblem } from "#domain/apiProblem";
 import { problemCopy } from "#domain/apiProblem";
 import type { LoadState } from "#domain/loadState";
 import { LoadState as LoadStates } from "#domain/loadState";
 import { translateWith } from "../../../i18n/translate.ts";
-import type {
-  NewComment,
-  ReplyDraft,
-  ResolvedList,
-  Send,
-  StatusChange,
-} from "../domain/commentDrafts.ts";
+import type { ReplyDraft, Send, StatusChange } from "../domain/commentDrafts.ts";
 import {
   isSending,
-  NewComment as NewComments,
   replyOf,
   Send as Sends,
   sendableText,
   StatusChange as StatusChanges,
   statusChangeOf,
 } from "../domain/commentDrafts.ts";
+import type { CommentPanel, PinnedView, ResolvedList } from "../domain/commentPanel.ts";
+import {
+  CommentPanel as CommentPanels,
+  PinnedView as PinnedViews,
+} from "../domain/commentPanel.ts";
 import { isOpen, shortQuote } from "../domain/commentThreads.ts";
 import { agentAvatar } from "./agentAvatar.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 
 const copy = {
   title: msg`Comments`,
+  allComments: msg`All comments`,
+  close: msg`Close comments`,
+  open: msg({
+    message: "{count, plural, =0 {Comments} one {# comment} other {# comments}}",
+  }),
   emptyHint: msg`Select text in the page and choose Comment to ask an agent about it.`,
   loadFailed: msg({ message: "The comments did not load. {reason}" }),
   retry: msg`Try again`,
@@ -51,7 +54,6 @@ const copy = {
   composerLabel: msg`Comment on the selected text`,
   composerPlaceholder: msg`Add a comment`,
   send: msg`Comment`,
-  cancel: msg`Cancel`,
   sending: msg`Sending…`,
   sendFailed: msg({ message: "Your comment was not sent. {reason}" }),
   sendAgain: msg`Send again`,
@@ -77,15 +79,13 @@ export const NewCommentField = Html.ref("NewCommentField", "textarea");
 
 export const ThreadCard = Html.ref("ThreadCard", "article");
 
-export interface CommentsRailInput {
+export interface CommentsPanelInput {
   readonly i18n: I18n;
   readonly agents: ReadonlyArray<AgentSummary>;
   readonly threads: LoadState<ReadonlyArray<CommentThread>>;
-  readonly newComment: NewComment;
+  readonly panel: CommentPanel;
   readonly replies: ReadonlyArray<ReplyDraft>;
   readonly statusChanges: ReadonlyArray<StatusChange>;
-  readonly maybeSelected: Option.Option<ThreadId>;
-  readonly resolvedList: ResolvedList;
   readonly detached: ReadonlyArray<ThreadId>;
 }
 
@@ -99,7 +99,7 @@ const authorName = (comment: Comment, i18n: I18n) =>
     Agent: ({ agentName }) => agentName,
   });
 
-const threadComment = (comment: Comment, input: CommentsRailInput): ThreadComment => {
+const threadComment = (comment: Comment, input: CommentsPanelInput): ThreadComment => {
   const name = authorName(comment, input.i18n);
 
   return {
@@ -141,7 +141,7 @@ const sendProblem = (h: H, send: Send, onAction: PageEditorMessage, i18n: I18n) 
       }),
   });
 
-const ReplyView = (h: H, threadId: ThreadId, input: CommentsRailInput) => {
+const ReplyView = (h: H, threadId: ThreadId, input: CommentsPanelInput) => {
   const maybeReply = replyOf(input.replies, threadId);
   const text = Option.match(maybeReply, { onNone: () => "", onSome: (reply) => reply.text });
   const send = Option.match(maybeReply, { onNone: () => Sends.Writing(), onSome: (r) => r.send });
@@ -177,7 +177,7 @@ const ReplyView = (h: H, threadId: ThreadId, input: CommentsRailInput) => {
   ];
 };
 
-const StatusAction = (h: H, thread: CommentThread, input: CommentsRailInput) => {
+const StatusAction = (h: H, thread: CommentThread, input: CommentsPanelInput) => {
   const maybeChange = statusChangeOf(input.statusChanges, thread.id);
 
   const pendingLabel = Option.flatMap(maybeChange, (change) =>
@@ -223,12 +223,17 @@ const StatusAction = (h: H, thread: CommentThread, input: CommentsRailInput) => 
   ];
 };
 
-const ThreadView = (h: H, thread: CommentThread, input: CommentsRailInput) =>
+const ThreadView = (
+  h: H,
+  thread: CommentThread,
+  input: CommentsPanelInput,
+  maybeOnSelect: Option.Option<PageEditorMessage>,
+) =>
   CommentThreadCard(h, {
     maybeRef: Option.some(ThreadCard.at(thread.id)),
     label: translateWith(input.i18n, copy.threadLabel, { quote: shortQuote(thread.anchor.quote) }),
     quote: thread.anchor.quote,
-    isSelected: Option.contains(input.maybeSelected, thread.id),
+    isSelected: false,
     maybeNote: input.detached.includes(thread.id)
       ? Option.some(input.i18n._(copy.detached))
       : Option.none(),
@@ -237,63 +242,56 @@ const ThreadView = (h: H, thread: CommentThread, input: CommentsRailInput) =>
     footer: isOpen(thread)
       ? [...ReplyView(h, thread.id, input), ...StatusAction(h, thread, input)]
       : StatusAction(h, thread, input),
-    maybeOnSelect: Option.some(PageEditorMessage.ClickedThread({ threadId: thread.id })),
+    maybeOnSelect,
   }).key(thread.id);
 
-const NewCommentView = (h: H, input: CommentsRailInput) =>
-  NewComments.match(input.newComment, {
-    Closed: () => null,
-    Open: ({ anchor, text, send }) =>
-      CommentThreadCard(h, {
-        maybeRef: Option.none(),
-        label: input.i18n._(copy.newComment),
-        quote: anchor.quote,
-        isSelected: true,
-        maybeNote: Option.none(),
-        comments: [],
-        maybeStatus: isSending(send) ? Option.some(input.i18n._(copy.sending)) : Option.none(),
-        footer: [
-          Composer(h, {
-            key: "new-comment",
-            maybeRef: Option.some(NewCommentField),
-            label: input.i18n._(copy.composerLabel),
-            placeholder: input.i18n._(copy.composerPlaceholder),
-            value: text,
-            onInput: (value) => PageEditorMessage.UpdatedComment({ value }),
-            onSubmit: PageEditorMessage.SubmittedComment(),
-            action: "Send",
-            actionLabel: input.i18n._(copy.send),
-            onAction: PageEditorMessage.SubmittedComment(),
-            isActionEnabled: canSend(send, text),
-          }),
-          sendProblem(h, send, PageEditorMessage.SubmittedComment(), input.i18n),
-          Toolbar(h).children(
-            Button(h, {
-              label: input.i18n._(copy.cancel),
-              variant: "Ghost",
-              onPress: PageEditorMessage.ClickedCancelComment(),
-              isDisabled: isSending(send),
-              maybeIcon: Option.none(),
-              isWide: false,
-            }),
-          ),
-        ],
-        maybeOnSelect: Option.none(),
-      }).key("new-comment"),
-  });
+const NewCommentView = (
+  h: H,
+  view: Extract<PinnedView, { readonly _tag: "NewComment" }>,
+  input: CommentsPanelInput,
+) =>
+  CommentThreadCard(h, {
+    maybeRef: Option.none(),
+    label: input.i18n._(copy.newComment),
+    quote: view.anchor.quote,
+    isSelected: false,
+    maybeNote: Option.none(),
+    comments: [],
+    maybeStatus: isSending(view.send) ? Option.some(input.i18n._(copy.sending)) : Option.none(),
+    footer: [
+      Composer(h, {
+        key: "new-comment",
+        maybeRef: Option.some(NewCommentField),
+        label: input.i18n._(copy.composerLabel),
+        placeholder: input.i18n._(copy.composerPlaceholder),
+        value: view.text,
+        onInput: (value) => PageEditorMessage.UpdatedComment({ value }),
+        onSubmit: PageEditorMessage.SubmittedComment(),
+        action: "Send",
+        actionLabel: input.i18n._(copy.send),
+        onAction: PageEditorMessage.SubmittedComment(),
+        isActionEnabled: canSend(view.send, view.text),
+      }),
+      sendProblem(h, view.send, PageEditorMessage.SubmittedComment(), input.i18n),
+    ],
+    maybeOnSelect: Option.none(),
+  }).key("new-comment");
 
-const LoadedView = (
+const pickThread = (thread: CommentThread) =>
+  Option.some(PageEditorMessage.ClickedThread({ threadId: thread.id }));
+
+const AllThreadsView = (
   h: H,
   threads: ReadonlyArray<CommentThread>,
-  input: CommentsRailInput,
+  resolvedList: ResolvedList,
+  input: CommentsPanelInput,
 ): View.Children<PageEditorMessage, never> => {
   const open = threads.filter(isOpen);
   const resolved = threads.filter((thread) => !isOpen(thread));
-  const isEmpty = open.length === 0 && NewComments.guards.Closed(input.newComment);
 
   return [
-    isEmpty ? HintText(h, { text: input.i18n._(copy.emptyHint) }) : null,
-    ...open.map((thread) => ThreadView(h, thread, input)),
+    open.length === 0 ? HintText(h, { text: input.i18n._(copy.emptyHint) }) : null,
+    ...open.map((thread) => ThreadView(h, thread, input, pickThread(thread))),
     resolved.length === 0
       ? null
       : DisclosureSection(h, {
@@ -301,32 +299,119 @@ const LoadedView = (
           title: translateWith(input.i18n, copy.resolved, {
             count: input.i18n.number(resolved.length),
           }),
-          isOpen: input.resolvedList === "Expanded",
+          isOpen: resolvedList === "Expanded",
           onToggle: (isExpanded) => PageEditorMessage.ToggledResolved({ isOpen: isExpanded }),
-          children: resolved.map((thread) => ThreadView(h, thread, input)),
+          children: resolved.map((thread) => ThreadView(h, thread, input, Option.none())),
         }),
   ];
 };
 
-export const CommentsRail = (h: H, input: CommentsRailInput) =>
-  BoardSection(h, {
-    title: input.i18n._(copy.title),
-    emphasis: "Quiet",
-    children: [
-      NewCommentView(h, input),
-      ...LoadStates.$match(input.threads, {
-        Loading: (): View.Children<PageEditorMessage, never> => [],
-        Failed: ({ problem }): View.Children<PageEditorMessage, never> => [
-          ActionNotice(h, {
-            text: translateWith(input.i18n, copy.loadFailed, {
-              reason: reason(input.i18n, problem),
-            }),
-            tone: "Problem",
-            actionLabel: input.i18n._(copy.retry),
-            onAction: PageEditorMessage.ClickedRetryLoadThreads(),
-          }),
-        ],
-        Loaded: ({ value }) => LoadedView(h, value, input),
+const threadOf = (threads: ReadonlyArray<CommentThread>, threadId: ThreadId) =>
+  Option.fromNullishOr(threads.find((thread) => thread.id === threadId));
+
+const LoadedView = (
+  h: H,
+  threads: ReadonlyArray<CommentThread>,
+  view: PinnedView,
+  input: CommentsPanelInput,
+): View.Children<PageEditorMessage, never> =>
+  PinnedViews.match(view, {
+    AllThreads: ({ resolved }) => AllThreadsView(h, threads, resolved, input),
+    Thread: ({ threadId }) =>
+      Option.match(threadOf(threads, threadId), {
+        onNone: () => AllThreadsView(h, threads, "Collapsed", input),
+        onSome: (thread) => [ThreadView(h, thread, input, Option.none())],
+      }),
+    NewComment: (newComment) => [NewCommentView(h, newComment, input)],
+  });
+
+const PinnedContent = (h: H, view: PinnedView, input: CommentsPanelInput) =>
+  LoadStates.$match(input.threads, {
+    Loading: (): View.Children<PageEditorMessage, never> =>
+      PinnedViews.guards.NewComment(view) ? [NewCommentView(h, view, input)] : [],
+    Failed: ({ problem }): View.Children<PageEditorMessage, never> => [
+      ActionNotice(h, {
+        text: translateWith(input.i18n, copy.loadFailed, {
+          reason: reason(input.i18n, problem),
+        }),
+        tone: "Problem",
+        actionLabel: input.i18n._(copy.retry),
+        onAction: PageEditorMessage.ClickedRetryLoadThreads(),
       }),
     ],
+    Loaded: ({ value }) => LoadedView(h, value, view, input),
   });
+
+const PinnedTitle = (h: H, view: PinnedView, i18n: I18n) =>
+  PinnedViews.match(view, {
+    AllThreads: () => i18n._(copy.title),
+    Thread: () =>
+      Button(h, {
+        label: i18n._(copy.allComments),
+        variant: "Ghost",
+        onPress: PageEditorMessage.ClickedAllComments(),
+        isDisabled: false,
+        maybeIcon: Option.some("arrowLeft"),
+        isWide: false,
+      }),
+    NewComment: () => i18n._(copy.newComment),
+  });
+
+const panelEvents = {
+  onPointerEnter: PageEditorMessage.EnteredPanel(),
+  onPointerLeave: PageEditorMessage.LeftPanel(),
+  onEngage: PageEditorMessage.EngagedPanel(),
+};
+
+const loadedThreads = (input: CommentsPanelInput) =>
+  LoadStates.$match(input.threads, {
+    Loading: () => [],
+    Failed: () => [],
+    Loaded: ({ value }) => value,
+  });
+
+/**
+ * The comments panel, as its state says: nothing while closed, a hovered thread while it peeks,
+ * or what the person pinned open, with a close button.
+ */
+export const CommentsPanel = (h: H, input: CommentsPanelInput) =>
+  CommentPanels.match(input.panel, {
+    Closed: () => null,
+    Hovering: () => null,
+    Peeking: ({ threadId }) =>
+      Option.match(Option.filter(threadOf(loadedThreads(input), threadId), isOpen), {
+        onNone: () => null,
+        onSome: (thread) =>
+          RailPanel(h, {
+            label: input.i18n._(copy.title),
+            header: null,
+            content: [ThreadView(h, thread, input, Option.none())],
+            ...panelEvents,
+          }).key("comments-panel"),
+      }),
+    Pinned: ({ view }) =>
+      RailPanel(h, {
+        label: input.i18n._(copy.title),
+        header: RailPanelHeader(h, {
+          start: PinnedTitle(h, view, input.i18n),
+          closeLabel: input.i18n._(copy.close),
+          onClose: PageEditorMessage.ClickedClosePanel(),
+        }),
+        content: PinnedContent(h, view, input),
+        ...panelEvents,
+      }).key("comments-panel"),
+  });
+
+/** Opens the whole list of threads, and says how many are open. */
+export const CommentsButton = (
+  h: H,
+  options: { readonly i18n: I18n; readonly openCount: number; readonly isListOpen: boolean },
+) =>
+  Button(h, {
+    label: options.i18n._({ ...copy.open, values: { count: options.openCount } }),
+    variant: "Ghost",
+    onPress: PageEditorMessage.ClickedComments(),
+    isDisabled: false,
+    maybeIcon: Option.some("comment"),
+    isWide: false,
+  }).attr("aria-expanded", options.isListOpen ? "true" : "false");

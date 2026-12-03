@@ -40,6 +40,8 @@ export type EditorReport = Data.TaggedEnum<{
   ChangedMarkdown: { readonly markdown: string };
   RequestedComment: { readonly anchor: TextAnchor };
   SelectedHighlight: { readonly id: string };
+  HoveredHighlight: { readonly id: string };
+  LeftHighlight: { readonly id: string };
   PlacedHighlights: { readonly missing: ReadonlyArray<string> };
 }>;
 
@@ -96,6 +98,10 @@ export const AttachMarkdownEditor = Mount.makeStream(
                 Queue.offerUnsafe(queue, EditorReport.RequestedComment({ anchor })),
               onSelectHighlight: (id) =>
                 Queue.offerUnsafe(queue, EditorReport.SelectedHighlight({ id })),
+              onHoverHighlight: (id) =>
+                Queue.offerUnsafe(queue, EditorReport.HoveredHighlight({ id })),
+              onLeaveHighlight: (id) =>
+                Queue.offerUnsafe(queue, EditorReport.LeftHighlight({ id })),
               onPlaceHighlights: (missing) =>
                 Queue.offerUnsafe(queue, EditorReport.PlacedHighlights({ missing })),
             }),
