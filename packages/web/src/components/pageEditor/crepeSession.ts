@@ -61,7 +61,14 @@ const styles = stylex.create({
     lineHeight: font.lineDisplay,
     textWrap: "balance",
     marginBottom: space.md,
-    marginTop: { default: space.xl, ":first-child": space.none },
+    marginTop: {
+      default: space.xl,
+      // The editor puts its own elements among the blocks (widgets, its drawn caret, the gap
+      // cursor), at times before the title, so a plain :first-child moved the title 24px as
+      // the caret moved.
+      ":nth-child(1 of :not(.ProseMirror-widget, .ProseMirror-gapcursor, .prosemirror-virtual-cursor))":
+        space.none,
+    },
   },
   headingLarge: {
     fontSize: font.sizeXl,
