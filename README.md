@@ -68,7 +68,7 @@ Claude Code learns these features by itself, so you can ask for them in the chat
 - **Memory.** Ask Caw to remember something, and it keeps one page per person, project or topic, for this agent or for all of them. Pinned pages and a list of the other page titles load whenever a conversation starts. Run `caw memory export` to save every page as Markdown.
 - **Transcript.** Caw records every message to and from an agent, so it can search what was said months ago, after its chat context has dropped it.
 - **Dreaming.** Once a day, each agent that had new messages reviews its transcript and tidies its memory: it merges duplicate pages, corrects facts that changed and forgets stale ones. Nothing is posted. Run `caw dream run` to do it now.
-- **Web chat.** The `web` plugin serves a local HTTP API with one continuous chat per agent, for a custom app. Run `caw web` to print its address and access token.
+- **Web app.** The `web` plugin serves the web app and a local HTTP API with one continuous chat per agent. Run `caw web` and open its `app` address in a browser on the same computer. The API's address and access token are there too, for a custom app.
 - **Profiles.** A profile sets the model, the effort level, the working folder, and environment variables for Claude Code. Create one with `caw profile add`, then give it to an agent with `caw agent set --profile <name>`.
 
 Each agent gets its own working folder in `~/.caw/agents/`, and its `CLAUDE.md` holds the agent's job. Threads share their channel's folder. A profile can set a different folder.
@@ -99,7 +99,7 @@ To run Caw from source, clone the repository, run `bun install`, then `bun run i
 
 ### Run the web client
 
-The web client in `packages/web` talks to a running daemon through its web Channel. Start the daemon from this checkout with `bun packages/cli/src/main.ts start`, make sure the `web` plugin runs (`bun packages/cli/src/main.ts plugin enable web`), then run `bun run dev:web` and open the URL it prints. The dev server holds the Channel's token and adds it to each `/api` request, so the browser never sees it. To try the production build, run `bun run build:web`, then `bun run preview:web`.
+The web client in `packages/web` talks to a running daemon through its web Channel. Start the daemon from this checkout with `bun packages/cli/src/main.ts start` and make sure the `web` plugin runs (`bun packages/cli/src/main.ts plugin enable web`). The daemon serves the client's build: run `bun run build:web`, then open the `app` address that `bun packages/cli/src/main.ts web` prints. To work on the client with reloads, run `bun run dev:web` and open the URL it prints. The dev server holds the Channel's token and adds it to each `/api` request, so the browser never sees it. `bun run preview:web` serves the production build the same way.
 
 ### Add a language to the web client
 

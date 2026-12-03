@@ -11,7 +11,8 @@ import {
 } from "@caw/core/testing/test-daemon";
 import { Effect, Layer, Ref, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import web from "../index.ts";
+import { WebClientFiles } from "../client/web-client-files.ts";
+import { webPlugin } from "../index.ts";
 import { AgentSummary } from "../web-agent.ts";
 
 /** Core over a fresh temporary `CAW_HOME`, and an HTTP client for the API. */
@@ -28,8 +29,8 @@ const StoredMessage = Schema.Struct({
 
 const Messages = Schema.Array(StoredMessage);
 
-/** `caw web` prints `url <url>` and `token <token>` lines. */
-const Connection = Schema.Struct({ url: Schema.String, token: Schema.String });
+/** `caw web` prints `app <url>`, `url <url>` and `token <token>` lines. */
+const Connection = Schema.Struct({ app: Schema.String, url: Schema.String, token: Schema.String });
 
 const connection = Effect.flatMap(runCliCommand("web"), (printed) =>
   Schema.decodeUnknownEffect(Connection)(
@@ -37,51 +38,60 @@ const connection = Effect.flatMap(runCliCommand("web"), (printed) =>
   ),
 );
 
-/** Starts core with the fake Harness and the web Plugin, and an HTTP client for its API. */
-export const setupWebApi = Effect.gen(function* () {
-  const harness = yield* makeFakeHarness;
+/**
+ * Starts core with the fake Harness and the web Plugin serving `client` as
+ * the web client's build (path to file), and an HTTP client for its API.
+ */
+export const setupWeb = (client: Readonly<Record<string, Blob>>) =>
+  Effect.gen(function* () {
+    const harness = yield* makeFakeHarness;
 
-  yield* startHarnessWith(harness, [fromDefinition(web)]);
+    yield* startHarnessWith(harness, [fromDefinition(webPlugin(WebClientFiles.fromFiles(client)))]);
 
-  const { url, token } = yield* connection;
-  const http = yield* HttpClient.HttpClient;
+    const { app, url, token } = yield* connection;
+    const http = yield* HttpClient.HttpClient;
 
-  /** Sends `request`, whose path is relative to the API's `/api` root. */
-  const call = (request: HttpClientRequest.HttpClientRequest, bearer = token) =>
-    http.execute(
-      request.pipe(
-        HttpClientRequest.prependUrl(`${url}/api`),
-        HttpClientRequest.bearerToken(bearer),
-      ),
-    );
+    /** Sends `request`, whose path is relative to the API's `/api` root. */
+    const call = (request: HttpClientRequest.HttpClientRequest, bearer = token) =>
+      http.execute(
+        request.pipe(
+          HttpClientRequest.prependUrl(`${url}/api`),
+          HttpClientRequest.bearerToken(bearer),
+        ),
+      );
 
-  const json = <A, I>(schema: Schema.Codec<A, I>, request: HttpClientRequest.HttpClientRequest) =>
-    Effect.flatMap(call(request), (response) =>
-      Effect.flatMap(response.json, Schema.decodeUnknownEffect(schema)),
-    );
+    const json = <A, I>(schema: Schema.Codec<A, I>, request: HttpClientRequest.HttpClientRequest) =>
+      Effect.flatMap(call(request), (response) =>
+        Effect.flatMap(response.json, Schema.decodeUnknownEffect(schema)),
+      );
 
-  /** `POST /agents`; `fields` adds what the body may carry beside the name. */
-  const createAgent = (name: string, fields: Readonly<{ description?: string }> = {}) =>
-    json(
-      AgentSummary,
-      HttpClientRequest.post("/agents").pipe(HttpClientRequest.bodyJsonUnsafe({ name, ...fields })),
-    );
+    /** `POST /agents`; `fields` adds what the body may carry beside the name. */
+    const createAgent = (name: string, fields: Readonly<{ description?: string }> = {}) =>
+      json(
+        AgentSummary,
+        HttpClientRequest.post("/agents").pipe(
+          HttpClientRequest.bodyJsonUnsafe({ name, ...fields }),
+        ),
+      );
 
-  const post = (agentId: string, text: string) =>
-    call(
-      HttpClientRequest.post(`/agents/${agentId}/messages`).pipe(
-        HttpClientRequest.bodyJsonUnsafe({ text }),
-      ),
-    );
+    const post = (agentId: string, text: string) =>
+      call(
+        HttpClientRequest.post(`/agents/${agentId}/messages`).pipe(
+          HttpClientRequest.bodyJsonUnsafe({ text }),
+        ),
+      );
 
-  const messages = (agentId: string, after = 0) =>
-    json(Messages, HttpClientRequest.get(`/agents/${agentId}/messages?after=${after}`));
+    const messages = (agentId: string, after = 0) =>
+      json(Messages, HttpClientRequest.get(`/agents/${agentId}/messages?after=${after}`));
 
-  const messageCount = (agentId: string, count: number) =>
-    eventually(Effect.map(messages(agentId), (all) => all.length >= count));
+    const messageCount = (agentId: string, count: number) =>
+      eventually(Effect.map(messages(agentId), (all) => all.length >= count));
 
-  return { harness, url, call, json, createAgent, post, messages, messageCount };
-});
+    return { harness, app, url, http, call, json, createAgent, post, messages, messageCount };
+  });
+
+/** The web Plugin with no web client build. */
+export const setupWebApi = setupWeb({});
 
 /** An Agent writing on the Page with its own file tools. */
 export const writeAsAgent = (id: string, content: string) =>

@@ -157,13 +157,16 @@ const underApiPrefix = Layer.effect(
   HttpRouter.HttpRouter.useSync((router) => router.prefixed(apiPrefix)),
 );
 
+/** An API path that matches no route answers in JSON, not with the web client's page. */
+const unknownRoute = HttpRouter.add("*", "/*", failure(404, "Not found"));
+
 /**
  * The web Channel's JSON API under `/api`, for the bearer token or a page this
  * server served, and only for requests that name it by a loopback name.
  */
 export const webApi = (token: Redacted.Redacted) =>
   Layer.mergeAll(
-    Layer.mergeAll(routes, workspaceRoutes).pipe(
+    Layer.mergeAll(routes, workspaceRoutes, unknownRoute).pipe(
       Layer.provide([underApiPrefix, requireApiCredentials(token).layer]),
     ),
     requireLoopbackHost,
