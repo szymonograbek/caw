@@ -148,8 +148,6 @@ describe("a Page", () => {
 
       s.expect(Locator.text("Saved"))
         .toBeAbsent()
-        .expect(onThisPage)
-        .toExist()
         .mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "Find a GPU." }))
         .expect(Locator.text("Unsaved changes"))
         .toExist()
@@ -333,6 +331,14 @@ describe("Agents on a Page", () => {
           .expect(HtmlLocator.role("img", { name: `${longName} is on this page` }))
           .toExist();
       }),
+  );
+
+  it.effect("with no Agent on the Page, the row keeps no empty place for them", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", { present: [] });
+
+      s.expect(onThisPage).toBeAbsent();
+    }),
   );
 
   it.effect("past four Agents, the last place counts the rest", () =>

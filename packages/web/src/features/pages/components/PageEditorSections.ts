@@ -56,16 +56,21 @@ const copy = {
 type H = Html.H<PageEditorMessage>;
 
 const PresenceView = (h: H, present: ReadonlyArray<PresentAgent>, i18n: I18n) =>
-  AvatarStack(h, {
-    label: i18n._(copy.present),
-    items: present.map((agent) =>
-      agentAvatar(agent.agentId, translateWith(i18n, copy.presentAgent, { name: agent.agentName })),
-    ),
-    overflow: (hidden) => ({
-      text: translateWith(i18n, copy.presentMoreCount, { count: i18n.number(hidden.length) }),
-      label: i18n._({ ...copy.presentMore, values: { count: hidden.length } }),
-    }),
-  });
+  present.length === 0
+    ? null
+    : AvatarStack(h, {
+        label: i18n._(copy.present),
+        items: present.map((agent) =>
+          agentAvatar(
+            agent.agentId,
+            translateWith(i18n, copy.presentAgent, { name: agent.agentName }),
+          ),
+        ),
+        overflow: (hidden) => ({
+          text: translateWith(i18n, copy.presentMoreCount, { count: i18n.number(hidden.length) }),
+          label: i18n._({ ...copy.presentMore, values: { count: hidden.length } }),
+        }),
+      });
 
 const saveStatusCopy = (draft: PageDraft) =>
   PageDraft.match(draft, {
@@ -162,10 +167,7 @@ const PathView = (h: H, context: PageContext, ancestors: ReadonlyArray<PageEntry
 
 /** Who is working on the Page. It sits in the row above the text, so the text never moves when work starts or ends. */
 const WorkStatus = (h: H, work: PageWork, context: PageContext) =>
-  Option.match(workLabel(work, context.mainAgentName, context.i18n), {
-    onNone: () => null,
-    onSome: (text) => LiveStatus(h, { text }),
-  });
+  LiveStatus(h, { maybeText: workLabel(work, context.mainAgentName, context.i18n) });
 
 export const SubpagesView = (h: H, context: PageContext, pageId: PageId) => {
   const subpages = subpagesOf(context.entries, pageId);

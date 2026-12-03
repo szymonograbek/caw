@@ -26,8 +26,6 @@ const styles = stylex.create({
     alignItems: "center",
     display: "flex",
     flexShrink: 0,
-    justifyContent: "flex-end",
-    width: size.avatarStack,
   },
   stacked: {
     boxShadow: `0 0 0 ${size.focusRing} ${color.page}`,

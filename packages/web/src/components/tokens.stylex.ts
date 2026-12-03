@@ -68,7 +68,6 @@ export const size = stylex.defineVars({
   crowTiny: "20px",
   crowSmall: "28px",
   crowLarge: "72px",
-  avatarStack: "88px",
   avatarOverlap: "-8px",
   crowOverlap: "-6px",
   liveRing: "1.5px",
