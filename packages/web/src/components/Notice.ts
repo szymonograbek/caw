@@ -30,6 +30,22 @@ const styles = stylex.create({
     flexGrow: 1,
     overflowWrap: "anywhere",
   },
+  withNotice: {
+    gap: space.sm,
+    display: "flex",
+    flexDirection: "column",
+    maxWidth: size.dialog,
+    minWidth: space.none,
+  },
+  start: {
+    alignItems: "flex-start",
+  },
+  center: {
+    alignItems: "center",
+  },
+  end: {
+    alignItems: "flex-end",
+  },
 });
 
 export type NoticeTone = "Info" | "Problem";
@@ -87,3 +103,20 @@ export const ActionNotice = <M>(
       isWide: false,
     }),
   });
+
+export type NoticeAlign = "Start" | "Center" | "End";
+
+const alignStyle = { Start: styles.start, Center: styles.center, End: styles.end } as const;
+
+/** An action with the notice about its last attempt, if any, right under it. */
+export const ActionWithNotice = <
+  M,
+  A extends View.Input<M, unknown>,
+  N extends View.Input<M, unknown>,
+>(
+  h: Html.H<M>,
+  options: { readonly action: A; readonly notice: N; readonly align: NoticeAlign },
+) =>
+  h.div
+    .class(className(styles.withNotice, alignStyle[options.align]))
+    .children(options.action, options.notice);

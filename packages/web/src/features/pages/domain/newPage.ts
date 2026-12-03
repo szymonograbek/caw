@@ -1,29 +1,18 @@
-import type { NewPage, PageEntry, PageId } from "@caw/plugin-web/page";
-import { Option, String } from "effect";
-import { flattenTree, pageTree } from "./pageTree.ts";
+import { msg } from "@lingui/core/macro";
+import { String } from "effect";
 
-export const newPageOf = (form: {
-  readonly title: string;
-  readonly maybeParentId: Option.Option<PageId>;
-}): Option.Option<NewPage> => {
-  const title = String.trim(form.title);
+/** The title a Page gets when the person creates it with one click. */
+export const untitled = msg`Untitled`;
 
-  if (String.isEmpty(title)) {
-    return Option.none();
-  }
+const firstHeading = /^# .*$/m;
 
-  return Option.some({ title, parentId: form.maybeParentId });
-};
-
-export interface ParentOption {
-  readonly id: PageId;
-  readonly label: string;
-}
-
-const nonBreakingIndent = "\u00A0".repeat(3);
-
-export const parentOptions = (entries: ReadonlyArray<PageEntry>): ReadonlyArray<ParentOption> =>
-  flattenTree(pageTree(entries)).map(({ entry, depth }) => ({
-    id: entry.id,
-    label: `${nonBreakingIndent.repeat(depth)}${entry.title}`,
-  }));
+/**
+ * Whether nobody has named or written on a Page since it was created: its title is still
+ * `untitledTitle` and nothing follows the heading.
+ */
+export const isUntouched = (
+  page: { readonly title: string; readonly content: string },
+  untitledTitle: string,
+): boolean =>
+  page.title === untitledTitle &&
+  String.isEmpty(String.trim(page.content.replace(firstHeading, "")));

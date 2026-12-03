@@ -2,7 +2,7 @@ import { GetMainAgent } from "#queries/GetMainAgent";
 import { ListAgents } from "#queries/ListAgents";
 import { ListPages } from "#queries/ListPages";
 import { RefreshWorkspaceData, WorkspaceChange } from "#queries/workspaceChanges";
-import { Page, PageId, WorkspaceEvent } from "@caw/plugin-web/page";
+import { WorkspaceEvent } from "@caw/plugin-web/page";
 import { AgentSummary } from "@caw/plugin-web/web-agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { I18n } from "@lingui/core";
@@ -18,7 +18,6 @@ import type { Section } from "./features/agents/components/CrewBar.ts";
 import { agentCrowGround } from "./features/agents/domain/agentCrow.ts";
 import { Chat } from "./features/chat/components/Chat.ts";
 import { ChatPlacement } from "./features/chat/components/chatModel.ts";
-import { NewPageDialog } from "./features/pages/components/NewPageDialog.ts";
 import { i18nFor } from "./i18n/i18n.ts";
 import { LocaleSchema } from "./i18n/localePrefix.ts";
 import { translateWith } from "./i18n/translate.ts";
@@ -54,7 +53,6 @@ export type ChatSheetState = typeof ChatSheetState.Type;
 export const DialogState = UiSchema.TaggedEnum({
   Closed: {},
   NewAgent: {},
-  NewPage: { maybeParentId: Schema.Option(PageId) },
 });
 
 export const WorkspaceFeedState = UiSchema.TaggedEnum({
@@ -74,11 +72,8 @@ export const AppMessage = UiSchema.TaggedEnum({
   ConnectedWorkspaceFeed: {},
   LostWorkspaceFeed: {},
   ReceivedWorkspaceEvent: { event: WorkspaceEvent },
-  RequestedNewPage: {},
-  RequestedSubpage: { parentId: PageId },
   RequestedCloseDialog: {},
   CreatedAgent: { agent: AgentSummary },
-  CreatedPage: { page: Page },
   ChoseSuggestion: { text: Schema.String },
 });
 
@@ -203,18 +198,10 @@ export const AppNoDeps = Html.component({
       LostWorkspaceFeed: () => $.evolve({ workspaceFeed: () => WorkspaceFeedState.Lost() }),
       ReceivedWorkspaceEvent: ({ event }) =>
         $.run(RefreshWorkspaceData.make({ change: WorkspaceChange.Announced({ event }) })),
-      RequestedNewPage: () =>
-        $.evolve({ dialog: DialogState.NewPage({ maybeParentId: Option.none() }) }),
-      RequestedSubpage: ({ parentId }) =>
-        $.evolve({ dialog: DialogState.NewPage({ maybeParentId: Option.some(parentId) }) }),
       RequestedCloseDialog: () => $.evolve({ dialog: DialogState.Closed() }),
       CreatedAgent: ({ agent }) =>
         $.evolve({ dialog: DialogState.Closed() }).run(
           AppNavigation.Agent.push({ params: { agentId: agent.id } }).pipe(Command.asNoop),
-        ),
-      CreatedPage: ({ page }) =>
-        $.evolve({ dialog: DialogState.Closed() }).run(
-          AppNavigation.Page.push({ params: { pageId: page.id } }).pipe(Command.asNoop),
         ),
       ChoseSuggestion: ({ text }) =>
         Option.match(loadedValue(loadStateOf($.queries.mainAgent)), {
@@ -272,20 +259,9 @@ export const AppNoDeps = Html.component({
           props: { locale, mainAgentName },
           onEmit: { ChoseSuggestion: ({ text }) => AppMessage.ChoseSuggestion({ text }) },
         }),
-      Pages: () =>
-        PagesPage(h, {
-          key,
-          props: { locale, mainAgentName },
-          onEmit: { RequestedNewPage: () => AppMessage.RequestedNewPage() },
-        }),
+      Pages: () => PagesPage(h, { key, props: { locale, mainAgentName } }),
       Page: ({ params }) =>
-        PagePage(h, {
-          key,
-          props: { locale, pageId: params.pageId, mainAgentName },
-          onEmit: {
-            RequestedSubpage: ({ parentId }) => AppMessage.RequestedSubpage({ parentId }),
-          },
-        }),
+        PagePage(h, { key, props: { locale, pageId: params.pageId, mainAgentName } }),
       Agent: ({ params }) =>
         AgentPage(h, {
           key: "agent",
@@ -327,15 +303,6 @@ export const AppNoDeps = Html.component({
           props: { locale },
           onEmit: {
             CreatedAgent: ({ agent }) => AppMessage.CreatedAgent({ agent }),
-            RequestedClose: () => AppMessage.RequestedCloseDialog(),
-          },
-        }),
-      NewPage: ({ maybeParentId }) =>
-        NewPageDialog(h, {
-          key: "new-page",
-          props: { locale, maybeParentId },
-          onEmit: {
-            CreatedPage: ({ page }) => AppMessage.CreatedPage({ page }),
             RequestedClose: () => AppMessage.RequestedCloseDialog(),
           },
         }),

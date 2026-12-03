@@ -1,4 +1,4 @@
-import { Page, PageId } from "@caw/plugin-web/page";
+import { Page } from "@caw/plugin-web/page";
 import { CommentAnchor, CommentThread, ThreadId } from "@caw/plugin-web/page-comment";
 import { Schema } from "effect";
 import { UiSchema } from "effect/ui";
@@ -11,7 +11,6 @@ export const PageEditorMessage = UiSchema.TaggedEnum({
   SucceededSavePage: { page: Page },
   FailedSavePage: { problem: ApiProblem },
   ClickedRetrySave: {},
-  ClickedAddSubpage: {},
   RequestedComment: { anchor: CommentAnchor },
   ClickedHighlight: { threadId: ThreadId },
   PlacedHighlights: { detached: Schema.Array(ThreadId) },
@@ -34,7 +33,3 @@ export const PageEditorMessage = UiSchema.TaggedEnum({
 });
 
 export type PageEditorMessage = typeof PageEditorMessage.Type;
-
-export const PageEditorEvents = UiSchema.TaggedEnum({
-  RequestedSubpage: { parentId: PageId },
-});

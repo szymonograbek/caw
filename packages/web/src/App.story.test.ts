@@ -13,7 +13,7 @@ import {
   WorkspaceFeedState,
 } from "./App.ts";
 import { AppRoute } from "./routes.ts";
-import { agent, page, pageId } from "./testing/fixtures.ts";
+import { agent, pageId } from "./testing/fixtures.ts";
 
 const caw = agent("7d0c4b6e-1f2a-4c3d-8e9f-0a1b2c3d4e5f", "Caw");
 const atlas = agent("0b6f1d0e-6a4f-4c8e-9a51-6f0e2c1b7d3a", "Atlas");
@@ -188,7 +188,7 @@ describe("the workspace's live stream", () => {
   );
 });
 
-describe("the New agent and New page dialogs", () => {
+describe("the New agent dialog", () => {
   it.effect("an Agent created in its dialog closes the dialog and opens the Agent's page", () =>
     Effect.gen(function* () {
       const s = yield* onPages();
@@ -200,35 +200,6 @@ describe("the New agent and New page dialogs", () => {
       assert.deepStrictEqual(pushedRoute(s), {
         route: AppRoute.Agent({ params: { agentId: atlas.id } }),
       });
-      s.resolve(Router.Push, "navigated");
-      assert.deepStrictEqual(s.model.dialog, DialogState.Closed());
-    }),
-  );
-
-  it.effect("New page opens a top-level Page's dialog, and a close request closes it", () =>
-    Effect.gen(function* () {
-      const s = yield* onPages();
-
-      s.send(AppMessage.RequestedNewPage()).expectNone();
-      assert.deepStrictEqual(s.model.dialog, DialogState.NewPage({ maybeParentId: Option.none() }));
-
-      s.send(AppMessage.RequestedCloseDialog()).expectNone();
-      assert.deepStrictEqual(s.model.dialog, DialogState.Closed());
-    }),
-  );
-
-  it.effect("a subpage opens the dialog inside its parent, and the created Page opens", () =>
-    Effect.gen(function* () {
-      const s = yield* appOn(AppRoute.Page({ params: { pageId } }));
-
-      s.send(AppMessage.RequestedSubpage({ parentId: pageId })).expectNone();
-      assert.deepStrictEqual(
-        s.model.dialog,
-        DialogState.NewPage({ maybeParentId: Option.some(pageId) }),
-      );
-
-      s.send(AppMessage.CreatedPage({ page: page("") })).expectExact(Router.Push);
-      assert.deepStrictEqual(pushedRoute(s), { route: AppRoute.Page({ params: { pageId } }) });
       s.resolve(Router.Push, "navigated");
       assert.deepStrictEqual(s.model.dialog, DialogState.Closed());
     }),

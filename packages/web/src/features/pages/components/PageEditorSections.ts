@@ -17,11 +17,11 @@ import { ActionNotice } from "#components/Notice";
 import { ScrollingPage } from "#components/PageLayout";
 import { StatusBanner } from "#components/StatusBanner";
 import { StatusText } from "#components/StatusText";
-import { Toolbar } from "#components/Toolbar";
 import { TopBar } from "#components/TopBar";
 import { TreeList } from "#components/TreeList";
 import type { ApiError } from "#domain/apiProblem";
 import { problemCopy } from "#domain/apiProblem";
+import type { Locale } from "../../../i18n/locales.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { AppRoute } from "../../../routes.ts";
 import { agentCrowGround } from "../../agents/domain/agentCrow.ts";
@@ -29,6 +29,7 @@ import { DraftSave, PageDraft, unsavedEdit } from "../domain/pageDraft.ts";
 import { ancestorsOf, subpagesOf } from "../domain/pageTree.ts";
 import { agentAvatar } from "./agentAvatar.ts";
 import { KeepDraftOnLeave } from "./keepDraftOnLeave.ts";
+import { NewPageButton } from "./NewPageButton.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 import { workLabel } from "./workLabel.ts";
 
@@ -115,6 +116,7 @@ export const SaveProblem = (h: H, draft: PageDraft, i18n: I18n) =>
   });
 
 export interface PageContext {
+  readonly locale: Locale;
   readonly i18n: I18n;
   readonly pageId: PageId;
   readonly mainAgentName: string;
@@ -191,16 +193,16 @@ export const SubpagesView = (h: H, context: PageContext) => {
               children: [],
             })),
           }),
-      Toolbar(h).children(
-        Button(h, {
+      NewPageButton(h, {
+        key: "add-subpage",
+        props: {
+          locale: context.locale,
+          maybeParentId: Option.some(context.pageId),
           label: context.i18n._(copy.addSubpage),
           variant: "Ghost",
-          onPress: PageEditorMessage.ClickedAddSubpage(),
-          isDisabled: false,
-          maybeIcon: Option.some("plus"),
-          isWide: false,
-        }),
-      ),
+          align: "Start",
+        },
+      }),
     ],
   });
 };

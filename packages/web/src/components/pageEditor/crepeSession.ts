@@ -14,7 +14,7 @@ import { editorViewCtx, editorViewOptionsCtx, parserCtx } from "@milkdown/kit/co
 import { headingAttr, linkAttr } from "@milkdown/kit/preset/commonmark";
 import { keymap } from "@milkdown/kit/prose/keymap";
 import { Slice } from "@milkdown/kit/prose/model";
-import { Plugin, PluginKey, Selection } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, Selection, TextSelection } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { Option } from "effect";
@@ -23,6 +23,7 @@ import { color, font, size, space } from "../tokens.stylex.ts";
 import type { EditorMarkdown } from "./editorMarkdown.ts";
 import { editorMarkdown } from "./editorMarkdown.ts";
 import type { MarkdownSource } from "./markdownSource.ts";
+import type { EditorOpening } from "./MarkdownEditor.ts";
 import type { Highlight } from "./highlights.ts";
 import { highlightPlugin, selectedAnchor, showHighlights } from "./highlights.ts";
 import { mentionMenu } from "./mentionMenu.ts";
@@ -79,6 +80,20 @@ const headingStyle = (level: number) => {
 
 export type EditorLabels = Readonly<{ label: string; placeholder: string }>;
 
+/** Focuses `view` with the text of its first heading selected, so typing replaces it. */
+const selectTitle = (view: EditorView): void => {
+  const first = view.state.doc.firstChild;
+
+  if (first === null || first.type.name !== "heading") {
+    return;
+  }
+
+  const from = 1;
+  const selection = TextSelection.create(view.state.doc, from, from + first.content.size);
+  view.dispatch(view.state.tr.setSelection(selection));
+  view.focus();
+};
+
 const commentIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/></svg>`;
 
 export type PageEditorSession = Readonly<{
@@ -102,6 +117,7 @@ export const openPageEditor = (
     root: HTMLElement;
     markdown: string;
     labels: EditorLabels;
+    opening: EditorOpening;
     agents: () => ReadonlyArray<MentionAgent>;
     commentLabel: string;
     onChange: (markdown: string) => void;
@@ -194,6 +210,10 @@ export const openPageEditor = (
       const source = markdown.load(config.markdown, view.state.doc);
       maybeMarkdown = Option.some(markdown);
       loaded = { source, text: markdown.markdownOf(source, view.state.doc) };
+
+      if (config.opening === "TitleSelected") {
+        selectTitle(view);
+      }
 
       return {
         replace: (text: string) => {

@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import { Head } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import { entry, page, pageId } from "../../testing/fixtures.ts";
-import { PagePageEvents, PagePageMessage, PagePageNoDeps } from "./PagePage.ts";
+import { PagePageNoDeps } from "./PagePage.ts";
 
 const pagePage = () => Story.make(PagePageNoDeps, { locale: "en", pageId, mainAgentName: "Caw" });
 
@@ -32,17 +32,6 @@ describe("the Page route", () => {
 
       s.loaded("pages", []).loaded("page", page("", { title: "" }));
       assert.deepStrictEqual(Story.head(s.current), [Head.title("Page")]);
-    }),
-  );
-
-  it.effect("Add subpage goes up to the App with this Page as the parent", () =>
-    Effect.gen(function* () {
-      const s = yield* pagePage();
-
-      s.loaded("pages", [])
-        .loaded("page", page(""))
-        .send(PagePageMessage.RequestedSubpage({ parentId: pageId }))
-        .emitted(PagePageEvents.RequestedSubpage({ parentId: pageId }));
     }),
   );
 });

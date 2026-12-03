@@ -28,7 +28,7 @@ import {
   SendReply,
   StartThread,
 } from "./pageEditorCommands.ts";
-import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
+import { PageEditorMessage } from "./pageEditorMessage.ts";
 
 const caw = agent("agent-caw", "Caw");
 
@@ -422,18 +422,6 @@ describe("a thread", () => {
         .expectExact(HtmlCommand.ScrollIntoView, HtmlCommand.Focus)
         .pipe(resolveFocus);
       assert.deepStrictEqual(s.model.maybeSelected, Option.some(other));
-    }),
-  );
-});
-
-describe("around the editor", () => {
-  it.effect("Add subpage asks the parent for a new Page under this one", () =>
-    Effect.gen(function* () {
-      const s = yield* openOn(request);
-
-      s.send(PageEditorMessage.ClickedAddSubpage()).emitted(
-        PageEditorEvents.RequestedSubpage({ parentId: pageId }),
-      );
     }),
   );
 });

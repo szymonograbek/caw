@@ -45,6 +45,11 @@ export type EditorReport = Data.TaggedEnum<{
 
 export const EditorReport = Data.taggedEnum<EditorReport>();
 
+/** Where the cursor goes when the editor opens; later values are ignored. */
+export const EditorOpening = Schema.Literals(["Unfocused", "TitleSelected"]);
+
+export type EditorOpening = typeof EditorOpening.Type;
+
 const sameHighlights = Schema.toEquivalence(Schema.Array(Highlight));
 
 const sameAgents = Schema.toEquivalence(Schema.Array(MentionAgent));
@@ -59,6 +64,7 @@ export const AttachMarkdownEditor = Mount.makeStream(
   {
     args: {
       markdown: Schema.String,
+      opening: EditorOpening,
       agents: Schema.Array(MentionAgent),
       label: Schema.String,
       placeholder: Schema.String,
@@ -78,6 +84,7 @@ export const AttachMarkdownEditor = Mount.makeStream(
             openPageEditor({
               root,
               markdown: opened.markdown,
+              opening: opened.opening,
               labels: { label: opened.label, placeholder: opened.placeholder },
               agents: () => MutableRef.get(agents),
               commentLabel: opened.commentLabel,
@@ -141,6 +148,7 @@ export const MarkdownEditor = <M>(
   h: Html.H<M>,
   options: {
     readonly markdown: string;
+    readonly opening: EditorOpening;
     readonly agents: ReadonlyArray<MentionAgent>;
     readonly label: string;
     readonly placeholder: string;
@@ -152,6 +160,7 @@ export const MarkdownEditor = <M>(
   h.div.class(className(styles.host)).onMount(
     AttachMarkdownEditor({
       markdown: options.markdown,
+      opening: options.opening,
       agents: options.agents,
       label: options.label,
       placeholder: options.placeholder,

@@ -40,9 +40,6 @@ const styles = stylex.create({
     lineHeight: font.lineBody,
     resize: "vertical",
   },
-  select: {
-    maxWidth: size.full,
-  },
 });
 
 interface TextFieldOptions<M> {
@@ -97,38 +94,5 @@ export const TextAreaField = <M>(
           onSome: (text) =>
             field.description(h.p.class(className(styles.description))).children(text),
         }),
-      ),
-  });
-
-export interface SelectOption {
-  readonly value: string;
-  readonly label: string;
-}
-
-export const SelectField = <M>(
-  h: Html.H<M>,
-  options: {
-    readonly key: string;
-    readonly label: string;
-    readonly value: string;
-    readonly options: ReadonlyArray<SelectOption>;
-    readonly onChange: (value: string) => M;
-  },
-) =>
-  Field(h, {
-    key: options.key,
-    view: (field) =>
-      field.root(h.div.class(className(styles.field))).children(
-        field.label(h.label.class(className(styles.label))).children(options.label),
-        field
-          .control(h.select)
-          .value(options.value)
-          .on("change", ({ value }) => options.onChange(value))
-          .class(className(styles.control, styles.select))
-          .children(
-            options.options.map((option) =>
-              h.option.attrs({ value: option.value }).children(option.label),
-            ),
-          ),
       ),
   });

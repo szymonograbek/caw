@@ -86,7 +86,6 @@ msgstr "Build my dashboard: what my agents are working on, and the pages I am wr
 
 #: src/features/agents/components/NewAgentDialog.ts
 #: src/features/pages/components/CommentsRail.ts
-#: src/features/pages/components/NewPageDialog.ts
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -140,16 +139,12 @@ msgstr "Comments on this page"
 msgid "Create agent"
 msgstr "Create agent"
 
-#: src/features/pages/components/NewPageDialog.ts
-msgid "Create page"
-msgstr "Create page"
-
 #: src/pages/pages/PagesPage.ts
 msgid "Create your first page"
 msgstr "Create your first page"
 
 #: src/features/agents/components/NewAgentDialog.ts
-#: src/features/pages/components/NewPageDialog.ts
+#: src/features/pages/components/NewPageButton.ts
 msgid "Creating…"
 msgstr "Creating…"
 
@@ -159,17 +154,12 @@ msgstr "Description"
 
 #: src/features/agents/components/NewAgentDialog.ts
 #: src/features/chat/components/ChatView.ts
-#: src/features/pages/components/NewPageDialog.ts
 msgid "Dismiss"
 msgstr "Dismiss"
 
 #: src/features/agents/components/NewAgentDialog.ts
 msgid "e.g. Atlas"
 msgstr "e.g. Atlas"
-
-#: src/features/pages/components/NewPageDialog.ts
-msgid "e.g. Homelab PC research"
-msgstr "e.g. Homelab PC research"
 
 #: src/features/agents/components/NewAgentDialog.ts
 msgid "e.g. Plans my week"
@@ -195,10 +185,6 @@ msgstr "Home"
 #: src/features/chat/components/ChatView.ts
 msgid "How can I help?"
 msgstr "How can I help?"
-
-#: src/features/pages/components/NewPageDialog.ts
-msgid "Inside"
-msgstr "Inside"
 
 #: src/features/chat/components/ChatView.ts
 msgid "Loading messages"
@@ -233,7 +219,6 @@ msgstr "New agent"
 msgid "New comment"
 msgstr "New comment"
 
-#: src/features/pages/components/NewPageDialog.ts
 #: src/pages/pages/PagesPage.ts
 msgid "New page"
 msgstr "New page"
@@ -245,10 +230,6 @@ msgstr "New session"
 #: src/features/pages/components/PageEditorSections.ts
 msgid "Not saved"
 msgstr "Not saved"
-
-#: src/features/pages/components/NewPageDialog.ts
-msgid "Nothing, a top-level page"
-msgstr "Nothing, a top-level page"
 
 #: src/features/chat/components/ChatView.ts
 msgid "Open full chat"
@@ -372,6 +353,10 @@ msgstr "The dashboard did not load"
 msgid "The link may be old, or what it pointed to was removed."
 msgstr "The link may be old, or what it pointed to was removed."
 
+#: src/features/pages/components/NewPageButton.ts
+msgid "The page was not created. {reason}"
+msgstr "The page was not created. {reason}"
+
 #: src/pages/pages/PagesPage.ts
 msgid "The pages did not load"
 msgstr "The pages did not load"
@@ -400,10 +385,6 @@ msgstr "This page does not exist"
 msgid "This page does not exist. It may have been moved or removed."
 msgstr "This page does not exist. It may have been moved or removed."
 
-#: src/features/pages/components/NewPageDialog.ts
-msgid "Title"
-msgstr "Title"
-
 #: src/features/chat/components/ChatView.ts
 msgid "Tools used in this turn"
 msgstr "Tools used in this turn"
@@ -411,6 +392,7 @@ msgstr "Tools used in this turn"
 #: src/features/chat/components/ChatView.ts
 #: src/features/dashboard/components/Dashboard.ts
 #: src/features/pages/components/CommentsRail.ts
+#: src/features/pages/components/NewPageButton.ts
 #: src/features/pages/components/PageEditorSections.ts
 #: src/pages/pages/PagesPage.ts
 msgid "Try again"
@@ -419,6 +401,10 @@ msgstr "Try again"
 #: src/features/pages/components/PageEditorSections.ts
 msgid "Unsaved changes"
 msgstr "Unsaved changes"
+
+#: src/features/pages/domain/newPage.ts
+msgid "Untitled"
+msgstr "Untitled"
 
 #: src/features/dashboard/components/Dashboard.ts
 msgid "What went wrong"
@@ -435,10 +421,6 @@ msgstr "Workspace"
 #: src/pages/pages/PagesPage.ts
 msgid "Write down what you need"
 msgstr "Write down what you need"
-
-#: src/features/pages/components/NewPageDialog.ts
-msgid "Write what you need on it. An agent picks it up when you pause."
-msgstr "Write what you need on it. An agent picks it up when you pause."
 
 #: src/features/pages/components/PageEditor.ts
 msgid "Write what you need. Mention an agent with @name, or leave it and {name} will find one."

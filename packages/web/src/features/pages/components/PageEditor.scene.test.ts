@@ -3,7 +3,7 @@ import type { PresentAgent } from "@caw/plugin-web/page";
 import type { CommentThread } from "@caw/plugin-web/page-comment";
 import { ThreadId, ThreadStatus, ThreadWork } from "@caw/plugin-web/page-comment";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import { describe, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import { DateTime, Effect, Option } from "effect";
 import { Component } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
@@ -25,6 +25,7 @@ import {
   thread,
   threadId,
 } from "../../../testing/fixtures.ts";
+import { childProps } from "../../../testing/childProps.ts";
 import { isOpen } from "../domain/commentThreads.ts";
 import { KeepDraftOnLeave } from "./keepDraftOnLeave.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
@@ -34,7 +35,7 @@ import {
   SavePage,
   StartThread,
 } from "./pageEditorCommands.ts";
-import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
+import { PageEditorMessage } from "./pageEditorMessage.ts";
 
 const caw = agent("agent-caw", "Caw");
 
@@ -56,6 +57,7 @@ const highlighted = (threads: ReadonlyArray<CommentThread>) =>
 
 const editorArgs = (markdown: string) => ({
   markdown,
+  opening: "Unfocused" as const,
   agents: mentionable,
   label: "Page content",
   placeholder: emptyHint,
@@ -196,9 +198,31 @@ describe("a Page", () => {
         .expect(HtmlLocator.role("link", { name: /GPU/ }))
         .toHaveAttribute("href", "/pages/gpu")
         .expect(Locator.text("Shopping is working"))
-        .toExist()
-        .click(HtmlLocator.role("button", { name: "Add subpage" }))
-        .emitted(PageEditorEvents.RequestedSubpage({ parentId: pageId }));
+        .toExist();
+      assert.deepInclude(childProps(s.current.root, "add-subpage"), {
+        label: "Add subpage",
+        maybeParentId: Option.some(pageId),
+      });
+    }),
+  );
+
+  it.effect("a Page nobody has named or written on opens with its title selected", () =>
+    Effect.gen(function* () {
+      const s = yield* editor();
+      const untouched = "# Untitled\n\n";
+
+      s.pipe(withLists)
+        .loaded("pages", [])
+        .loaded("threads", [])
+        .loaded("page", page(untouched, { title: "Untitled" }))
+        .expectMount(
+          AttachMarkdownEditor({
+            ...editorArgs(untouched),
+            opening: "TitleSelected",
+            highlights: [],
+          }),
+        )
+        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() }));
     }),
   );
 

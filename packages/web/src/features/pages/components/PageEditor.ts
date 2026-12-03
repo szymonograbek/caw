@@ -42,6 +42,7 @@ import {
   submittedReply,
 } from "../domain/commentFlow.ts";
 import { isOpen } from "../domain/commentThreads.ts";
+import { isUntouched, untitled } from "../domain/newPage.ts";
 import type { DraftStep } from "../domain/pageDraft.ts";
 import {
   PageDraft,
@@ -77,7 +78,7 @@ import {
   SubpagesView,
   WorkView,
 } from "./PageEditorSections.ts";
-import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
+import { PageEditorMessage } from "./pageEditorMessage.ts";
 
 const copy = {
   loading: msg`Loading the page`,
@@ -127,7 +128,6 @@ const PageEditorDef = Html.component({
     detached: Schema.Array(ThreadId),
   }),
   message: PageEditorMessage,
-  events: PageEditorEvents,
   queries: {
     page: { query: GetPage, args: ({ props }) => ({ pageId: props.pageId }) },
     threads: { query: ListCommentThreads, args: ({ props }) => ({ pageId: props.pageId }) },
@@ -179,8 +179,6 @@ export const PageEditorNoDeps = PageEditorDef.make({
 
       return $.evolve({ draft: step.draft }).run(...saveCommands(step, $.props.pageId));
     },
-    ClickedAddSubpage: ($) =>
-      $.emit(PageEditorEvents.RequestedSubpage({ parentId: $.props.pageId })),
     RequestedComment: ($, { anchor }) =>
       Option.match(requestedComment($.model.newComment, anchor), {
         onNone: () => $.model,
@@ -284,6 +282,7 @@ export const PageEditorNoDeps = PageEditorDef.make({
     const threads = loadStateOf(h.queries.threads);
 
     const context: PageContext = {
+      locale: h.props.locale,
       i18n,
       pageId: h.props.pageId,
       mainAgentName: h.props.mainAgentName,
@@ -326,6 +325,7 @@ export const PageEditorNoDeps = PageEditorDef.make({
             SaveProblem(h, model.draft, i18n),
             MarkdownEditor(h, {
               markdown: shownText(model.draft, page.content),
+              opening: isUntouched(page, i18n._(untitled)) ? "TitleSelected" : "Unfocused",
               agents: agents.map(mentionAgent),
               label: i18n._(copy.editorLabel),
               placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),
