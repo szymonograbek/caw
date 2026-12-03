@@ -43,7 +43,7 @@ msgstr "{name} is reading"
 msgid "{name} is reading {page}"
 msgstr "{name} is reading {page}"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "{name} is replying…"
 msgstr "{name} is replying…"
 
@@ -68,7 +68,7 @@ msgstr "+{count}"
 msgid "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
 msgstr "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/NewCommentView.ts
 msgid "Add a comment"
 msgstr "Add a comment"
 
@@ -150,16 +150,16 @@ msgstr "Close chat"
 msgid "Close comments"
 msgstr "Close comments"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/NewCommentView.ts
 #: src/features/pages/components/PageEditor.ts
 msgid "Comment"
 msgstr "Comment"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Comment on “{quote}”"
 msgstr "Comment on “{quote}”"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/NewCommentView.ts
 msgid "Comment on the selected text"
 msgstr "Comment on the selected text"
 
@@ -255,6 +255,7 @@ msgid "New agent"
 msgstr "New agent"
 
 #: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/NewCommentView.ts
 msgid "New comment"
 msgstr "New comment"
 
@@ -308,19 +309,19 @@ msgstr "Reading {page}"
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Reopen"
 msgstr "Reopen"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Reopening…"
 msgstr "Reopening…"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Reply"
 msgstr "Reply"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Resolve"
 msgstr "Resolve"
 
@@ -328,7 +329,7 @@ msgstr "Resolve"
 msgid "Resolved ({count})"
 msgstr "Resolved ({count})"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Resolving…"
 msgstr "Resolving…"
 
@@ -348,15 +349,16 @@ msgstr "Select text in the page and choose Comment to ask an agent about it."
 msgid "Send"
 msgstr "Send"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
+#: src/features/pages/components/NewCommentView.ts
 msgid "Send again"
 msgstr "Send again"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Send reply"
 msgstr "Send reply"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/NewCommentView.ts
 msgid "Sending…"
 msgstr "Sending…"
 
@@ -368,7 +370,7 @@ msgstr "Stop"
 msgid "Subpages"
 msgstr "Subpages"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "That did not go through. {reason}"
 msgstr "That did not go through. {reason}"
 
@@ -400,7 +402,7 @@ msgstr "The page it goes under no longer exists."
 msgid "The pages did not load"
 msgstr "The pages did not load"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "The text this comment was on is gone."
 msgstr "The text this comment was on is gone."
 
@@ -473,7 +475,7 @@ msgid "Write what you need. Mention an agent with @name, or leave it and {name} 
 msgstr "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
 
 #: src/features/chat/components/ChatView.ts
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "You"
 msgstr "You"
 
@@ -485,7 +487,7 @@ msgstr "Your agents did not load. {reason} Try again"
 msgid "Your changes are not saved yet. {reason}"
 msgstr "Your changes are not saved yet. {reason}"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/NewCommentView.ts
 msgid "Your comment was not sent. {reason}"
 msgstr "Your comment was not sent. {reason}"
 
@@ -493,6 +495,6 @@ msgstr "Your comment was not sent. {reason}"
 msgid "Your message was not sent. {reason}"
 msgstr "Your message was not sent. {reason}"
 
-#: src/features/pages/components/CommentsPanel.ts
+#: src/features/pages/components/CommentThreadView.ts
 msgid "Your reply was not sent. {reason}"
 msgstr "Your reply was not sent. {reason}"

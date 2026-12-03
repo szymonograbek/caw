@@ -10,7 +10,8 @@ import { ApiError } from "#domain/apiProblem";
 import { CawApi } from "../../../services/CawApi.ts";
 import type { PageCreation } from "../domain/newPage.ts";
 import { createRequest } from "../domain/newPage.ts";
-import { NewCommentField, ThreadCard } from "./CommentsPanel.ts";
+import { ThreadCard } from "./CommentThreadView.ts";
+import { NewCommentField } from "./NewCommentView.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 
 const refetchBudget = Duration.seconds(5);

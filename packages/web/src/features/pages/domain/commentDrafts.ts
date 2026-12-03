@@ -28,6 +28,10 @@ export const isSending = (send: Send): boolean => Send.guards.Sending(send);
 export const sendableText = (text: string): Option.Option<string> =>
   Option.liftPredicate(String.trim(text), String.isNonEmpty);
 
+/** Whether `text` can go out now: it has something in it and nothing is on its way. */
+export const canSend = (send: Send, text: string): boolean =>
+  !isSending(send) && Option.isSome(sendableText(text));
+
 export const replyOf = (
   replies: ReadonlyArray<ReplyDraft>,
   threadId: ThreadId,
