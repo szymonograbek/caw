@@ -104,6 +104,10 @@ export const startPlugins = (channel: FakeChannel, harness: FakeHarness) =>
 export const startHarnessWith = (harness: FakeHarness, plugins: ReadonlyArray<LoadedPlugin>) =>
   PluginHost.use((host) => host.start([fakePlugin(harness, Option.none()), ...plugins]));
 
+/** Stops the running Plugin and starts it again, as a daemon start does. */
+export const restartPlugin = (name: string) =>
+  PluginHost.use((host) => host.enable(PluginName.make(name))).pipe(Effect.orDie);
+
 const outsideSessions: CliContext = {
   conversationId: Option.none(),
   agentId: Option.none(),

@@ -7,8 +7,9 @@ import type { PageId } from "./page.ts";
  * The Background Turn prompts of Page review. They are the instructions the
  * Main Agent and the assigned Agent decide from, so they say where the Page
  * is, what is new, and what each may and may not do to the person's text.
- * The Main Agent's CLAUDE.md (`main-agent.ts`) and the `pages` Guide page say
- * the same things; change them together.
+ * The Main Agent's role instructions (`mainAgentInstructions` in
+ * `main-agent.ts`) and the `pages` Guide page say the same things; change
+ * them together.
  */
 
 /** The Page a Turn is about. */

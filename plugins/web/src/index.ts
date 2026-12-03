@@ -112,6 +112,7 @@ export default definePlugin({
           HttpRouter.serve(webApi(token), { disableListenLog: true }),
           announce(token),
           workspaceCommands,
+          MainAgent.role,
         ),
       ),
     ).pipe(
