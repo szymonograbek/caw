@@ -3,9 +3,9 @@ import { WebStreamEvent } from "@caw/plugin-web/web-message";
 import { it } from "@effect/vitest";
 import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import { Effect, Layer, Match, Option, Schema, Stream } from "effect";
+import { Context, Effect, Layer, Match, Option, Schema, Stream } from "effect";
 import type { HttpBody } from "effect/http";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { describe, expect } from "vitest";
 import {
   agentId,
@@ -123,6 +123,36 @@ describe("CawApi", () => {
       expect(answer).toEqual(merged);
       expect(requests).toEqual([`PUT /api/pages/${pageId} {"base":"","text":"Find a GPU."}`]);
     }).pipe(Effect.provide(fakeApi(200, encodePage(merged), requests)));
+  });
+
+  it.effect("saves a Page as the tab closes with a request the browser keeps going", () => {
+    const requests: Array<string> = [];
+
+    const client = HttpClient.make((request, url, _signal, fiber) => {
+      const init = Context.getOrUndefined(fiber.context, FetchHttpClient.RequestInit);
+
+      requests.push(
+        `${request.method} ${url.pathname}${bodyText(request.body)} keepalive=${String(init?.keepalive)}`,
+      );
+
+      return Effect.succeed(
+        HttpClientResponse.fromWeb(request, new Response(null, { status: 204 })),
+      );
+    }).pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(origin)));
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      yield* api.savePageOnUnload(pageId, { base: "", text: "Find a GPU." });
+
+      expect(requests).toEqual([
+        `PUT /api/pages/${pageId} {"base":"","text":"Find a GPU."} keepalive=true`,
+      ]);
+    }).pipe(
+      Effect.provide(
+        CawApi.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client))),
+      ),
+    );
   });
 
   it.effect("lists Pages with a missing parent as none", () => {

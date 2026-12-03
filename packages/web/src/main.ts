@@ -26,8 +26,10 @@ const Main = Layer.unwrap(
       routes: AppRoute,
       base: isPrefixedLocale,
       // A new Page's draft holds a navigation block until it is created, to create it before
-      // the person leaves. Closing the tab loses an unnamed draft as it loses any unsaved
-      // edit, without the browser's "Leave site?" prompt the block would otherwise ask for.
+      // the person leaves. Closing the tab loses a draft not created yet, without the
+      // browser's "Leave site?" prompt the block would otherwise ask for: creating it takes
+      // two requests, the second needing the first's answer, which a closing tab never reads.
+      // An edit to a saved Page is sent as the tab closes (see `SaveOnLeave`).
       warnOnUnload: false,
     }),
     FetchHttpClient.layer,

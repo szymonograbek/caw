@@ -7,7 +7,7 @@ import { WebMessage, WebStreamEvent } from "@caw/plugin-web/web-message";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Context, Data, Effect, Layer, PubSub, Schema, Stream } from "effect";
 import { Sse } from "effect/encoding";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { AgentSummary, NewAgentBody } from "@caw/plugin-web/web-agent";
 import { ApiError } from "#domain/apiProblem";
 
@@ -88,6 +88,13 @@ export class CawApi extends Context.Service<
     readonly createPage: (page: NewPage) => Effect.Effect<Page, ApiError>;
     readonly page: (pageId: PageId) => Effect.Effect<Page, ApiError>;
     readonly savePage: (pageId: PageId, edit: PageEdit) => Effect.Effect<Page, ApiError>;
+    /**
+     * Saves a Page while its tab closes or reloads: the browser keeps the request going after
+     * the page is gone (`keepalive`), so nobody reads the answer. Run it from the `pagehide`
+     * listener itself, as the browser runs nothing the listener leaves for later. The browser
+     * refuses a body over 64 KiB this way.
+     */
+    readonly savePageOnUnload: (pageId: PageId, edit: PageEdit) => Effect.Effect<void, ApiError>;
     readonly threads: (pageId: PageId) => Effect.Effect<ReadonlyArray<CommentThread>, ApiError>;
     readonly startThread: (
       pageId: PageId,
@@ -228,6 +235,20 @@ export class CawApi extends Context.Service<
           );
 
           return yield* read(Page, request);
+        }),
+        savePageOnUnload: Effect.fn("CawApi.savePageOnUnload")(function* (
+          pageId: PageId,
+          edit: PageEdit,
+        ) {
+          const request = yield* withJsonBody(
+            PageEdit,
+            edit,
+            HttpClientRequest.put(pagePath(pageId)),
+          );
+
+          yield* send(request).pipe(
+            Effect.provideService(FetchHttpClient.RequestInit, { keepalive: true }),
+          );
         }),
         threads: Effect.fn("CawApi.threads")(function* (pageId: PageId) {
           return yield* read(
