@@ -113,28 +113,43 @@ const threadNamed = (quote: string) =>
 const longName = `Homelab Researcher ${"and Power Budget Analyst ".repeat(8)}`.trim();
 
 describe("a Page", () => {
-  it.effect("while it loads, it shows the listed title and a placeholder at the final size", () =>
+  it.effect("while it loads, it shows where it sits and a placeholder at the final size", () =>
     Effect.gen(function* () {
       const s = yield* editor();
 
       s.pipe(withLists)
-        .loaded("pages", [entry(pageId, "Homelab PC research", Option.none())])
+        .loaded("pages", [
+          entry("homelab", "Homelab", Option.none()),
+          entry(pageId, "Homelab PC research", Option.some("homelab")),
+        ])
         .loaded("threads", [])
         .keepPending("page")
-        .expect(HtmlLocator.role("heading", { name: "Homelab PC research" }))
-        .toExist()
+        .expect(HtmlLocator.role("link", { name: "Homelab" }))
+        .toHaveAttribute("href", "/pages/homelab")
         .expect(HtmlLocator.role("status", { name: "Loading the page" }))
-        .toExist()
-        .expect(onThisPage)
         .toExist();
     }),
   );
 
-  it.effect("an empty Page invites the person to write, and says who will pick it up", () =>
+  it.effect("the save status speaks only while edits are not saved yet", () =>
     Effect.gen(function* () {
       const s = yield* openOn("");
 
-      s.expect(Locator.text("Saved")).toExist().expect(onThisPage).toExist();
+      s.expect(Locator.text("Saved"))
+        .toBeAbsent()
+        .expect(onThisPage)
+        .toExist()
+        .mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "Find a GPU." }))
+        .expect(Locator.text("Unsaved changes"))
+        .toExist()
+        .subscription('autosave:"Find a GPU."', PageEditorMessage.ElapsedSaveDelay())
+        .expect(Locator.text("Saving…"))
+        .toExist()
+        .resolve(SavePage, page("Find a GPU."))
+        .expect(Locator.text("Saving…"))
+        .toBeAbsent()
+        .expect(Locator.text("Unsaved changes"))
+        .toBeAbsent();
     }),
   );
 

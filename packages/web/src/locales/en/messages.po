@@ -243,7 +243,6 @@ msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every sess
 msgid "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
 msgstr "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
 
-#: src/features/pages/components/PageEditorSections.ts
 #: src/pages/pages/PagePage.ts
 msgid "Page"
 msgstr "Page"
@@ -292,10 +291,6 @@ msgstr "Resolving…"
 #: src/features/pages/components/PageEditorSections.ts
 msgid "Save again"
 msgstr "Save again"
-
-#: src/features/pages/components/PageEditorSections.ts
-msgid "Saved"
-msgstr "Saved"
 
 #: src/features/pages/components/PageEditorSections.ts
 msgid "Saving…"

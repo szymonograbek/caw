@@ -1,10 +1,9 @@
-import type { PageEntry, PresentAgent } from "@caw/plugin-web/page";
+import type { Page, PageEntry, PresentAgent } from "@caw/plugin-web/page";
 import { PageId, PageWork } from "@caw/plugin-web/page";
 import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Option } from "effect";
-import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { AvatarStack } from "#components/Avatar";
 import { BoardSection } from "#components/Board";
@@ -14,10 +13,9 @@ import type { CrowGround } from "#components/Crow";
 import { Crow } from "#components/Crow";
 import { Hero } from "#components/Hero";
 import { ActionNotice } from "#components/Notice";
-import { ScrollingPage } from "#components/PageLayout";
+import { ColumnBar } from "#components/PageLayout";
 import { StatusBanner } from "#components/StatusBanner";
 import { StatusText } from "#components/StatusText";
-import { TopBar } from "#components/TopBar";
 import { TreeList } from "#components/TreeList";
 import type { ApiError } from "#domain/apiProblem";
 import { problemCopy } from "#domain/apiProblem";
@@ -34,12 +32,10 @@ import { PageEditorMessage } from "./pageEditorMessage.ts";
 import { workLabel } from "./workLabel.ts";
 
 const copy = {
-  untitled: msg`Page`,
   loadFailed: msg`This page did not open`,
   notFound: msg`This page does not exist. It may have been moved or removed.`,
   retry: msg`Try again`,
   path: msg`Where this page sits`,
-  saved: msg`Saved`,
   unsaved: msg`Unsaved changes`,
   saving: msg`Saving…`,
   notSaved: msg`Not saved`,
@@ -81,22 +77,24 @@ const PresenceView = (
 
 const saveStatusCopy = (draft: PageDraft) =>
   PageDraft.match(draft, {
-    Synced: () => ({ text: copy.saved, tone: "Quiet" as const }),
+    Synced: () => Option.none(),
     Edited: ({ save }) =>
       DraftSave.match(save, {
-        Waiting: () => ({ text: copy.unsaved, tone: "Quiet" as const }),
-        Saving: () => ({ text: copy.saving, tone: "Quiet" as const }),
-        Failed: () => ({ text: copy.notSaved, tone: "Problem" as const }),
+        Waiting: () => Option.some({ text: copy.unsaved, tone: "Quiet" as const }),
+        Saving: () => Option.some({ text: copy.saving, tone: "Quiet" as const }),
+        Failed: () => Option.some({ text: copy.notSaved, tone: "Problem" as const }),
       }),
   });
 
-export const SaveStatus = (h: H, draft: PageDraft, pageId: PageId, i18n: I18n) => {
-  const status = saveStatusCopy(draft);
-
-  return StatusText(h, { text: i18n._(status.text), tone: status.tone }).onMount(
-    KeepDraftOnLeave({ pageId, maybeEdit: unsavedEdit(draft) }),
-  );
-};
+/**
+ * Says how the person's edits are doing, and nothing once they are saved. The element stays
+ * while it is empty: it keeps the draft when the person leaves the Page.
+ */
+const SaveStatus = (h: H, draft: PageDraft, pageId: PageId, i18n: I18n) =>
+  Option.match(saveStatusCopy(draft), {
+    onNone: () => StatusText(h, { text: "", tone: "Quiet" }),
+    onSome: (status) => StatusText(h, { text: i18n._(status.text), tone: status.tone }),
+  }).onMount(KeepDraftOnLeave({ pageId, maybeEdit: unsavedEdit(draft) }));
 
 export const SaveProblem = (h: H, draft: PageDraft, i18n: I18n) =>
   PageDraft.match(draft, {
@@ -125,20 +123,7 @@ export interface PageContext {
   readonly entries: ReadonlyArray<PageEntry>;
 }
 
-export const Header = <A extends View.Children<PageEditorMessage>>(
-  h: H,
-  title: string,
-  present: ReadonlyArray<PresentAgent>,
-  context: PageContext,
-  status: A,
-) =>
-  TopBar(h, {
-    title,
-    maybeStatus: Option.none(),
-    actions: [PresenceView(h, present, context.agents, context.i18n), ...status],
-  });
-
-export const PathView = (h: H, context: PageContext) => {
+const PathView = (h: H, context: PageContext) => {
   const ancestors = ancestorsOf(context.entries, context.pageId);
 
   return ancestors.length === 0
@@ -207,31 +192,42 @@ export const SubpagesView = (h: H, context: PageContext) => {
   });
 };
 
-export const listedTitle = (context: PageContext) =>
-  Option.fromNullishOr(context.entries.find((entry) => entry.id === context.pageId)).pipe(
-    Option.map((entry) => entry.title),
-    Option.filter((title) => title.length > 0),
-    Option.getOrElse(() => context.i18n._(copy.untitled)),
-  );
+/** The row above the Page's text, before the Page has loaded. */
+export const PathBar = (h: H, context: PageContext) =>
+  ColumnBar(h, { start: PathView(h, context), end: [] });
 
-export const FailedView = (h: H, problem: ApiError["problem"], context: PageContext) =>
-  ScrollingPage(h, {
-    header: Header(h, listedTitle(context), [], context, []),
-    content: [
-      Hero(h, {
-        art: Crow(h, { ground: "Crimson", size: "Large", isCalling: false }),
-        title: context.i18n._(copy.loadFailed),
-        subtitle: context.i18n._(problem === "NotFound" ? copy.notFound : problemCopy[problem]),
-        content: [
-          Button(h, {
-            label: context.i18n._(copy.retry),
-            variant: "Secondary",
-            onPress: PageEditorMessage.ClickedRetryLoad(),
-            isDisabled: false,
-            maybeIcon: Option.some("retry"),
-            isWide: false,
-          }),
-        ],
-      }),
+/** The row above the Page's text: where it sits, how its save is going, and who is on it. */
+export const PageBar = (
+  h: H,
+  context: PageContext,
+  options: {
+    readonly page: Page;
+    readonly draft: PageDraft;
+  },
+) =>
+  ColumnBar(h, {
+    start: PathView(h, context),
+    end: [
+      SaveStatus(h, options.draft, options.page.id, context.i18n),
+      PresenceView(h, options.page.present, context.agents, context.i18n),
     ],
   });
+
+export const FailedContent = (h: H, problem: ApiError["problem"], context: PageContext) => [
+  PathBar(h, context),
+  Hero(h, {
+    art: Crow(h, { ground: "Crimson", size: "Large", isCalling: false }),
+    title: context.i18n._(copy.loadFailed),
+    subtitle: context.i18n._(problem === "NotFound" ? copy.notFound : problemCopy[problem]),
+    content: [
+      Button(h, {
+        label: context.i18n._(copy.retry),
+        variant: "Secondary",
+        onPress: PageEditorMessage.ClickedRetryLoad(),
+        isDisabled: false,
+        maybeIcon: Option.some("retry"),
+        isWide: false,
+      }),
+    ],
+  }),
+];

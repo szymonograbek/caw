@@ -8,9 +8,8 @@ import { Html } from "effect/ui/html";
 import { Button } from "#components/Button";
 import { Crow } from "#components/Crow";
 import { Hero } from "#components/Hero";
-import { ScrollingPage } from "#components/PageLayout";
+import { OpenPage } from "#components/PageLayout";
 import { Skeleton } from "#components/Skeleton";
-import { TopBar } from "#components/TopBar";
 import type { TreeItem } from "#components/TreeList";
 import { TreeList } from "#components/TreeList";
 import { problemCopy } from "#domain/apiProblem";
@@ -134,20 +133,17 @@ export const PagesPageNoDeps = Html.component({
             }),
     });
 
-    return ScrollingPage(h, {
-      header: TopBar(h, {
-        title: i18n._(copy.title),
-        maybeStatus: Option.none(),
-        actions: [
-          NewTopLevelPage(h, {
-            key: "new-page",
-            locale: h.props.locale,
-            label: i18n._(copy.newPage),
-            variant: "Secondary",
-            align: "End",
-          }),
-        ],
-      }),
+    return OpenPage(h, {
+      title: i18n._(copy.title),
+      actions: [
+        NewTopLevelPage(h, {
+          key: "new-page",
+          locale: h.props.locale,
+          label: i18n._(copy.newPage),
+          variant: "Secondary",
+          align: "End",
+        }),
+      ],
       content: [content],
     });
   },

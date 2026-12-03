@@ -27,36 +27,43 @@ const styles = stylex.create({
     width: size.full,
   },
   withRail: {
-    marginInline: "auto",
     paddingBlock: `${space.sm} ${space.xxxl}`,
     paddingInline: space.lg,
     boxSizing: "border-box",
-    columnGap: space.xxl,
-    display: { default: "grid", [breakpoint.stacked]: "flex" },
-    flexDirection: "column",
-    gridTemplateColumns: `minmax(0, ${size.readingColumn}) ${size.commentRail}`,
-    justifyContent: "center",
-    rowGap: space.xl,
-    maxWidth: { default: null, [breakpoint.stacked]: size.readingColumn },
+    columnGap: space.xl,
+    display: { default: "grid", [breakpoint.stacked]: "block" },
+    gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${size.readingColumn}) minmax(${size.commentRail}, 1fr)`,
     width: size.full,
   },
   railColumn: {
+    gridColumn: "2",
     paddingBlock: space.none,
     paddingInline: space.none,
   },
   rail: {
+    gridColumn: "3",
+    marginInline: { default: null, [breakpoint.stacked]: "auto" },
     alignSelf: "start",
     position: { default: "sticky", [breakpoint.stacked]: "static" },
     maxHeight: {
       default: `calc(${size.viewportHeight} - ${space.huge} - ${space.lg})`,
       [breakpoint.stacked]: "none",
     },
+    maxWidth: size.readingColumn,
     minWidth: space.none,
     overflowY: { default: "auto", [breakpoint.stacked]: "visible" },
     top: space.sm,
+    width: { default: size.commentRail, [breakpoint.stacked]: null },
   },
   open: {
     paddingBlock: `${space.xxxl} ${space.huge}`,
+  },
+  titleRow: {
+    gap: space.md,
+    alignItems: "center",
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
   },
   title: {
     margin: space.none,
@@ -67,31 +74,39 @@ const styles = stylex.create({
     lineHeight: font.lineDisplay,
     overflowWrap: "anywhere",
     textWrap: "balance",
+    minWidth: space.none,
+  },
+  bar: {
+    gap: space.md,
+    alignItems: "center",
+    display: "flex",
+    justifyContent: "space-between",
+    minHeight: size.control,
+  },
+  barStart: {
+    flexGrow: 1,
+    minWidth: space.none,
+  },
+  barEnd: {
+    gap: space.sm,
+    alignItems: "center",
+    display: "flex",
+    flexShrink: 0,
   },
 });
 
-export const ScrollingPage = <M, H extends View.Input<M, unknown>, C extends View.Children<M>>(
-  h: Html.H<M>,
-  options: { readonly header: H; readonly content: C },
-) =>
-  h.div
-    .class(className(styles.page))
-    .children(
-      options.header,
-      h.div
-        .class(className(styles.scroller))
-        .children(h.div.class(className(styles.column)).children(options.content)),
-    );
-
+/**
+ * A reading column with a side rail for notes about it, such as comments. The rail's column
+ * is always reserved, so the text never moves when the rail fills or empties. Below the
+ * stacked breakpoint the rail leaves the flow, so its content places itself.
+ */
 export const ScrollingPageWithRail = <
   M,
-  H extends View.Input<M, unknown>,
   C extends View.Children<M>,
   Rail extends View.Input<M, unknown>,
 >(
   h: Html.H<M>,
   options: {
-    readonly header: H;
     readonly content: C;
     readonly rail: Rail;
     readonly railLabel: string;
@@ -100,7 +115,6 @@ export const ScrollingPageWithRail = <
   h.div
     .class(className(styles.page))
     .children(
-      options.header,
       h.div
         .class(className(styles.scroller))
         .children(
@@ -116,9 +130,21 @@ export const ScrollingPageWithRail = <
         ),
     );
 
-export const OpenPage = <M, C extends View.Children<M>>(
+/** The row above a column's text: where the page sits on the left, its tools on the right. */
+export const ColumnBar = <M, S extends View.Input<M, unknown>, E extends View.Children<M>>(
   h: Html.H<M>,
-  options: { readonly title: string; readonly content: C },
+  options: { readonly start: S; readonly end: E },
+) =>
+  h.div
+    .class(className(styles.bar))
+    .children(
+      h.div.class(className(styles.barStart)).children(options.start),
+      h.div.class(className(styles.barEnd)).children(options.end),
+    );
+
+export const OpenPage = <M, A extends View.Children<M>, C extends View.Children<M>>(
+  h: Html.H<M>,
+  options: { readonly title: string; readonly actions: A; readonly content: C },
 ) =>
   h.div
     .class(className(styles.page))
@@ -128,6 +154,14 @@ export const OpenPage = <M, C extends View.Children<M>>(
         .children(
           h.div
             .class(className(styles.column, styles.open))
-            .children(h.h1.class(className(styles.title)).children(options.title), options.content),
+            .children(
+              h.div
+                .class(className(styles.titleRow))
+                .children(
+                  h.h1.class(className(styles.title)).children(options.title),
+                  options.actions,
+                ),
+              options.content,
+            ),
         ),
     );

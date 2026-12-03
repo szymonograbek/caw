@@ -50,6 +50,7 @@ export const HomePageNoDeps = Html.component({
 
     return OpenPage(h, {
       title: Option.getOrElse(dashboardTitle(board), () => i18n._(copy.home)),
+      actions: [],
       content: [
         Dashboard(h, {
           board,

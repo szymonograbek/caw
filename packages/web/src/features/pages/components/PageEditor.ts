@@ -69,12 +69,10 @@ import {
 } from "./pageEditorCommands.ts";
 import type { PageContext } from "./PageEditorSections.ts";
 import {
-  FailedView,
-  Header,
-  listedTitle,
-  PathView,
+  FailedContent,
+  PageBar,
+  PathBar,
   SaveProblem,
-  SaveStatus,
   SubpagesView,
   WorkView,
 } from "./PageEditorSections.ts";
@@ -303,42 +301,32 @@ export const PageEditorNoDeps = PageEditorDef.make({
       detached: model.detached,
     });
 
-    return LoadState.$match(loadStateOf(h.queries.page), {
-      Loading: () =>
-        ScrollingPageWithRail(h, {
-          railLabel: i18n._(copy.comments),
-          rail,
-          header: Header(h, listedTitle(context), [], context, []),
-          content: [PathView(h, context), PageSkeleton(h, { label: i18n._(copy.loading) })],
-        }),
-      Failed: ({ problem }) => FailedView(h, problem, context),
-      Loaded: ({ value: page }) =>
-        ScrollingPageWithRail(h, {
-          railLabel: i18n._(copy.comments),
-          rail,
-          header: Header(h, page.title, page.present, context, [
-            SaveStatus(h, model.draft, page.id, i18n),
-          ]),
-          content: [
-            PathView(h, context),
-            WorkView(h, page.work, context),
-            SaveProblem(h, model.draft, i18n),
-            MarkdownEditor(h, {
-              markdown: shownText(model.draft, page.content),
-              opening: isUntouched(page, i18n._(untitled)) ? "TitleSelected" : "Unfocused",
-              agents: agents.map(mentionAgent),
-              label: i18n._(copy.editorLabel),
-              placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),
-              highlights: highlightsOf(
-                Option.getOrElse(loadedValue(threads), () => []),
-                model.maybeSelected,
-              ),
-              commentLabel: i18n._(copy.comment),
-              onReport: editorMessage,
-            }).key("editor"),
-            SubpagesView(h, context),
-          ],
-        }),
+    return ScrollingPageWithRail(h, {
+      railLabel: i18n._(copy.comments),
+      rail,
+      content: LoadState.$match(loadStateOf(h.queries.page), {
+        Loading: () => [PathBar(h, context), PageSkeleton(h, { label: i18n._(copy.loading) })],
+        Failed: ({ problem }) => FailedContent(h, problem, context),
+        Loaded: ({ value: page }) => [
+          PageBar(h, context, { page, draft: model.draft }),
+          WorkView(h, page.work, context),
+          SaveProblem(h, model.draft, i18n),
+          MarkdownEditor(h, {
+            markdown: shownText(model.draft, page.content),
+            opening: isUntouched(page, i18n._(untitled)) ? "TitleSelected" : "Unfocused",
+            agents: agents.map(mentionAgent),
+            label: i18n._(copy.editorLabel),
+            placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),
+            highlights: highlightsOf(
+              Option.getOrElse(loadedValue(threads), () => []),
+              model.maybeSelected,
+            ),
+            commentLabel: i18n._(copy.comment),
+            onReport: editorMessage,
+          }).key("editor"),
+          SubpagesView(h, context),
+        ],
+      }),
     });
   },
 });

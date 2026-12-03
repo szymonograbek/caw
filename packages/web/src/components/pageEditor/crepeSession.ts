@@ -19,7 +19,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { Option } from "effect";
 import { className } from "../className.ts";
-import { color, font, size, space } from "../tokens.stylex.ts";
+import { breakpoint, color, font, size, space } from "../tokens.stylex.ts";
 import type { EditorMarkdown } from "./editorMarkdown.ts";
 import { editorMarkdown } from "./editorMarkdown.ts";
 import type { MarkdownSource } from "./markdownSource.ts";
@@ -47,6 +47,16 @@ const styles = stylex.create({
     fontWeight: font.weightSemibold,
     lineHeight: font.lineTight,
   },
+  title: {
+    color: color.text,
+    fontSize: { default: font.sizeDisplay, [breakpoint.narrow]: font.sizeXxl },
+    fontWeight: font.weightBold,
+    letterSpacing: font.trackingDisplay,
+    lineHeight: font.lineDisplay,
+    textWrap: "balance",
+    marginBottom: space.md,
+    marginTop: { default: space.xl, ":first-child": space.none },
+  },
   headingLarge: {
     fontSize: font.sizeXl,
     marginTop: space.xl,
@@ -66,8 +76,13 @@ const styles = stylex.create({
   },
 });
 
+/** A Page's title is its first `# ` heading, so a level 1 heading looks like a page title. */
 const headingStyle = (level: number) => {
-  if (level <= 2) {
+  if (level === 1) {
+    return styles.title;
+  }
+
+  if (level === 2) {
     return styles.headingLarge;
   }
 
