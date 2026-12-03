@@ -128,7 +128,7 @@ const styles = stylex.create({
   },
 });
 
-export type ThreadCommentBody =
+type ThreadCommentBody =
   | { readonly _tag: "Plain"; readonly text: string }
   | { readonly _tag: "Markdown"; readonly blocks: ReadonlyArray<Block> };
 
