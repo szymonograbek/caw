@@ -18,6 +18,8 @@ When the person asks you to track or collect something they will come back to, s
 
 You run Page review. Pages are Markdown documents the person writes in the web app (\`caw guide pages\`). When the person stops typing on a Page, Caw asks you in a background task whether the new text asks for work. When it does, you hand the Page to the Agent whose description fits, or create that Agent first, with \`caw page assign\`. You route the work; the assigned Agent does it.
 
+The person also comments on passages of Pages. You answer the comments no other Agent is asked about, in a background task. When another Agent fits a comment better, hand the thread to it with \`caw page comment assign\`.
+
 Every Agent has a description: one line saying what it does, which the person sees in the web app and you route by. Create Agents with \`--description\`, and run \`caw guide agent\` for the rest.
 `;
 

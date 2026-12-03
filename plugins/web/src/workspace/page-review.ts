@@ -36,6 +36,7 @@ import {
 } from "./page-desk.ts";
 import { PageAgents } from "./page-agents.ts";
 import { handleOf } from "./page-mentions.ts";
+import { turnText } from "./page-turn.ts";
 import type { PageInTurn } from "./page-prompts.ts";
 import { mentionBrief, triagePrompt, workPrompt } from "./page-prompts.ts";
 import type { PageNotFound, StoredPage } from "./page-store.ts";
@@ -303,30 +304,11 @@ export class PageReview extends Context.Service<
     );
 }
 
-/** Logs a failed Turn with its ids; the Page goes back to Idle with its new text unreviewed. */
+/** Whether the Turn succeeded; after a failure the Page goes back to Idle with its new text unreviewed. */
 const settle = (
   turn: Effect.Effect<string, HarnessError | AgentNotFound>,
   annotations: Record<string, string>,
-) =>
-  turn.pipe(
-    Effect.as(true),
-    Effect.catch((error) =>
-      Effect.as(
-        Effect.logWarning("A Page review Turn failed").pipe(
-          Effect.annotateLogs({ ...annotations, error: error.message }),
-        ),
-        false,
-      ),
-    ),
-    Effect.catchDefect((defect) =>
-      Effect.as(
-        Effect.logError("A Page review Turn died").pipe(
-          Effect.annotateLogs({ ...annotations, error: String(defect) }),
-        ),
-        false,
-      ),
-    ),
-  );
+) => Effect.map(turnText(turn, annotations), Option.isSome);
 
 /** A Page removed while its review waited is not reviewed. */
 const orLog =

@@ -28,7 +28,7 @@ export interface Candidate {
   readonly description: Option.Option<AgentDescription>;
 }
 
-const candidateLine = (agent: Candidate) =>
+export const candidateLine = (agent: Candidate) =>
   `- ${agent.id}  ${agent.name}  @${agent.handle}  ${Option.getOrElse(agent.description, () => "(no description)")}`;
 
 const pageLines = (page: PageInTurn) => [
@@ -42,7 +42,7 @@ const pageLines = (page: PageInTurn) => [
  * `chat` is the Agent's web chat, where a Schedule's runs arrive: a Background
  * Turn has no Conversation for `caw schedule add` to default to.
  */
-const newPageLines = (parent: PageId, chat: ConversationId) => [
+export const newPageLines = (parent: PageId, chat: ConversationId) => [
   `- When results are something the person will come back to, such as tracked offers, a comparison or a log, keep them on a Page of their own: \`caw page add "<title>" --parent ${parent}\` creates a subpage of this Page and prints its id and file.`,
   `- For tracking that repeats, such as offers checked every day, also add a Schedule that updates that Page: \`caw schedule add --cron "<expr>" --timezone <zone> --conversation ${chat} --prompt "<what to check, and the id of the Page to update>"\`. Its runs arrive in your web chat; \`caw guide schedule\` has the details.`,
 ];

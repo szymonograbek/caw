@@ -8,7 +8,7 @@ import { HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { DashboardView, Text } from "./dashboard/dashboard-node.ts";
-import { daemon, setupWebApi } from "./testing/web-api-fixture.ts";
+import { daemon, promptsTo, setupWebApi, writeAsAgent } from "./testing/web-api-fixture.ts";
 import { AgentSummary } from "./web-agent.ts";
 import { Page, PageEntry, PageWork } from "./workspace/page.ts";
 
@@ -52,24 +52,6 @@ const setup = Effect.gen(function* () {
     mainAgent,
   };
 });
-
-/** An Agent writing on the Page with its own file tools. */
-const writeAsAgent = (id: string, content: string) =>
-  Effect.flatMap(runCliCommand("page", ["path", id]), (path) =>
-    Effect.promise(() => Fs.writeFile(path, content)),
-  );
-
-/** Every prompt the fake Harness received in Sessions of this Agent. */
-const promptsTo = (harness: FakeHarness, agentId: string) =>
-  Effect.flatMap(Ref.get(harness.sessions), (sessions) =>
-    Effect.map(
-      Effect.forEach(
-        sessions.filter((session) => session.request.agentId === agentId),
-        (session) => Ref.get(session.inputs),
-      ),
-      (inputs) => inputs.flat(),
-    ),
-  );
 
 const allPrompts = (harness: FakeHarness) =>
   Effect.flatMap(Ref.get(harness.sessions), (sessions) =>

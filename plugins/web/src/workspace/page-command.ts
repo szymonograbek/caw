@@ -4,6 +4,7 @@ import { CliCommandError } from "@gloaming/caw-plugin-sdk/plugin";
 import { Console, Effect, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { PageId, PageWork } from "./page.ts";
+import { commentCommand } from "./comment-command.ts";
 import { PageAgents } from "./page-agents.ts";
 import { PageReview } from "./page-review.ts";
 import { PageStore } from "./page-store.ts";
@@ -22,11 +23,12 @@ const describeWork = (work: PageWork) =>
 const notFound = (error: { readonly pageId: string }) =>
   failWith(`No page ${error.pageId}. Run \`caw page list\`.`);
 
-/** `caw page list | add | path | assign`. */
+/** `caw page list | add | path | assign | comment`. */
 export const pageCommand = Effect.gen(function* () {
   const store = yield* PageStore;
   const review = yield* PageReview;
   const pageAgents = yield* PageAgents;
+  const comment = yield* commentCommand;
 
   const list = Command.make("list", {}, () =>
     Effect.gen(function* () {
@@ -112,8 +114,8 @@ export const pageCommand = Effect.gen(function* () {
   return fromCommand(
     Command.make("page").pipe(
       Command.withDescription("Pages: Markdown documents the person and Agents write together"),
-      Command.withSubcommands([list, add, path, assign]),
+      Command.withSubcommands([list, add, path, assign, comment]),
     ),
-    "List and create Pages, find their files and assign them to Agents",
+    "List and create Pages, find their files, assign them to Agents and comment on them",
   );
 });

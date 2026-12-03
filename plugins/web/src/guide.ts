@@ -28,7 +28,7 @@ The workspace (\`caw guide pages\`, \`caw guide dashboard\`):
 export const pagesGuide: GuidePage = {
   topic: "pages",
   summary:
-    "Pages: Markdown documents the person and Agents write together; creating them for results the person comes back to; Page review",
+    "Pages: Markdown documents the person and Agents write together; creating them for results the person comes back to; comments; Page review",
   body: `A Page is a Markdown file the person writes in the web app and Agents write on with their own file tools. Each Page has an id, its slug, unique across all Pages. Its title is its first \`# \` heading.
 
 On disk, under the web plugin's data directory, \`pages/<id>.md\` is a top-level Page, and a subpage lives in the folder named after its parent's id, next to the parent's file: \`pages/homelab.md\`, \`pages/homelab/gpu.md\`.
@@ -42,6 +42,13 @@ On disk, under the web plugin's data directory, \`pages/<id>.md\` is a top-level
   caw page assign <page-id> --agent <id> [--brief <text>]
       Hands the Page to an Agent, which works on it in a Background Turn.
       Returns at once. Fails while another Agent works on the Page.
+  caw page comment list <page-id>
+      Lists the Page's comment threads: id, status, the quoted passage and
+      every comment.
+  caw page comment add <page-id> --quote "<exact text on the Page>" "<text>"
+      Starts a thread on a passage, as your Agent, to ask the person about it.
+  caw page comment assign <thread-id> --agent <id>
+      Hands a thread to another Agent, which answers it in a Background Turn.
 
 Creating Pages: when results are something the person will come back to, such as tracked offers, a comparison or a log, keep them on a Page of their own rather than only in chat. While you work on a Page, create the new one under it with --parent. For tracking that repeats, such as offers checked every day, also add a Schedule whose prompt says what to check and which Page to update (\`caw schedule add --cron "<expr>" --prompt "<text>"\`, see \`caw guide schedule\`). In a background task, pass --conversation with your web chat's id, which the task's prompt gives you.
 
@@ -49,6 +56,8 @@ Writing on a Page:
 - The person's text is theirs. Never delete, reword or move it.
 - Add your results below the text that asked for them, or in sections you own, and update only sections you wrote.
 - Read the file right before each edit. The person may be typing in it: when an edit fails because the file changed, read it again and redo the edit.
+
+Comments: the person selects text on a Page and comments on it. When the person opens a thread or replies, an Agent answers in a background task: the Agent the comment mentions by handle, else the last Agent that wrote in the thread, else the Page's Agent (the one that created the Page or last worked on it), else the Main Agent. Its final reply is posted as its comment, so the reply is the answer alone. When a comment asks for a change, make it in the Page file; the rest of the person's text stays theirs. An Agent's own comments start no reply.
 
 Page review: when the person stops typing on a Page for the plugin's reviewDelaySeconds (default 20), Caw reviews what they wrote since the last review. A mention of an Agent's handle, \`@\` and its name in lowercase with words joined by \`-\` (\`@homelab-researcher\`), hands the Page to that Agent. Otherwise the Main Agent decides whether the text asks for work and assigns it to the Agent whose description fits, or creates one with a description first. What an Agent writes is never reviewed.`,
 };

@@ -13,10 +13,12 @@ import { WebSettings } from "./settings.ts";
 import { webApi } from "./web-api.ts";
 import { WebChat } from "./web-chat.ts";
 import { WebMessageStore } from "./web-message-store.ts";
-import { webMigrations } from "./web-messages-table.ts";
+import { webMigrations } from "./web-migrations.ts";
 import { webToken } from "./web-token.ts";
 import { pageCommand } from "./workspace/page-command.ts";
+import { CommentReplies } from "./workspace/comment-replies.ts";
 import { PageAgents } from "./workspace/page-agents.ts";
+import { PageComments } from "./workspace/page-comments.ts";
 import { PageReview } from "./workspace/page-review.ts";
 import { PageStore } from "./workspace/page-store.ts";
 
@@ -62,14 +64,22 @@ const services = (settings: WebSettings) => {
     Layer.provide([PageStore.layer, PageAgents.layer, mainAgent, chat]),
   );
 
+  const comments = PageComments.layer.pipe(Layer.provide(PageStore.layer));
+
+  const replies = CommentReplies.layer.pipe(
+    Layer.provide([comments, PageStore.layer, PageAgents.layer, mainAgent, chat]),
+  );
+
   return Layer.mergeAll(
     chat,
     mainAgent,
     PageStore.layer,
     PageAgents.layer,
     review,
+    comments,
+    replies,
     DashboardFile.layer,
-  ).pipe(Layer.provide([BunFileSystem.layer, BunPath.layer]));
+  ).pipe(Layer.provide([BunFileSystem.layer, BunPath.layer, SecureRandom.layerWebCrypto]));
 };
 
 /** The server listens on loopback only: whoever reaches it can talk to every Agent. */
