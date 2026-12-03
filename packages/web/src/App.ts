@@ -242,7 +242,7 @@ export const AppNoDeps = Html.component({
       agentId,
       agentName: agentName(known, agentId, i18n),
       maybeDescription: Option.flatMap(agentOf(known, agentId), (agent) => agent.description),
-      ground: agentCrowGround(listed, agentId),
+      ground: agentCrowGround(agentId),
     });
 
     const mainAgentName = Option.match(maybeMainAgent, {

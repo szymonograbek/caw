@@ -1,6 +1,5 @@
 import type { Comment, CommentThread, ThreadId } from "@caw/plugin-web/page-comment";
 import { CommentAuthor, ThreadWork } from "@caw/plugin-web/page-comment";
-import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { DateTime, Option } from "effect";
@@ -80,7 +79,6 @@ export const ThreadCard = Html.ref("ThreadCard", "article");
 
 export interface CommentsPanelInput {
   readonly i18n: I18n;
-  readonly agents: ReadonlyArray<AgentSummary>;
   readonly threads: LoadState<ReadonlyArray<CommentThread>>;
   readonly panel: CommentPanel;
   readonly replies: ReadonlyArray<ReplyDraft>;
@@ -108,7 +106,7 @@ const threadComment = (comment: Comment, input: CommentsPanelInput): ThreadComme
       Person: () => ({ _tag: "Initial" as const, name }),
       Agent: ({ agentId }) => ({
         _tag: "Picture" as const,
-        item: agentAvatar(input.agents, agentId, name),
+        item: agentAvatar(agentId, name),
       }),
     }),
     time: input.i18n.date(DateTime.toDateUtc(comment.at), {

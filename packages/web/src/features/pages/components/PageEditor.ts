@@ -357,14 +357,12 @@ export const PageEditorNoDeps = PageEditorDef.make({
       i18n,
       pageId: h.props.pageId,
       mainAgentName: h.props.mainAgentName,
-      agents,
       maybeMainAgent: loadedValue(loadStateOf(h.queries.mainAgent)),
       entries: Option.getOrElse(loadedValue(loadStateOf(h.queries.pages)), () => []),
     };
 
     const rail = CommentsPanel(h, {
       i18n,
-      agents,
       threads,
       panel: model.panel,
       replies: model.replies,

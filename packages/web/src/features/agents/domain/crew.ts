@@ -29,7 +29,7 @@ export const crewOf = (
 
   return [...Option.toArray(maybeMain), ...others].map((agent) => ({
     agent,
-    ground: agentCrowGround(agents, agent.id),
+    ground: agentCrowGround(agent.id),
     maybeWorkingOn: Array.findFirst(entries, (entry) =>
       Option.contains(workerOf(entry.work, maybeMainId), agent.id),
     ).pipe(Option.map((entry) => entry.title)),

@@ -55,20 +55,11 @@ const copy = {
 
 type H = Html.H<PageEditorMessage>;
 
-const PresenceView = (
-  h: H,
-  present: ReadonlyArray<PresentAgent>,
-  agents: ReadonlyArray<AgentSummary>,
-  i18n: I18n,
-) =>
+const PresenceView = (h: H, present: ReadonlyArray<PresentAgent>, i18n: I18n) =>
   AvatarStack(h, {
     label: i18n._(copy.present),
     items: present.map((agent) =>
-      agentAvatar(
-        agents,
-        agent.agentId,
-        translateWith(i18n, copy.presentAgent, { name: agent.agentName }),
-      ),
+      agentAvatar(agent.agentId, translateWith(i18n, copy.presentAgent, { name: agent.agentName })),
     ),
     overflow: (hidden) => ({
       text: translateWith(i18n, copy.presentMoreCount, { count: i18n.number(hidden.length) }),
@@ -119,7 +110,6 @@ export interface PageContext {
   readonly i18n: I18n;
   readonly pageId: PageId;
   readonly mainAgentName: string;
-  readonly agents: ReadonlyArray<AgentSummary>;
   readonly maybeMainAgent: Option.Option<AgentSummary>;
   readonly entries: ReadonlyArray<PageEntry>;
 }
@@ -145,9 +135,9 @@ const workGround = (work: PageWork, context: PageContext): CrowGround =>
     Reading: () =>
       Option.match(context.maybeMainAgent, {
         onNone: (): CrowGround => "Crimson",
-        onSome: (agent) => agentCrowGround(context.agents, agent.id),
+        onSome: (agent) => agentCrowGround(agent.id),
       }),
-    Working: ({ agentId }) => agentCrowGround(context.agents, agentId),
+    Working: ({ agentId }) => agentCrowGround(agentId),
   });
 
 export const WorkView = (h: H, work: PageWork, context: PageContext) =>
@@ -211,7 +201,7 @@ export const PageBar = (
     start: PathView(h, context),
     end: [
       SaveStatus(h, options.draft, options.page.id, context.i18n),
-      PresenceView(h, options.page.present, context.agents, context.i18n),
+      PresenceView(h, options.page.present, context.i18n),
       options.commentsButton,
     ],
   });
