@@ -91,7 +91,7 @@ describe("the crew bar", () => {
       s.click(HtmlLocator.role("button", { name: "Atlas" }))
         .expect(HtmlLocator.role("complementary", { name: "Chat with Atlas" }))
         .toExist()
-        .childEmit(Chat, `chat-${atlas.id}`, ChatEvents.RequestedClose())
+        .childEmit(Chat, "chat", ChatEvents.RequestedClose())
         .expect(HtmlLocator.role("complementary"))
         .toBeAbsent()
         .expect(HtmlLocator.role("button", { name: "Atlas" }))

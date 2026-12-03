@@ -3,7 +3,6 @@ import { Effect, Layer, Option, Schema, String } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { Command, Component } from "effect/ui";
 import { Html, HtmlCommand } from "effect/ui/html";
-import { loadStateOf } from "#domain/loadState";
 import { LiveChat } from "#queries/LiveChat";
 import { CawApi } from "../../../services/CawApi.ts";
 import {
@@ -16,6 +15,7 @@ import {
   SessionCommand,
   SessionRequest,
 } from "./chatModel.ts";
+import { chatScreen, freshChat } from "./chatScreen.ts";
 import { ChatView } from "./ChatView.ts";
 
 export const transcriptEnd = Html.ref("transcriptEnd", "div");
@@ -31,8 +31,8 @@ export class PostMessage extends Command.Service<PostMessage>()("chat/PostMessag
       return ({ agentId, text }) =>
         api.post(agentId, text).pipe(
           Effect.match({
-            onSuccess: () => ChatMessage.SucceededPostMessage(),
-            onFailure: ({ problem }) => ChatMessage.FailedPostMessage({ text, problem }),
+            onSuccess: () => ChatMessage.SucceededPostMessage({ agentId }),
+            onFailure: ({ problem }) => ChatMessage.FailedPostMessage({ agentId, text, problem }),
           }),
         );
     }),
@@ -50,8 +50,8 @@ export class RunSessionCommand extends Command.Service<RunSessionCommand>()(
       return ({ agentId, command }) =>
         api.command(agentId, command).pipe(
           Effect.match({
-            onSuccess: (text) => ChatMessage.SucceededSessionCommand({ text }),
-            onFailure: ({ problem }) => ChatMessage.FailedSessionCommand({ problem }),
+            onSuccess: (text) => ChatMessage.SucceededSessionCommand({ agentId, text }),
+            onFailure: ({ problem }) => ChatMessage.FailedSessionCommand({ agentId, problem }),
           }),
         );
     }),
@@ -85,67 +85,71 @@ export const ChatNoDeps = Html.component({
     },
   },
 }).make({
-  init: ($) => ({
-    draft: $.props.initialDraft,
-    outbox: Outbox.Empty(),
-    sessionRequest: SessionRequest.None(),
-    maybeNotice: Option.none(),
-  }),
+  init: ($) => freshChat($.props),
   update: ($, message) => {
-    const runSessionCommand = (command: typeof SessionCommand.Type) =>
-      SessionRequest.guards.Running($.model.sessionRequest)
-        ? $.model
-        : $.evolve({
-            sessionRequest: () => SessionRequest.Running({ command }),
-            maybeNotice: () => Option.none(),
-          }).run(RunSessionCommand.make({ agentId: $.props.agentId, command }));
+    const { props, model } = chatScreen($.model, $.props, $.queries.transcript);
+    const { agentId } = props;
+    const isOnScreen = (from: AgentId) => from === agentId;
 
-    const finishSessionCommand = (notice: ChatNotice) =>
-      $.evolve({
-        sessionRequest: () => SessionRequest.None(),
-        maybeNotice: () => Option.some(notice),
-      });
+    const runSessionCommand = (command: typeof SessionCommand.Type) =>
+      SessionRequest.guards.Running(model.sessionRequest)
+        ? $.set(model)
+        : $.set({
+            ...model,
+            sessionRequest: SessionRequest.Running({ command }),
+            maybeNotice: Option.none(),
+          }).run(RunSessionCommand.make({ agentId, command }));
+
+    const finishSessionCommand = (from: AgentId, notice: ChatNotice) =>
+      $.set(
+        isOnScreen(from)
+          ? { ...model, sessionRequest: SessionRequest.None(), maybeNotice: Option.some(notice) }
+          : model,
+      );
 
     return ChatMessage.match(message, {
-      UpdatedDraft: ({ value }) => $.evolve({ draft: () => value }),
+      UpdatedDraft: ({ value }) => $.set({ ...model, draft: value }),
       SubmittedDraft: () => {
-        const text = String.trim($.model.draft);
+        const text = String.trim(model.draft);
 
-        if (String.isEmpty(text) || Outbox.guards.Posting($.model.outbox)) {
-          return $.model;
+        if (String.isEmpty(text) || Outbox.guards.Posting(model.outbox)) {
+          return $.set(model);
         }
 
-        return $.evolve({
-          draft: () => "",
-          outbox: () => Outbox.Posting({ text }),
-          maybeNotice: () => Option.none(),
-        }).run(PostMessage.make({ agentId: $.props.agentId, text }));
+        return $.set({
+          ...model,
+          draft: "",
+          outbox: Outbox.Posting({ text }),
+          maybeNotice: Option.none(),
+        }).run(PostMessage.make({ agentId, text }));
       },
-      SucceededPostMessage: () => $.evolve({ outbox: () => Outbox.Empty() }),
-      FailedPostMessage: ({ text, problem }) =>
-        $.evolve({
-          draft: (draft) => (String.isEmpty(draft) ? text : draft),
-          outbox: () => Outbox.Empty(),
-          maybeNotice: () => Option.some(ChatNotice.PostFailed({ problem })),
-        }),
+      SucceededPostMessage: ({ agentId: from }) =>
+        $.set(isOnScreen(from) ? { ...model, outbox: Outbox.Empty() } : model),
+      FailedPostMessage: ({ agentId: from, text, problem }) =>
+        $.set(
+          isOnScreen(from)
+            ? {
+                ...model,
+                draft: String.isEmpty(model.draft) ? text : model.draft,
+                outbox: Outbox.Empty(),
+                maybeNotice: Option.some(ChatNotice.PostFailed({ problem })),
+              }
+            : model,
+        ),
       ClickedStop: () => runSessionCommand("stop"),
       ClickedNewSession: () => runSessionCommand("new"),
-      SucceededSessionCommand: ({ text }) => finishSessionCommand(ChatNotice.Answered({ text })),
-      FailedSessionCommand: ({ problem }) =>
-        finishSessionCommand(ChatNotice.CommandFailed({ problem })),
-      ClickedDismissNotice: () => $.evolve({ maybeNotice: () => Option.none() }),
-      ClickedClose: () => $.emit(ChatEvents.RequestedClose()),
-      ClickedRetryLoad: () => $.run(ReloadChat.make({ agentId: $.props.agentId })),
-      ChangedTranscript: () => $.run(scrollToNewest()),
+      SucceededSessionCommand: ({ agentId: from, text }) =>
+        finishSessionCommand(from, ChatNotice.Answered({ text })),
+      FailedSessionCommand: ({ agentId: from, problem }) =>
+        finishSessionCommand(from, ChatNotice.CommandFailed({ problem })),
+      ClickedDismissNotice: () => $.set({ ...model, maybeNotice: Option.none() }),
+      ClickedClose: () => $.set(model).emit(ChatEvents.RequestedClose()),
+      ClickedRetryLoad: () => $.set(model).run(ReloadChat.make({ agentId })),
+      ChangedTranscript: () => $.set(model).run(scrollToNewest()),
     });
   },
   view: (h, model) =>
-    ChatView(h, {
-      props: h.props,
-      model,
-      transcript: loadStateOf(h.queries.transcript),
-      endRef: transcriptEnd,
-    }),
+    ChatView(h, { ...chatScreen(model, h.props, h.queries.transcript), endRef: transcriptEnd }),
 });
 
 export const Chat = ChatNoDeps.pipe(

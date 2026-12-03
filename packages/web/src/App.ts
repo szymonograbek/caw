@@ -288,7 +288,7 @@ export const AppNoDeps = Html.component({
         }),
       Agent: ({ params }) =>
         AgentPage(h, {
-          key,
+          key: "agent",
           props: {
             ...chatWith(params.agentId),
             initialDraft: Option.filter(model.maybeSuggestion, (shown) =>
@@ -306,7 +306,7 @@ export const AppNoDeps = Html.component({
       ? Option.map(sheetAgentOf(model.chatSheet), (agentId) => ({
           label: translateWith(i18n, copy.chatWith, { name: agentName(known, agentId, i18n) }),
           content: Chat(h, {
-            key: `chat-${agentId}`,
+            key: "chat",
             props: {
               ...chatWith(agentId),
               placement: ChatPlacement.Sheet({

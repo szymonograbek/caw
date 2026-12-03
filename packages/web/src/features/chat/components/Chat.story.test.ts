@@ -27,7 +27,7 @@ const props: ChatProps = {
   initialDraft: "",
 };
 
-const transcript = openedTranscript([chatMessage(1, "person", "Hello")]);
+const transcript = openedTranscript(agentId, [chatMessage(1, "person", "Hello")]);
 
 const openChat = (overrides: Partial<ChatProps> = {}) =>
   Story.make(ChatNoDeps, { ...props, ...overrides }).pipe(
@@ -50,7 +50,7 @@ describe("sending", () => {
       assert.strictEqual(s.model.draft, "");
       assert.deepStrictEqual(s.model.outbox, Outbox.Posting({ text: "What is on today?" }));
 
-      s.resolve(PostMessage, ChatMessage.SucceededPostMessage());
+      s.resolve(PostMessage, ChatMessage.SucceededPostMessage({ agentId }));
       assert.deepStrictEqual(s.model.outbox, Outbox.Empty());
     }),
   );
@@ -66,7 +66,7 @@ describe("sending", () => {
         .send(ChatMessage.UpdatedDraft({ value: "Again" }))
         .send(ChatMessage.SubmittedDraft())
         .expectExact(PostMessage)
-        .resolve(PostMessage, ChatMessage.SucceededPostMessage());
+        .resolve(PostMessage, ChatMessage.SucceededPostMessage({ agentId }));
     }),
   );
 
@@ -88,7 +88,7 @@ describe("sending", () => {
         .send(ChatMessage.SubmittedDraft())
         .resolve(
           PostMessage,
-          ChatMessage.FailedPostMessage({ text: "Plan my week", problem: "Unavailable" }),
+          ChatMessage.FailedPostMessage({ agentId, text: "Plan my week", problem: "Unavailable" }),
         );
       assert.strictEqual(s.model.draft, "Plan my week");
       assert.deepStrictEqual(
@@ -108,7 +108,7 @@ describe("sending", () => {
         .send(ChatMessage.UpdatedDraft({ value: "And my weekend" }))
         .resolve(
           PostMessage,
-          ChatMessage.FailedPostMessage({ text: "Plan my week", problem: "Unavailable" }),
+          ChatMessage.FailedPostMessage({ agentId, text: "Plan my week", problem: "Unavailable" }),
         );
       assert.strictEqual(s.model.draft, "And my weekend");
     }),
@@ -122,7 +122,10 @@ describe("the live transcript", () => {
 
       s.loaded(
         "transcript",
-        openedTranscript([chatMessage(1, "person", "Hello"), chatMessage(2, "agent", "Hi")]),
+        openedTranscript(agentId, [
+          chatMessage(1, "person", "Hello"),
+          chatMessage(2, "agent", "Hi"),
+        ]),
       )
         .expectExact(
           HtmlCommand.ScrollIntoView.make({ ref: transcriptEnd, options: { block: "end" } }),
@@ -153,7 +156,10 @@ describe("session commands", () => {
       );
       assert.deepStrictEqual(s.model.sessionRequest, SessionRequest.Running({ command: "stop" }));
 
-      s.resolve(RunSessionCommand, ChatMessage.SucceededSessionCommand({ text: "Stopped." }));
+      s.resolve(
+        RunSessionCommand,
+        ChatMessage.SucceededSessionCommand({ agentId, text: "Stopped." }),
+      );
       assert.deepStrictEqual(s.model.sessionRequest, SessionRequest.None());
       assert.deepStrictEqual(
         s.model.maybeNotice,
@@ -170,7 +176,10 @@ describe("session commands", () => {
         .keepPending(RunSessionCommand)
         .send(ChatMessage.ClickedStop())
         .expectExact(RunSessionCommand)
-        .resolve(RunSessionCommand, ChatMessage.FailedSessionCommand({ problem: "Unavailable" }));
+        .resolve(
+          RunSessionCommand,
+          ChatMessage.FailedSessionCommand({ agentId, problem: "Unavailable" }),
+        );
       assert.deepStrictEqual(
         s.model.maybeNotice,
         Option.some(ChatNotice.CommandFailed({ problem: "Unavailable" })),
@@ -186,7 +195,7 @@ describe("session commands", () => {
         .expectExact(RunSessionCommand.make({ agentId, command: "new" }))
         .resolve(
           RunSessionCommand,
-          ChatMessage.SucceededSessionCommand({ text: "Started a new session." }),
+          ChatMessage.SucceededSessionCommand({ agentId, text: "Started a new session." }),
         );
     }),
   );

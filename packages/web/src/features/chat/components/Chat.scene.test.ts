@@ -4,7 +4,7 @@ import { HtmlCommand } from "effect/ui/html";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { ApiError } from "#domain/apiProblem";
-import { agentId, chatMessage } from "../../../testing/fixtures.ts";
+import { agentId, chatMessage, shopping } from "../../../testing/fixtures.ts";
 import type { Transcript } from "../domain/transcript.ts";
 import { Connection, openedTranscript, Turn } from "../domain/transcript.ts";
 import { ChatNoDeps, RunSessionCommand } from "./Chat.ts";
@@ -21,7 +21,7 @@ const props: ChatProps = {
   initialDraft: "",
 };
 
-const hello = openedTranscript([chatMessage(1, "person", "Hello")]);
+const hello = openedTranscript(agentId, [chatMessage(1, "person", "Hello")]);
 
 const chatWith = (transcript: Transcript, overrides: Partial<ChatProps> = {}) =>
   HtmlScene.make(ChatNoDeps, { ...props, ...overrides }).pipe(
@@ -33,7 +33,7 @@ const chatWith = (transcript: Transcript, overrides: Partial<ChatProps> = {}) =>
 describe("chat view", () => {
   it.effect("an empty chat greets the person by the agent's name, with the composer under it", () =>
     Effect.gen(function* () {
-      const s = yield* chatWith(openedTranscript([]));
+      const s = yield* chatWith(openedTranscript(agentId, []));
 
       s.expect(HtmlLocator.role("heading", { name: "Hi, I'm Atlas." }))
         .toExist()
@@ -50,7 +50,7 @@ describe("chat view", () => {
     "an empty chat says what the agent does under the greeting when it has a description",
     () =>
       Effect.gen(function* () {
-        const s = yield* chatWith(openedTranscript([]), {
+        const s = yield* chatWith(openedTranscript(agentId, []), {
           maybeDescription: Option.some("Plans my week and keeps my notes in order"),
         });
 
@@ -75,7 +75,7 @@ describe("chat view", () => {
       ].join("\n");
 
       const s = yield* chatWith(
-        openedTranscript([
+        openedTranscript(agentId, [
           chatMessage(1, "person", "What is *on* today?"),
           chatMessage(2, "agent", reply),
         ]),
@@ -123,7 +123,7 @@ describe("chat view", () => {
       s.click(HtmlLocator.role("button", { name: "New session" }))
         .resolve(
           RunSessionCommand,
-          ChatMessage.SucceededSessionCommand({ text: "Started a new session." }),
+          ChatMessage.SucceededSessionCommand({ agentId, text: "Started a new session." }),
         )
         .expect(HtmlLocator.role("status"))
         .toHaveText(/Started a new session\./)
@@ -187,5 +187,43 @@ describe("the chat sheet", () => {
         .click(HtmlLocator.role("button", { name: "Close chat" }))
         .emitted(ChatEvents.RequestedClose());
     }),
+  );
+});
+
+describe("switching agents", () => {
+  it.effect(
+    "the previous chat stays whole until the next agent's history arrives, then the next one shows with its own empty draft",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* chatWith(hello, {
+          placement: ChatPlacement.Sheet({ fullHref: `/agents/${agentId}` }),
+        });
+
+        s.type(HtmlLocator.role("textbox", { name: "Message Atlas" }), "Half a thought")
+          .props((current) => ({
+            ...current,
+            agentId: shopping.id,
+            agentName: "Shopper",
+            placement: ChatPlacement.Sheet({ fullHref: `/agents/${shopping.id}` }),
+          }))
+          .expect(HtmlLocator.role("heading", { name: "Atlas" }))
+          .toExist()
+          .expect(Locator.text("Hello"))
+          .toExist()
+          .expect(HtmlLocator.role("textbox", { name: "Message Atlas" }))
+          .toHaveValue("Half a thought")
+          .expect(HtmlLocator.role("heading", { name: "Shopper" }))
+          .toBeAbsent()
+          .loaded("transcript", openedTranscript(shopping.id, [chatMessage(1, "agent", "Ready")]))
+          .expect(HtmlLocator.role("heading", { name: "Shopper" }))
+          .toExist()
+          .expect(Locator.text("Ready"))
+          .toExist()
+          .expect(Locator.text("Hello"))
+          .toBeAbsent()
+          .expect(HtmlLocator.role("textbox", { name: "Message Shopper" }))
+          .toHaveValue("")
+          .resolve(HtmlCommand.ScrollIntoView, { found: true });
+      }),
   );
 });

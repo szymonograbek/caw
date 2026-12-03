@@ -61,7 +61,7 @@ const step = (
 export const followChat = (api: ChatApi, agentId: AgentId): Stream.Stream<Transcript, ApiError> =>
   Stream.unwrap(
     Effect.map(api.messages(agentId, 0), (history) => {
-      const opened = openedTranscript(history);
+      const opened = openedTranscript(agentId, history);
 
       const steps = Stream.merge(
         connectOnce(api, agentId).pipe(Stream.repeat(Schedule.spaced(reconnectDelay))),

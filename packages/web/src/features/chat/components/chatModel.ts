@@ -32,15 +32,6 @@ export const ChatNotice = UiSchema.TaggedEnum({
 
 export type ChatNotice = typeof ChatNotice.Type;
 
-export const ChatModel = Schema.Struct({
-  draft: Schema.String,
-  outbox: Outbox,
-  sessionRequest: SessionRequest,
-  maybeNotice: Schema.Option(ChatNotice),
-});
-
-export type ChatModel = typeof ChatModel.Type;
-
 export const ChatProps = Schema.Struct({
   locale: LocaleSchema,
   agentId: AgentId,
@@ -53,15 +44,25 @@ export const ChatProps = Schema.Struct({
 
 export type ChatProps = typeof ChatProps.Type;
 
+export const ChatModel = Schema.Struct({
+  shown: ChatProps,
+  draft: Schema.String,
+  outbox: Outbox,
+  sessionRequest: SessionRequest,
+  maybeNotice: Schema.Option(ChatNotice),
+});
+
+export type ChatModel = typeof ChatModel.Type;
+
 export const ChatMessage = UiSchema.TaggedEnum({
   UpdatedDraft: { value: Schema.String },
   SubmittedDraft: {},
-  SucceededPostMessage: {},
-  FailedPostMessage: { text: Schema.String, problem: ApiProblem },
+  SucceededPostMessage: { agentId: AgentId },
+  FailedPostMessage: { agentId: AgentId, text: Schema.String, problem: ApiProblem },
   ClickedStop: {},
   ClickedNewSession: {},
-  SucceededSessionCommand: { text: Schema.String },
-  FailedSessionCommand: { problem: ApiProblem },
+  SucceededSessionCommand: { agentId: AgentId, text: Schema.String },
+  FailedSessionCommand: { agentId: AgentId, problem: ApiProblem },
   ClickedDismissNotice: {},
   ClickedClose: {},
   ClickedRetryLoad: {},

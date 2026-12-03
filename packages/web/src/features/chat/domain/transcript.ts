@@ -1,4 +1,5 @@
 import { WebMessage, WebStreamEvent } from "@caw/plugin-web/web-message";
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Array, Option, Order, Schema } from "effect";
 import { UiSchema } from "effect/ui";
 
@@ -22,6 +23,7 @@ export const Connection = UiSchema.TaggedEnum({
 export type Connection = typeof Connection.Type;
 
 export const Transcript = Schema.Struct({
+  agentId: AgentId,
   messages: Schema.Array(WebMessage),
   turn: Turn,
   connection: Connection,
@@ -55,7 +57,11 @@ export const lastSeq = (messages: ReadonlyArray<WebMessage>) =>
     Option.getOrElse(() => 0),
   );
 
-export const openedTranscript = (messages: ReadonlyArray<WebMessage>): Transcript => ({
+export const openedTranscript = (
+  agentId: AgentId,
+  messages: ReadonlyArray<WebMessage>,
+): Transcript => ({
+  agentId,
   messages,
   turn: Turn.Idle(),
   connection: Connection.Connecting(),
