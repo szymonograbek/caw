@@ -1,6 +1,8 @@
 import { DashboardView } from "@caw/plugin-web/dashboard-node";
 import { NewPage, Page, PageEdit, PageEntry, WorkspaceEvent } from "@caw/plugin-web/page";
 import type { PageId } from "@caw/plugin-web/page";
+import { CommentThread, NewReply, NewThread } from "@caw/plugin-web/page-comment";
+import type { ThreadId } from "@caw/plugin-web/page-comment";
 import { WebMessage, WebStreamEvent } from "@caw/plugin-web/web-message";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Context, Data, Effect, Layer, Schema, Stream } from "effect";
@@ -38,6 +40,8 @@ const pageSize = 200;
 const agentPath = (agentId: AgentId) => `${base}/agents/${encodeURIComponent(agentId)}`;
 
 const pagePath = (pageId: PageId) => `${base}/pages/${encodeURIComponent(pageId)}`;
+
+const threadPath = (threadId: ThreadId) => `${base}/comments/${encodeURIComponent(threadId)}`;
 
 const problemOf = (status: number) => {
   if (status === 404) {
@@ -97,6 +101,16 @@ export class CawApi extends Context.Service<
      * edit from `base` applied on top of whatever an Agent wrote since.
      */
     readonly savePage: (pageId: PageId, edit: PageEdit) => Effect.Effect<Page, ApiError>;
+    /** The Page's comment threads, open and resolved, oldest first. */
+    readonly threads: (pageId: PageId) => Effect.Effect<ReadonlyArray<CommentThread>, ApiError>;
+    readonly startThread: (
+      pageId: PageId,
+      thread: NewThread,
+    ) => Effect.Effect<CommentThread, ApiError>;
+    /** Adds the person's reply; a reply to a resolved thread opens it again. */
+    readonly reply: (threadId: ThreadId, reply: NewReply) => Effect.Effect<CommentThread, ApiError>;
+    readonly resolveThread: (threadId: ThreadId) => Effect.Effect<CommentThread, ApiError>;
+    readonly reopenThread: (threadId: ThreadId) => Effect.Effect<CommentThread, ApiError>;
     /** Page and Dashboard changes from now on; it ends or fails when the connection drops. */
     readonly workspaceFeed: Stream.Stream<WorkspaceFeed, ApiError>;
   }
@@ -225,6 +239,42 @@ export class CawApi extends Context.Service<
           );
 
           return yield* read(Page, request);
+        }),
+        threads: Effect.fn("CawApi.threads")(function* (pageId: PageId) {
+          return yield* read(
+            Schema.Array(CommentThread),
+            HttpClientRequest.get(`${pagePath(pageId)}/comments`),
+          );
+        }),
+        startThread: Effect.fn("CawApi.startThread")(function* (pageId: PageId, thread: NewThread) {
+          const request = yield* withJsonBody(
+            NewThread,
+            thread,
+            HttpClientRequest.post(`${pagePath(pageId)}/comments`),
+          );
+
+          return yield* read(CommentThread, request);
+        }),
+        reply: Effect.fn("CawApi.reply")(function* (threadId: ThreadId, reply: NewReply) {
+          const request = yield* withJsonBody(
+            NewReply,
+            reply,
+            HttpClientRequest.post(`${threadPath(threadId)}/replies`),
+          );
+
+          return yield* read(CommentThread, request);
+        }),
+        resolveThread: Effect.fn("CawApi.resolveThread")(function* (threadId: ThreadId) {
+          return yield* read(
+            CommentThread,
+            HttpClientRequest.post(`${threadPath(threadId)}/resolve`),
+          );
+        }),
+        reopenThread: Effect.fn("CawApi.reopenThread")(function* (threadId: ThreadId) {
+          return yield* read(
+            CommentThread,
+            HttpClientRequest.post(`${threadPath(threadId)}/reopen`),
+          );
         }),
         workspaceFeed: Stream.unwrap(
           Effect.map(eventText(`${base}/workspace/stream`), (text) =>
