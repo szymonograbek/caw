@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { Schema } from "effect";
 import type { Html } from "effect/ui/html";
 import { className } from "./className.ts";
 import { crowColor, motion, opacity, size } from "./tokens.stylex.ts";
@@ -104,16 +105,11 @@ const styles = stylex.create({
   },
 });
 
-export type CrowGround = "Crimson" | "Pine" | "Ochre" | "Cobalt" | "Plum" | "Teal";
+export const CrowGround = Schema.Literals(["Crimson", "Pine", "Ochre", "Cobalt", "Plum", "Teal"]);
 
-export const crowGrounds: ReadonlyArray<CrowGround> = [
-  "Crimson",
-  "Pine",
-  "Ochre",
-  "Cobalt",
-  "Plum",
-  "Teal",
-];
+export type CrowGround = typeof CrowGround.Type;
+
+export const crowGrounds: ReadonlyArray<CrowGround> = CrowGround.literals;
 
 export type CrowSize = "Small" | "Large";
 
