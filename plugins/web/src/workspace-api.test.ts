@@ -301,6 +301,36 @@ describe("web workspace", () => {
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
+  it.effect("leaves out what an Agent wrote outside Page work between the person's saves", () =>
+    Effect.gen(function* () {
+      const { harness, createPage, savePage, mainAgent } = yield* setup;
+
+      const page = yield* createPage("Homelab");
+      const first = `${page.content}Find a quiet GPU.\n`;
+
+      yield* savePage(page.id, page.content, first);
+
+      const tracked = `${first}## Offers\n\nRTX 4060 for 1100 PLN.\n`;
+
+      yield* writeAsAgent(page.id, tracked);
+      yield* savePage(
+        page.id,
+        tracked,
+        `${first}Also a case.\n## Offers\n\nRTX 4060 for 1100 PLN.\n`,
+      );
+      yield* TestClock.adjust("20 seconds");
+
+      const main = yield* mainAgent;
+
+      yield* eventually(Effect.map(promptsTo(harness, main.id), (prompts) => prompts.length === 1));
+
+      const [triage] = yield* promptsTo(harness, main.id);
+
+      expect(triage).toContain("Find a quiet GPU.\nAlso a case.");
+      expect(triage).not.toContain("RTX 4060");
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
   it.effect("streams Page changes made on disk by anyone", () =>
     Effect.gen(function* () {
       const { call, createPage } = yield* setup;

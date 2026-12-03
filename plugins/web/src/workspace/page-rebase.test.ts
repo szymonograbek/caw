@@ -77,6 +77,10 @@ describe("changedLines", () => {
     );
   });
 
+  it("leaves out the line below a line inserted above it", () => {
+    expect(changedLines("## Findings\n", "Find a GPU.\n## Findings\n")).toBe("Find a GPU.");
+  });
+
   it("is everything when the start was empty", () => {
     expect(changedLines("", "# Pc\nfind a GPU")).toBe("# Pc\nfind a GPU");
   });

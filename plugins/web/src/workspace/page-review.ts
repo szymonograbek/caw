@@ -2,12 +2,13 @@ import type { Agent } from "@gloaming/caw-plugin-sdk/agent";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { HarnessError } from "@gloaming/caw-plugin-sdk/harness";
 import type { AgentNotFound } from "@gloaming/caw-plugin-sdk/plugin";
-import { Caw, PluginContext } from "@gloaming/caw-plugin-sdk/plugin";
+import { Caw } from "@gloaming/caw-plugin-sdk/plugin";
 import type { Duration } from "effect";
 import {
   Array as Arr,
   Context,
   Effect,
+  Equal,
   FiberMap,
   FiberSet,
   Layer,
@@ -21,12 +22,20 @@ import {
 import { MainAgent } from "../main-agent.ts";
 import type { PageEdit, PageId } from "./page.ts";
 import { PageWork, WorkspaceEvent } from "./page.ts";
-import type { DeskEntry } from "./page-desk.ts";
-import { assigned, idle, reviewDue, saved, withoutSaves } from "./page-desk.ts";
-import { handleOf, newMentions } from "./page-mentions.ts";
+import type { BusyWork, DeskEntry, PersonText } from "./page-desk.ts";
+import {
+  AssignOutcome,
+  assigned,
+  finished,
+  handedOver,
+  idle,
+  reviewDue,
+  saved,
+  workOf,
+} from "./page-desk.ts";
+import { handleOf } from "./page-mentions.ts";
 import type { PageInTurn } from "./page-prompts.ts";
 import { mentionBrief, triagePrompt, workPrompt } from "./page-prompts.ts";
-import { changedLines } from "./page-rebase.ts";
 import type { PageNotFound, StoredPage } from "./page-store.ts";
 import { PageStore } from "./page-store.ts";
 
@@ -42,15 +51,16 @@ interface Assignment {
   readonly brief: string;
 }
 
-const reviewedKey = (id: PageId) => `reviewed:${id}`;
-
 const working = (agent: Agent) =>
   PageWork.cases.Working.make({ agentId: agent.id, agentName: agent.name });
 
 /**
  * Page review and the work it starts. Each save by the person restarts the
  * Page's timer; when the person has not saved for the delay, the review reads
- * what they wrote since the last review. Mentioned Agents get the Page
+ * what they wrote since the last review, and only that: Agents' writing on the
+ * Page in between, by Page work or anything else, is left out (see
+ * `personText`). The saves live in memory, so a restart forgets the ones not
+ * reviewed yet. Mentioned Agents get the Page
  * directly; otherwise the Main Agent decides in a Background Turn and assigns
  * it with `caw page assign`. One Agent works on a Page at a time.
  */
@@ -79,7 +89,6 @@ export class PageReview extends Context.Service<
       PageReview,
       Effect.gen(function* () {
         const caw = yield* Caw;
-        const plugin = yield* PluginContext;
         const store = yield* PageStore;
         const mainAgent = yield* MainAgent;
         const desk = yield* Ref.make<ReadonlyMap<PageId, DeskEntry>>(new Map());
@@ -97,66 +106,38 @@ export class PageReview extends Context.Service<
               return [[value, entry, next] as const, new Map(all).set(id, next)];
             });
 
-            if (before.work !== after.work) {
+            const work = workOf(after);
+
+            if (!Equal.equals(workOf(before), work)) {
               yield* PubSub.publish(
                 feed,
-                WorkspaceEvent.cases.ChangedWork.make({ pageId: id, work: after.work }),
+                WorkspaceEvent.cases.ChangedWork.make({ pageId: id, work }),
               );
             }
 
             return result;
           });
 
-        const workOf = (id: PageId) =>
-          Effect.map(Ref.get(desk), (all) => (all.get(id) ?? idle).work);
-
-        /** The Page with what the person wrote since its last review: the whole Page the first time. */
-        const pageSinceReview = Effect.fn("PageReview.pageSinceReview")(function* (id: PageId) {
+        /** The Page a Turn is about, with the person's new text. */
+        const pageInTurn = Effect.fn("PageReview.pageInTurn")(function* (
+          id: PageId,
+          text: PersonText,
+        ) {
           const page = yield* store.read(id);
           const path = yield* store.pathOf(id);
-          const reviewed = yield* plugin.get(reviewedKey(id), Schema.String);
 
-          const newText = Option.match(reviewed, {
-            onNone: () => page.content,
-            onSome: (before) => changedLines(before, page.content),
-          });
-
-          return {
-            page: { id, title: page.title, path, newText } satisfies PageInTurn,
-            reviewed: Option.getOrElse(reviewed, () => ""),
-          };
+          return { id, title: page.title, path, newText: text.newText } satisfies PageInTurn;
         });
 
-        /**
-         * Ends the Page's busy period when `ends` holds. After work that went
-         * well, the Page minus the person's saves since it became busy is
-         * recorded as reviewed, so the Agents' writing is never reviewed and
-         * the person's newer words are. A review that came due meanwhile runs now.
-         */
+        /** Ends the Page's busy period when `ends` holds, and runs a review that came due meanwhile. */
         const finish = Effect.fn("PageReview.finish")(function* (
           id: PageId,
-          ends: (entry: DeskEntry) => boolean,
+          ends: (work: BusyWork) => boolean,
           succeeded: boolean,
         ) {
-          const ended = yield* update(id, (entry) =>
-            ends(entry) ? [Option.some(entry), idle] : [Option.none(), entry],
-          );
+          const owed = yield* update(id, (entry) => finished(entry, { ends, succeeded }));
 
-          if (Option.isNone(ended)) {
-            return;
-          }
-
-          if (succeeded) {
-            const page = yield* store.read(id);
-
-            yield* plugin.set(
-              reviewedKey(id),
-              Schema.String,
-              withoutSaves(page.content, ended.value.saves),
-            );
-          }
-
-          if (ended.value.reviewOwed) {
+          if (owed) {
             yield* FiberSet.run(jobs, review(id));
           }
         });
@@ -170,7 +151,7 @@ export class PageReview extends Context.Service<
 
           for (const [index, { agent, brief }] of assignments.entries()) {
             if (index > 0) {
-              yield* update(page.id, (entry) => [undefined, { ...entry, work: working(agent) }]);
+              yield* update(page.id, (entry) => [undefined, handedOver(entry, working(agent))]);
             }
 
             succeeded = yield* settle(caw.runBackgroundTurn(agent.id, workPrompt(page, brief)), {
@@ -192,13 +173,24 @@ export class PageReview extends Context.Service<
           brief: string,
         ) {
           const agent = yield* caw.agent(agentId);
-          const { page } = yield* pageSinceReview(id);
-          const busyWith = yield* update(id, (entry) => assigned(entry, working(agent)));
 
-          yield* Option.match(busyWith, {
-            onSome: (agentName) => Effect.fail(new PageBusy({ pageId: id, agentName })),
-            onNone: () => FiberSet.run(jobs, work(page, [{ agent, brief }]).pipe(orLog(id))),
+          // Fails before the Page is claimed when it does not exist.
+          yield* store.pathOf(id);
+
+          const taken = yield* update(id, (entry) => assigned(entry, working(agent)));
+
+          const text = yield* AssignOutcome.$match(taken, {
+            Refused: ({ agentName }) => Effect.fail(new PageBusy({ pageId: id, agentName })),
+            Took: ({ text: read }) => Effect.succeed(read),
           });
+
+          yield* FiberSet.run(
+            jobs,
+            pageInTurn(id, text).pipe(
+              Effect.flatMap((page) => work(page, [{ agent, brief }])),
+              orLog(id),
+            ),
+          );
         });
 
         /** The Main Agent reads the new text and assigns the Page if it asks for work. */
@@ -227,46 +219,49 @@ export class PageReview extends Context.Service<
           );
 
           // When the Main Agent assigned the Page, the Agent's work ends the busy period.
-          yield* finish(page.id, (entry) => Predicate.isTagged(entry.work, "Reading"), succeeded);
+          yield* finish(page.id, (busy) => Predicate.isTagged(busy, "Reading"), succeeded);
         });
 
         function review(id: PageId): Effect.Effect<void> {
           return Effect.gen(function* () {
-            const { page, reviewed } = yield* pageSinceReview(id);
-
-            if (page.newText.trim() === "") {
-              return;
-            }
-
             const agents = yield* caw.agents;
 
-            const mentioned = newMentions({ reviewed, added: page.newText }).flatMap((handle) =>
-              agents.filter((agent) => handleOf(agent.name) === handle).slice(0, 1),
+            const mentionedIn = (text: PersonText) =>
+              text.mentions.flatMap((handle) =>
+                agents.filter((agent) => handleOf(agent.name) === handle).slice(0, 1),
+              );
+
+            const claimed = yield* update(id, (entry) =>
+              reviewDue(entry, (text): BusyWork => {
+                const [first] = mentionedIn(text);
+
+                return first === undefined ? PageWork.cases.Reading.make({}) : working(first);
+              }),
             );
 
-            if (Arr.isReadonlyArrayNonEmpty(mentioned)) {
-              const claimed = yield* update(id, (entry) => reviewDue(entry, working(mentioned[0])));
+            if (Option.isNone(claimed)) {
+              return;
+            }
 
-              if (claimed) {
-                yield* work(
-                  page,
-                  Arr.map(mentioned, (agent) => ({
-                    agent,
-                    brief: mentionBrief(handleOf(agent.name)),
-                  })),
-                );
-              }
+            const page = yield* pageInTurn(id, claimed.value).pipe(
+              Effect.tapError(() => finish(id, () => true, false)),
+            );
+
+            const mentioned = mentionedIn(claimed.value);
+
+            if (Arr.isReadonlyArrayNonEmpty(mentioned)) {
+              yield* work(
+                page,
+                Arr.map(mentioned, (agent) => ({
+                  agent,
+                  brief: mentionBrief(handleOf(agent.name)),
+                })),
+              );
 
               return;
             }
 
-            const claimed = yield* update(id, (entry) =>
-              reviewDue(entry, PageWork.cases.Reading.make({})),
-            );
-
-            if (claimed) {
-              yield* triage(page, agents);
-            }
+            yield* triage(page, agents);
           }).pipe(orLog(id), Effect.withSpan("PageReview.review"));
         }
 
@@ -287,7 +282,7 @@ export class PageReview extends Context.Service<
         });
 
         return {
-          workOf,
+          workOf: (id: PageId) => Effect.map(Ref.get(desk), (all) => workOf(all.get(id) ?? idle)),
           save,
           assign,
           changes: Stream.fromPubSub(feed),

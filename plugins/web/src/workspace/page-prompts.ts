@@ -17,7 +17,7 @@ export interface PageInTurn {
   readonly title: string;
   /** The Page's file, as an absolute path. */
   readonly path: string;
-  /** What the person wrote since the last Page review. */
+  /** What the person wrote since the last Page review, without Agents' writing; empty for work assigned outside a review. */
   readonly newText: string;
 }
 
@@ -34,10 +34,7 @@ const candidateLine = (agent: Candidate) =>
 const pageLines = (page: PageInTurn) => [
   `Page: ${page.title} (id ${page.id})`,
   `File: ${page.path}`,
-  "",
-  "<new-text>",
-  page.newText,
-  "</new-text>",
+  ...(page.newText === "" ? [] : ["", "<new-text>", page.newText, "</new-text>"]),
 ];
 
 /** Asks the Main Agent whether the person's new text asks for work, and to hand it to an Agent if so. */
@@ -62,7 +59,9 @@ export const triagePrompt = (page: PageInTurn, candidates: ReadonlyArray<Candida
 /** Hands the Page to the Agent that does its work. */
 export const workPrompt = (page: PageInTurn, brief: string): string =>
   [
-    "The person asked for work on one of their Pages, and it is yours. Between <new-text> and </new-text> is what they wrote that asked for it.",
+    page.newText === ""
+      ? "You were asked to work on one of the person's Pages, and the brief says what to do."
+      : "The person asked for work on one of their Pages, and it is yours. Between <new-text> and </new-text> is what they wrote that asked for it.",
     "",
     ...pageLines(page),
     "",

@@ -145,8 +145,10 @@ export const changedLines = (before: string, after: string): string => {
     return "";
   }
 
+  const end = splice.start + splice.inserted.length;
   const lineStart = after.lastIndexOf("\n", splice.start - 1) + 1;
-  const lineEnd = after.indexOf("\n", splice.start + splice.inserted.length);
+  // Inserted text that ends with a newline ends its line: the next line is not part of it.
+  const lineEnd = splice.inserted.endsWith("\n") ? end - 1 : after.indexOf("\n", end);
 
   return after.slice(splice.start === 0 ? 0 : lineStart, lineEnd === -1 ? after.length : lineEnd);
 };
