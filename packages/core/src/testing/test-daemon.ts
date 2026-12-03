@@ -9,6 +9,7 @@ import {
   ExternalConversationId,
   PluginName,
 } from "@gloaming/caw-plugin-sdk/ids";
+import type { CliContext } from "@gloaming/caw-plugin-sdk/plugin";
 import { definePlugin, Caw } from "@gloaming/caw-plugin-sdk/plugin";
 import { Profile } from "@gloaming/caw-plugin-sdk/profile";
 import { DateTime, Duration, Effect, Layer, Option, Schema } from "effect";
@@ -103,13 +104,27 @@ export const startPlugins = (channel: FakeChannel, harness: FakeHarness) =>
 export const startHarnessWith = (harness: FakeHarness, plugins: ReadonlyArray<LoadedPlugin>) =>
   PluginHost.use((host) => host.start([fakePlugin(harness, Option.none()), ...plugins]));
 
-/** Runs `caw <name> ...args` with the command a Plugin registered, outside any Session. */
-export const runCliCommand = (name: string, args: ReadonlyArray<string> = []) =>
+/** Stops the running Plugin and starts it again, as a daemon start does. */
+export const restartPlugin = (name: string) =>
+  PluginHost.use((host) => host.enable(PluginName.make(name))).pipe(Effect.orDie);
+
+const outsideSessions: CliContext = {
+  conversationId: Option.none(),
+  agentId: Option.none(),
+  cwd: "/",
+};
+
+/** Runs `caw <name> ...args` with the command a Plugin registered, outside any Session unless `context` says otherwise. */
+export const runCliCommand = (
+  name: string,
+  args: ReadonlyArray<string> = [],
+  context: CliContext = outsideSessions,
+) =>
   Effect.flatMap(
     Registry.use((registry) => registry.cliCommand(name)),
     Option.match({
       onNone: () => Effect.die(`No command ${name}`),
-      onSome: (command) => command.run(args, { conversationId: Option.none(), cwd: "/" }),
+      onSome: (command) => command.run(args, context),
     }),
   );
 

@@ -37,6 +37,8 @@ export interface Migration {
 export interface CliContext {
   /** From `CAW_CONVERSATION_ID` when the agent runs the CLI inside a Session. */
   readonly conversationId: Option.Option<ConversationId>;
+  /** From `CAW_AGENT_ID` when an Agent runs the CLI inside any of its Sessions, Background Turns too. */
+  readonly agentId: Option.Option<AgentId>;
   /** The invoking shell's working directory; resolve relative paths against it. */
   readonly cwd: string;
 }
@@ -112,6 +114,13 @@ export class Caw extends Context.Service<
     readonly agent: (id: AgentId) => Effect.Effect<Agent, AgentNotFound>;
     /** Adds an Agent, as `caw agent add` does. */
     readonly createAgent: (agent: NewAgent) => Effect.Effect<Agent>;
+    /** The Agent's purpose, its Workspace's `CLAUDE.md`; `None` when the Workspace has none. */
+    readonly purpose: (id: AgentId) => Effect.Effect<Option.Option<string>, AgentNotFound>;
+    /**
+     * Replaces the Agent's purpose, as editing its `CLAUDE.md` does. Core ends
+     * it with a newline, so `purpose` then reads it back with one.
+     */
+    readonly setPurpose: (id: AgentId, purpose: string) => Effect.Effect<void, AgentNotFound>;
     /**
      * Finds or creates the top-level, `inline` Conversation at a Channel place
      * and binds it to the Agent. Rebinding it from another Agent closes its

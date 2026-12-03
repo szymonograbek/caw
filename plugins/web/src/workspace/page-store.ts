@@ -65,6 +65,8 @@ export class PageStore extends Context.Service<
     readonly save: (id: PageId, edit: PageEdit) => Effect.Effect<SavedPage, PageNotFound>;
     /** The Page's file, as an absolute path. */
     readonly pathOf: (id: PageId) => Effect.Effect<string, PageNotFound>;
+    /** Every Page's file, as an absolute path, without reading the files. */
+    readonly paths: Effect.Effect<ReadonlyArray<{ readonly id: PageId; readonly path: string }>>;
     /** `ChangedPage` for each changed file, `ChangedPages` when the list changed. */
     readonly changes: Stream.Stream<WorkspaceEvent>;
   }
@@ -219,6 +221,9 @@ export class PageStore extends Context.Service<
         create,
         save,
         pathOf,
+        paths: Effect.map(files, (all) =>
+          all.map((file) => ({ id: file.id, path: absolute(file) })),
+        ),
         changes: Stream.fromPubSub(feed),
       };
     }),

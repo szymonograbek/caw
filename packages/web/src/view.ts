@@ -243,6 +243,10 @@ const editorView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
           locale: routeLocale(model.route),
           mainAgentName: mainAgentName(model, i18n),
           agents: agentsOf(model).map(mentionAgent),
+          grounds: agentsOf(model).map((agent) => ({
+            agentId: agent.id,
+            ground: crowGround(model, agent.id),
+          })),
           listedTitle: listedTitle(model, page.pageId),
           ancestors: ancestorsOf(entries, page.pageId).map(linkInput),
           subpages: subpagesOf(entries, page.pageId).map(linkInput),

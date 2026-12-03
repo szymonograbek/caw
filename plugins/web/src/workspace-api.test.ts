@@ -8,7 +8,7 @@ import { HttpClientRequest } from "effect/http";
 import { TestClock } from "effect/testing";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { DashboardView, Text } from "./dashboard/dashboard-node.ts";
-import { daemon, setupWebApi } from "./testing/web-api-fixture.ts";
+import { daemon, promptsTo, setupWebApi, writeAsAgent } from "./testing/web-api-fixture.ts";
 import { AgentSummary } from "./web-agent.ts";
 import { Page, PageEntry, PageWork } from "./workspace/page.ts";
 
@@ -52,24 +52,6 @@ const setup = Effect.gen(function* () {
     mainAgent,
   };
 });
-
-/** An Agent writing on the Page with its own file tools. */
-const writeAsAgent = (id: string, content: string) =>
-  Effect.flatMap(runCliCommand("page", ["path", id]), (path) =>
-    Effect.promise(() => Fs.writeFile(path, content)),
-  );
-
-/** Every prompt the fake Harness received in Sessions of this Agent. */
-const promptsTo = (harness: FakeHarness, agentId: string) =>
-  Effect.flatMap(Ref.get(harness.sessions), (sessions) =>
-    Effect.map(
-      Effect.forEach(
-        sessions.filter((session) => session.request.agentId === agentId),
-        (session) => Ref.get(session.inputs),
-      ),
-      (inputs) => inputs.flat(),
-    ),
-  );
 
 const allPrompts = (harness: FakeHarness) =>
   Effect.flatMap(Ref.get(harness.sessions), (sessions) =>
@@ -118,6 +100,29 @@ describe("web workspace", () => {
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
+  it.effect("adds Pages and subpages from the CLI", () =>
+    Effect.gen(function* () {
+      const { listPages } = yield* setup;
+
+      const added = yield* runCliCommand("page", ["add", "Homelab PC offers"]);
+      const sub = yield* runCliCommand("page", ["add", "GPU", "--parent", "homelab-pc-offers"]);
+      const path = yield* runCliCommand("page", ["path", "gpu"]);
+
+      expect(added).toMatch(
+        /^id {4}homelab-pc-offers\npath {2}\/.+\/pages\/homelab-pc-offers\.md$/,
+      );
+      expect(sub).toBe(`id    gpu\npath  ${path}`);
+      expect(path).toMatch(/\/pages\/homelab-pc-offers\/gpu\.md$/);
+      expect((yield* listPages).map((page) => [page.id, Option.getOrNull(page.parentId)])).toEqual([
+        ["homelab-pc-offers", null],
+        ["gpu", "homelab-pc-offers"],
+      ]);
+      expect(
+        (yield* Effect.flip(runCliCommand("page", ["add", "X", "--parent", "missing"]))).message,
+      ).toBe("No page missing. Run `caw page list`.");
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
   it.effect("applies a save from a stale base on top of what an Agent wrote", () =>
     Effect.gen(function* () {
       const { createPage, savePage, readPage } = yield* setup;
@@ -154,6 +159,8 @@ describe("web workspace", () => {
 
       expect(prompt).toContain("Let's find the best deal for this iPad @shopping");
       expect(prompt).toContain("Brief: The person mentioned you (@shopping)");
+      expect(prompt).toContain(`caw page add "<title>" --parent ${page.id}`);
+      expect(prompt).toMatch(/caw schedule add .*--conversation \S+ --prompt/);
       expect((yield* agents).map((agent) => agent.name)).toEqual(["Shopping"]);
       yield* eventually(isIdle(page.id));
     }).pipe(Effect.provide(daemon), Effect.scoped),
@@ -298,6 +305,36 @@ describe("web workspace", () => {
 
       expect(triage).toContain("Also check prices.");
       expect(triage).not.toContain("Two GPUs fit.");
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("leaves out what an Agent wrote outside Page work between the person's saves", () =>
+    Effect.gen(function* () {
+      const { harness, createPage, savePage, mainAgent } = yield* setup;
+
+      const page = yield* createPage("Homelab");
+      const first = `${page.content}Find a quiet GPU.\n`;
+
+      yield* savePage(page.id, page.content, first);
+
+      const tracked = `${first}## Offers\n\nRTX 4060 for 1100 PLN.\n`;
+
+      yield* writeAsAgent(page.id, tracked);
+      yield* savePage(
+        page.id,
+        tracked,
+        `${first}Also a case.\n## Offers\n\nRTX 4060 for 1100 PLN.\n`,
+      );
+      yield* TestClock.adjust("20 seconds");
+
+      const main = yield* mainAgent;
+
+      yield* eventually(Effect.map(promptsTo(harness, main.id), (prompts) => prompts.length === 1));
+
+      const [triage] = yield* promptsTo(harness, main.id);
+
+      expect(triage).toContain("Find a quiet GPU.\nAlso a case.");
+      expect(triage).not.toContain("RTX 4060");
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 

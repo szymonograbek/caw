@@ -1,5 +1,5 @@
 import type { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
-import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
+import type { AgentId, ConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import { Option } from "effect";
 import type { PageId } from "./page.ts";
 
@@ -7,8 +7,9 @@ import type { PageId } from "./page.ts";
  * The Background Turn prompts of Page review. They are the instructions the
  * Main Agent and the assigned Agent decide from, so they say where the Page
  * is, what is new, and what each may and may not do to the person's text.
- * The Main Agent's CLAUDE.md (`main-agent.ts`) and the `pages` Guide page say
- * the same things; change them together.
+ * The Main Agent's role instructions (`mainAgentInstructions` in
+ * `main-agent.ts`) and the `pages` Guide page say the same things; change
+ * them together.
  */
 
 /** The Page a Turn is about. */
@@ -17,7 +18,7 @@ export interface PageInTurn {
   readonly title: string;
   /** The Page's file, as an absolute path. */
   readonly path: string;
-  /** What the person wrote since the last Page review. */
+  /** What the person wrote since the last Page review, without Agents' writing; empty for work assigned outside a review. */
   readonly newText: string;
 }
 
@@ -28,16 +29,23 @@ export interface Candidate {
   readonly description: Option.Option<AgentDescription>;
 }
 
-const candidateLine = (agent: Candidate) =>
+export const candidateLine = (agent: Candidate) =>
   `- ${agent.id}  ${agent.name}  @${agent.handle}  ${Option.getOrElse(agent.description, () => "(no description)")}`;
 
 const pageLines = (page: PageInTurn) => [
   `Page: ${page.title} (id ${page.id})`,
   `File: ${page.path}`,
-  "",
-  "<new-text>",
-  page.newText,
-  "</new-text>",
+  ...(page.newText === "" ? [] : ["", "<new-text>", page.newText, "</new-text>"]),
+];
+
+/**
+ * When to keep results on a Page of their own, and how to keep them current.
+ * `chat` is the Agent's web chat, where a Schedule's runs arrive: a Background
+ * Turn has no Conversation for `caw schedule add` to default to.
+ */
+export const newPageLines = (parent: PageId, chat: ConversationId) => [
+  `- When results are something the person will come back to, such as tracked offers, a comparison or a log, keep them on a Page of their own: \`caw page add "<title>" --parent ${parent}\` creates a subpage of this Page and prints its id and file.`,
+  `- For tracking that repeats, such as offers checked every day, also add a Schedule that updates that Page: \`caw schedule add --cron "<expr>" --timezone <zone> --conversation ${chat} --prompt "<what to check, and the id of the Page to update>"\`. Its runs arrive in your web chat; \`caw guide schedule\` has the details.`,
 ];
 
 /** Asks the Main Agent whether the person's new text asks for work, and to hand it to an Agent if so. */
@@ -60,9 +68,11 @@ export const triagePrompt = (page: PageInTurn, candidates: ReadonlyArray<Candida
   ].join("\n");
 
 /** Hands the Page to the Agent that does its work. */
-export const workPrompt = (page: PageInTurn, brief: string): string =>
+export const workPrompt = (page: PageInTurn, brief: string, chat: ConversationId): string =>
   [
-    "The person asked for work on one of their Pages, and it is yours. Between <new-text> and </new-text> is what they wrote that asked for it.",
+    page.newText === ""
+      ? "You were asked to work on one of the person's Pages, and the brief says what to do."
+      : "The person asked for work on one of their Pages, and it is yours. Between <new-text> and </new-text> is what they wrote that asked for it.",
     "",
     ...pageLines(page),
     "",
@@ -73,6 +83,7 @@ export const workPrompt = (page: PageInTurn, brief: string): string =>
     "- Add your results below the text that asked for them, or in sections you own, such as `## Findings`. You may update sections you wrote before.",
     "- Read the file right before each edit, and change it with your Edit tool. The person may be typing in it: when an edit fails because the file changed, read it again and redo the edit.",
     "- Write Markdown that reads well on its own: headings, short paragraphs, lists, tables for comparisons, and links to sources.",
+    ...newPageLines(page.id, chat),
     "",
     "Reply with one line saying what you added.",
   ].join("\n");

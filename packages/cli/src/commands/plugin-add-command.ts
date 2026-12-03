@@ -13,10 +13,10 @@ const add = Command.make("add", { source: Argument.String("source") }, ({ source
   Effect.gen(function* () {
     const daemon = yield* Daemon;
     const offline = yield* OfflineHost;
-    const { cwd, conversationId } = yield* Invocation;
+    const { cwd, conversationId, agentId } = yield* Invocation;
 
     const output = yield* daemon
-      .run({ argv: ["plugin", "add", source], conversationId, cwd })
+      .run({ argv: ["plugin", "add", source], conversationId, agentId, cwd })
       .pipe(
         Effect.catchTag("DaemonNotRunning", () =>
           offline

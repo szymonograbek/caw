@@ -43,7 +43,7 @@ const handlers = CawRpcs.toLayer(
           });
         }),
       Shutdown: () => lifecycle.shutdown,
-      RunCommand: ({ argv, conversationId, cwd }) =>
+      RunCommand: ({ argv, conversationId, agentId, cwd }) =>
         Effect.gen(function* () {
           // The socket opens before Plugins start; their commands exist only once they have.
           yield* lifecycle.ready;
@@ -57,7 +57,7 @@ const handlers = CawRpcs.toLayer(
             return yield* new CliCommandError({ message: `Unknown command: ${name ?? ""}` });
           }
 
-          return yield* command.value.run(args, { conversationId, cwd });
+          return yield* command.value.run(args, { conversationId, agentId, cwd });
         }),
     });
   }),

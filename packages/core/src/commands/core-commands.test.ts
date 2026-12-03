@@ -43,6 +43,7 @@ const caw = (argv: ReadonlyArray<string>, conversationId = Option.none<string>()
       client.RunCommand({
         argv,
         conversationId: Option.map(conversationId, (id) => ConversationId.make(id)),
+        agentId: Option.none(),
         cwd: "/",
       }),
     ).pipe(Effect.provide(CawClient.layer(home.socket)));

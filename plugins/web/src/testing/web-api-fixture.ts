@@ -1,4 +1,6 @@
+import * as Fs from "node:fs/promises";
 import { fromDefinition } from "@caw/core/loaded-plugin";
+import type { FakeHarness } from "@caw/core/testing/fake-harness";
 import { makeFakeHarness } from "@caw/core/testing/fake-harness";
 import {
   eventually,
@@ -7,7 +9,7 @@ import {
   temporaryHome,
   testCoreLayer,
 } from "@caw/core/testing/test-daemon";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Ref, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import web from "../index.ts";
 import { AgentSummary } from "../web-agent.ts";
@@ -76,3 +78,21 @@ export const setupWebApi = Effect.gen(function* () {
 
   return { harness, url, call, json, createAgent, post, messages, messageCount };
 });
+
+/** An Agent writing on the Page with its own file tools. */
+export const writeAsAgent = (id: string, content: string) =>
+  Effect.flatMap(runCliCommand("page", ["path", id]), (path) =>
+    Effect.promise(() => Fs.writeFile(path, content)),
+  );
+
+/** Every prompt the fake Harness received in Sessions of this Agent. */
+export const promptsTo = (harness: FakeHarness, agentId: string) =>
+  Effect.flatMap(Ref.get(harness.sessions), (sessions) =>
+    Effect.map(
+      Effect.forEach(
+        sessions.filter((session) => session.request.agentId === agentId),
+        (session) => Ref.get(session.inputs),
+      ),
+      (inputs) => inputs.flat(),
+    ),
+  );

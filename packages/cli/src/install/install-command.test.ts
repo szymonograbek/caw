@@ -155,6 +155,7 @@ const caw = (
         Layer.succeed(Invocation, {
           cwd: home,
           conversationId: Option.none(),
+          agentId: Option.none(),
           platform: "darwin",
           cli: ["/usr/local/bin/bun", "/opt/caw/main.ts"],
           userId: Option.some(501),

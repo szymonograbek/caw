@@ -1,4 +1,4 @@
-import type { Page, PageId, PageWork } from "@caw/plugin-web/page";
+import type { Page, PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
 import { PageEntry, WorkspaceEvent } from "@caw/plugin-web/page";
 import { Option } from "effect";
 import { Update } from "foldkit";
@@ -160,12 +160,21 @@ const workChanged =
       ],
     );
 
+const presenceChanged = (pageId: PageId, present: ReadonlyArray<PresentAgent>): Step =>
+  Update.foldChildStep({
+    update: Editor.changedPresence(present),
+    ...editorFold(Option.some(pageId)),
+  });
+
 /** Applies one change Caw announced on the workspace's live stream. */
 export const receivedWorkspaceEvent = (event: WorkspaceEvent): Step =>
   WorkspaceEvent.match(event, {
     ChangedPages: () => pageListChanged,
     ChangedPage: ({ pageId }) => editorChanged(Option.some(pageId)),
     ChangedWork: ({ pageId, work }) => workChanged(pageId, work),
+    ChangedComments: ({ pageId }) =>
+      Update.foldChildStep({ update: Editor.changedComments, ...editorFold(Option.some(pageId)) }),
+    ChangedPresence: ({ pageId, present }) => presenceChanged(pageId, present),
     ChangedDashboard: () => dashboardChanged,
     // The list on screen stays until the new one arrives.
     ChangedAgents: (): Step => (model) => ({ model, commands: [LoadAgents()] }),

@@ -13,14 +13,13 @@ export const webMessagesTable = sqliteTable("plugin_web_messages", {
   channelMessageId: text("channel_message_id").notNull(),
 });
 
-export const webMigrations: ReadonlyArray<Migration> = [
-  {
-    id: 1,
-    name: "create_messages",
-    run: Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
+export const messagesMigration: Migration = {
+  id: 1,
+  name: "create_messages",
+  run: Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
 
-      yield* sql`
+    yield* sql`
         CREATE TABLE IF NOT EXISTS plugin_web_messages (
           agent_id TEXT NOT NULL,
           seq INTEGER NOT NULL,
@@ -31,6 +30,5 @@ export const webMigrations: ReadonlyArray<Migration> = [
           PRIMARY KEY (agent_id, seq)
         )
       `;
-    }),
-  },
-];
+  }),
+};

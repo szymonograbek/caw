@@ -9,6 +9,7 @@
     "./web-message": "./src/web-message.ts",
     "./web-agent": "./src/web-agent.ts",
     "./page": "./src/workspace/page.ts",
+    "./page-comment": "./src/workspace/page-comment.ts",
     "./dashboard-node": "./src/dashboard/dashboard-node.ts"
   },
   "dependencies": {

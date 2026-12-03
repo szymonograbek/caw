@@ -25,6 +25,35 @@ const styles = stylex.create({
     maxWidth: size.readingColumn,
     width: size.full,
   },
+  withRail: {
+    marginInline: "auto",
+    paddingBlock: `${space.sm} ${space.xxxl}`,
+    paddingInline: space.lg,
+    boxSizing: "border-box",
+    columnGap: space.xxl,
+    display: { default: "grid", [breakpoint.stacked]: "flex" },
+    flexDirection: "column",
+    gridTemplateColumns: `minmax(0, ${size.readingColumn}) ${size.commentRail}`,
+    justifyContent: "center",
+    rowGap: space.xl,
+    maxWidth: { default: null, [breakpoint.stacked]: size.readingColumn },
+    width: size.full,
+  },
+  railColumn: {
+    paddingBlock: space.none,
+    paddingInline: space.none,
+  },
+  rail: {
+    alignSelf: "start",
+    position: { default: "sticky", [breakpoint.stacked]: "static" },
+    maxHeight: {
+      default: `calc(${size.viewportHeight} - ${space.huge} - ${space.lg})`,
+      [breakpoint.stacked]: "none",
+    },
+    minWidth: space.none,
+    overflowY: { default: "auto", [breakpoint.stacked]: "visible" },
+    top: space.sm,
+  },
   split: {
     display: {
       default: "grid",
@@ -67,6 +96,42 @@ export const scrollingPage = <Message>(
       h.div(
         [h.Class(className(styles.scroller))],
         [h.div([h.Class(className(styles.column))], config.content)],
+      ),
+    ],
+  );
+
+/**
+ * A page that scrolls under its header, its content in the reading column with
+ * a rail beside it, such as comments. The rail stays in view as the page
+ * scrolls and scrolls on its own; on a smaller screen it follows the content.
+ */
+export const scrollingPageWithRail = <Message>(
+  config: Readonly<{
+    header: Html;
+    content: ReadonlyArray<Html>;
+    rail: Html;
+    railLabel: string;
+  }>,
+  h: HtmlBuilder<Message>,
+): Html =>
+  h.div(
+    [h.Class(className(styles.page))],
+    [
+      config.header,
+      h.div(
+        [h.Class(className(styles.scroller))],
+        [
+          h.div(
+            [h.Class(className(styles.withRail))],
+            [
+              h.div([h.Class(className(styles.column, styles.railColumn))], config.content),
+              h.aside(
+                [h.AriaLabel(config.railLabel), h.Class(className(styles.rail))],
+                [config.rail],
+              ),
+            ],
+          ),
+        ],
       ),
     ],
   );

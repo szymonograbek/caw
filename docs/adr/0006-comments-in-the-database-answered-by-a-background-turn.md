@@ -1,0 +1,5 @@
+# Comments live in the database, anchored by quote, and an Agent's final reply is the comment
+
+Comment threads on Pages are rows in the web plugin's tables, not text in the Page's Markdown. Comments in the file would show up in Agents' file reads and edits, would be reviewed as the person's new text, and would break when someone edits around them; a database row survives any edit of the Page. A thread is anchored by the quoted text with up to 32 characters around it, as the editor renders it, rather than by Markdown offsets that every edit shifts; when the quote is gone the thread is shown detached, never dropped.
+
+When the person comments, one Agent answers in a Background Turn and its final reply text is posted as its comment. Giving Agents a reply command instead would let a Turn end without answering or answer twice; taking the Turn's text makes exactly one answer per Turn, and a failed Turn posts nothing. Agents still read threads and ask the person about a passage through `caw page comment`, per ADR 0002.

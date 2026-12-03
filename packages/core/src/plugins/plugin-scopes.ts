@@ -76,6 +76,10 @@ export class PluginScopes extends Context.Service<
             control
               .create({ name, purpose, description, profile: Option.none() })
               .pipe(Effect.orDie),
+          // Like `createAgent`, a Workspace core cannot read or write is a defect.
+          purpose: (id) => control.purpose(id).pipe(Effect.catchTag("HostFileError", Effect.die)),
+          setPurpose: (id, text) =>
+            control.setPurpose(id, text).pipe(Effect.catchTag("HostFileError", Effect.die)),
           bindConversation: control.bindDirect,
           send: router.send,
           deliverTask: router.deliverTask,

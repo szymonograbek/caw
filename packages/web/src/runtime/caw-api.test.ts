@@ -8,6 +8,8 @@ import type { HttpBody } from "effect/http";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { describe, expect } from "vitest";
 import { agentId, chatMessage } from "../features/chat/chat-fixture.ts";
+import { CommentThread } from "@caw/plugin-web/page-comment";
+import { anchor, thread, threadId } from "../features/pages/comments/comment-fixture.ts";
 import { entry, page, pageId, shopping } from "../features/pages/page-fixture.ts";
 import { CawApi, ChatFeed, WorkspaceFeed } from "./caw-api.ts";
 
@@ -19,6 +21,10 @@ const sse = (events: ReadonlyArray<WebStreamEvent>) =>
 const encodeWorkspaceEvent = Schema.encodeSync(Schema.fromJsonString(WorkspaceEvent));
 
 const encodePage = Schema.encodeSync(Schema.fromJsonString(Page));
+
+const encodeThread = Schema.encodeSync(Schema.fromJsonString(CommentThread));
+
+const encodeThreads = Schema.encodeSync(Schema.fromJsonString(Schema.Array(CommentThread)));
 
 const encodeEntries = Schema.encodeSync(Schema.fromJsonString(Schema.Array(PageEntry)));
 
@@ -179,5 +185,47 @@ describe("CawApi", () => {
 
       expect(error.problem).toBe("Unreadable");
     }).pipe(Effect.provide(fakeApi(200, '[{"id":1}]', [])));
+  });
+
+  it.effect("lists a Page's comment threads", () => {
+    const requests: Array<string> = [];
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      expect(yield* api.threads(pageId)).toEqual([thread()]);
+      expect(requests).toEqual([`GET /api/pages/${pageId}/comments`]);
+    }).pipe(Effect.provide(fakeApi(200, encodeThreads([thread()]), requests)));
+  });
+
+  it.effect("starts a thread on a quote, and answers it", () => {
+    const requests: Array<string> = [];
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+      const answer = yield* api.startThread(pageId, { anchor, text: "Quiet enough?" });
+
+      expect(answer).toEqual(thread());
+      expect(requests).toEqual([
+        `POST /api/pages/${pageId}/comments {"anchor":{"quote":"${anchor.quote}","prefix":"${anchor.prefix}","suffix":"${anchor.suffix}"},"text":"Quiet enough?"}`,
+      ]);
+    }).pipe(Effect.provide(fakeApi(201, encodeThread(thread()), requests)));
+  });
+
+  it.effect("replies to, resolves and reopens a thread", () => {
+    const requests: Array<string> = [];
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+      yield* api.reply(threadId, { text: "Thanks 🐦" });
+      yield* api.resolveThread(threadId);
+      yield* api.reopenThread(threadId);
+
+      expect(requests).toEqual([
+        `POST /api/comments/${threadId}/replies {"text":"Thanks 🐦"}`,
+        `POST /api/comments/${threadId}/resolve`,
+        `POST /api/comments/${threadId}/reopen`,
+      ]);
+    }).pipe(Effect.provide(fakeApi(200, encodeThread(thread()), requests)));
   });
 });

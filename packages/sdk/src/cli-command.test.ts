@@ -32,8 +32,13 @@ const app = fromCommand(
   "A demo command",
 );
 
-const outside = { conversationId: Option.none(), cwd: "/tmp" };
-const inside = { conversationId: Option.some(ConversationId.make("c-1")), cwd: "/tmp" };
+const outside = { conversationId: Option.none(), agentId: Option.none(), cwd: "/tmp" };
+
+const inside = {
+  conversationId: Option.some(ConversationId.make("c-1")),
+  agentId: Option.none(),
+  cwd: "/tmp",
+};
 
 describe("fromCommand", () => {
   it("parses flags and arguments, and returns what the handler printed", async () => {

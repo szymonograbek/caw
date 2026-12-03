@@ -2,6 +2,7 @@ import type { AgentNotFound } from "@gloaming/caw-plugin-sdk/plugin";
 import { Effect, Schema, Stream } from "effect";
 import type { HttpBody, HttpServerError } from "effect/http";
 import { HttpServerResponse } from "effect/http";
+import type { ThreadNotFound } from "./workspace/page-comments.ts";
 import type { PageNotFound } from "./workspace/page-store.ts";
 
 export const failure = (status: number, message: string) =>
@@ -10,6 +11,7 @@ export const failure = (status: number, message: string) =>
 type HandlerError =
   | AgentNotFound
   | PageNotFound
+  | ThreadNotFound
   | Schema.SchemaError
   | HttpServerError.HttpServerError
   | HttpBody.HttpBodyError;
@@ -22,6 +24,8 @@ export const answer = <R>(
     Effect.catchTags({
       AgentNotFound: (error) => Effect.succeed(failure(404, `No agent ${error.agentId}`)),
       PageNotFound: (error) => Effect.succeed(failure(404, `No page ${error.pageId}`)),
+      ThreadNotFound: (error) =>
+        Effect.succeed(failure(404, `No comment thread ${error.threadId}`)),
       SchemaError: (error) => Effect.succeed(failure(400, error.message)),
       HttpServerError: () => Effect.succeed(failure(400, "Unreadable request body")),
       // Responses are encoded from values the API built itself.

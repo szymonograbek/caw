@@ -34,7 +34,12 @@ describe("RPC over the daemon socket", () => {
         return {
           status: yield* client.Status(),
           unknown: yield* Effect.exit(
-            client.RunCommand({ argv: ["nope"], conversationId: Option.none(), cwd: "/" }),
+            client.RunCommand({
+              argv: ["nope"],
+              conversationId: Option.none(),
+              agentId: Option.none(),
+              cwd: "/",
+            }),
           ),
         };
       }).pipe(Effect.provide(CawClient.layer(home.socket)));
@@ -61,7 +66,12 @@ describe("RPC over the daemon socket", () => {
 
         const pending = yield* Effect.forkChild(
           Effect.exit(
-            client.RunCommand({ argv: ["nope"], conversationId: Option.none(), cwd: "/" }),
+            client.RunCommand({
+              argv: ["nope"],
+              conversationId: Option.none(),
+              agentId: Option.none(),
+              cwd: "/",
+            }),
           ),
         );
 

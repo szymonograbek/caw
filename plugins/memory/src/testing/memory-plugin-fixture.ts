@@ -42,6 +42,8 @@ export const startPlugin = Effect.gen(function* () {
     agents: unused,
     agent: () => unused,
     createAgent: () => unused,
+    purpose: () => unused,
+    setPurpose: () => unused,
     bindConversation: () => unused,
     deliverTask: () => unused,
     runBackgroundTurn: () => unused,
@@ -121,6 +123,10 @@ export const exportMemories = (registered: Registered, args: ReadonlyArray<strin
     Effect.fromOption,
     Effect.orDie,
     Effect.flatMap((command) =>
-      command.run(["export", ...args], { conversationId: Option.none(), cwd: "/" }),
+      command.run(["export", ...args], {
+        conversationId: Option.none(),
+        agentId: Option.none(),
+        cwd: "/",
+      }),
     ),
   );

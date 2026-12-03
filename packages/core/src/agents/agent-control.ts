@@ -41,6 +41,15 @@ export class AgentControl extends Context.Service<
     readonly find: (id: AgentId) => Effect.Effect<Agent, AgentNotFound>;
     /** Adds the Agent and announces it, then writes its purpose, if any. */
     readonly create: (draft: AgentDraft) => Effect.Effect<Agent, HostFileError>;
+    /** The Workspace's `CLAUDE.md`; `None` when there is none. */
+    readonly purpose: (
+      id: AgentId,
+    ) => Effect.Effect<Option.Option<string>, AgentNotFound | HostFileError>;
+    /** Replaces the Workspace's `CLAUDE.md` in one rename, ending it with a newline. */
+    readonly setPurpose: (
+      id: AgentId,
+      purpose: string,
+    ) => Effect.Effect<void, AgentNotFound | HostFileError>;
     /**
      * Binds the top-level Conversation `root` and its threads to the Agent.
      * A Session's Workspace and Memory belong to the Agent it opened under, so
@@ -77,13 +86,15 @@ export class AgentControl extends Context.Service<
         return found.value;
       });
 
+      const purposeFile = (agent: AgentId) => NodePath.join(home.workspace(agent), "CLAUDE.md");
+
       /** The purpose is the Workspace's `CLAUDE.md`, replaced in one rename. */
       const writePurpose = Effect.fn("AgentControl.writePurpose")(function* (
         agent: AgentId,
         purpose: string,
       ) {
         const workspace = home.workspace(agent);
-        const file = NodePath.join(workspace, "CLAUDE.md");
+        const file = purposeFile(agent);
         const staged = `${file}.tmp`;
 
         yield* files.ensureDirectory(workspace);
@@ -107,6 +118,20 @@ export class AgentControl extends Context.Service<
         }
 
         return agent;
+      });
+
+      const purpose = Effect.fn("AgentControl.purpose")(function* (id: AgentId) {
+        yield* find(id);
+
+        return yield* files.readText(purposeFile(id));
+      });
+
+      const setPurpose = Effect.fn("AgentControl.setPurpose")(function* (
+        id: AgentId,
+        text: string,
+      ) {
+        yield* find(id);
+        yield* writePurpose(id, text);
       });
 
       const rebind = Effect.fn("AgentControl.rebind")(function* (
@@ -148,7 +173,7 @@ export class AgentControl extends Context.Service<
         return yield* places.resolveDirect(channel, externalId, agentId);
       });
 
-      return { find, create, rebind, bindDirect };
+      return { find, create, purpose, setPurpose, rebind, bindDirect };
     }),
   );
 }

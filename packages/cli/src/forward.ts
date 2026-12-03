@@ -7,8 +7,8 @@ import { Invocation } from "./invocation.ts";
 export const forward = (argv: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const daemon = yield* Daemon;
-    const { cwd, conversationId } = yield* Invocation;
-    const output = yield* daemon.run({ argv, conversationId, cwd });
+    const { cwd, conversationId, agentId } = yield* Invocation;
+    const output = yield* daemon.run({ argv, conversationId, agentId, cwd });
 
     if (output.length > 0) {
       yield* Console.log(output);

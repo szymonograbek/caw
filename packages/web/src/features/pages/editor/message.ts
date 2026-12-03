@@ -1,8 +1,10 @@
-import { Page, PageId, PageWork } from "@caw/plugin-web/page";
+import { Page, PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
+import { CommentAnchor, ThreadId } from "@caw/plugin-web/page-comment";
 import { Schema } from "effect";
 import { Command } from "foldkit";
 import { defineMessageUnion } from "foldkit/message";
 import { ApiProblem } from "../../../runtime/api-problem.ts";
+import { Message as CommentsMessage } from "../comments/message.ts";
 
 export const Message = defineMessageUnion({
   SucceededLoadPage: { page: Page },
@@ -20,6 +22,14 @@ export const Message = defineMessageUnion({
   /** Caw said the Page's content changed, by an Agent or by a save. */
   ChangedPage: {},
   ChangedWork: { work: PageWork },
+  ChangedPresence: { present: Schema.Array(PresentAgent) },
+  /** The person selected text in the Page and chose Comment. */
+  RequestedComment: { anchor: CommentAnchor },
+  /** The person clicked a thread's quote in the Page's text. */
+  ClickedHighlight: { threadId: ThreadId },
+  /** The editor found the threads' quotes again; those of `detached` are gone. */
+  PlacedHighlights: { detached: Schema.Array(ThreadId) },
+  GotCommentsMessage: { message: CommentsMessage },
 });
 
 export type Message = typeof Message.Type;

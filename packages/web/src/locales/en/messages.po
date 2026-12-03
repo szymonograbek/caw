@@ -3,13 +3,25 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Language: en\n"
 
+#: src/features/pages/editor/view.ts
+msgid "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
+msgstr "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
+
 #: src/features/dashboard/view.ts
 msgid "{count, plural, one {# part did not show} other {# parts did not show}}"
 msgstr "{count, plural, one {# part did not show} other {# parts did not show}}"
 
+#: src/features/pages/editor/view.ts
+msgid "{name} is on this page"
+msgstr "{name} is on this page"
+
 #: src/features/pages/work-label.ts
 msgid "{name} is reading"
 msgstr "{name} is reading"
+
+#: src/features/pages/comments/view.ts
+msgid "{name} is replying…"
+msgstr "{name} is replying…"
 
 #: src/features/chat/view.ts
 #: src/features/pages/work-label.ts
@@ -20,9 +32,17 @@ msgstr "{name} is working"
 msgid "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 msgstr "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 
+#: src/features/pages/editor/view.ts
+msgid "+{count}"
+msgstr "+{count}"
+
 #: src/features/pages/list/view.ts
 msgid "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
 msgstr "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
+
+#: src/features/pages/comments/view.ts
+msgid "Add a comment"
+msgstr "Add a comment"
 
 #: src/features/pages/editor/view.ts
 msgid "Add subpage"
@@ -35,6 +55,10 @@ msgstr "Agent"
 #: src/sidebar-view.ts
 msgid "Agents"
 msgstr "Agents"
+
+#: src/features/pages/editor/view.ts
+msgid "Agents on this page"
+msgstr "Agents on this page"
 
 #: src/features/new-agent/view.ts
 msgid "An agent has its own memory and keeps one continuous chat with you."
@@ -61,6 +85,7 @@ msgid "Build my dashboard: what my agents are working on, and the pages I am wri
 msgstr "Build my dashboard: what my agents are working on, and the pages I am writing."
 
 #: src/features/new-agent/view.ts
+#: src/features/pages/comments/view.ts
 #: src/features/pages/new-page/view.ts
 msgid "Cancel"
 msgstr "Cancel"
@@ -93,6 +118,27 @@ msgstr "Chat with {name}"
 #: src/sidebar-view.ts
 msgid "Collapse sidebar"
 msgstr "Collapse sidebar"
+
+#: src/features/pages/comments/view.ts
+#: src/features/pages/editor/view.ts
+msgid "Comment"
+msgstr "Comment"
+
+#: src/features/pages/comments/view.ts
+msgid "Comment on “{quote}”"
+msgstr "Comment on “{quote}”"
+
+#: src/features/pages/comments/view.ts
+msgid "Comment on the selected text"
+msgstr "Comment on the selected text"
+
+#: src/features/pages/comments/view.ts
+msgid "Comments"
+msgstr "Comments"
+
+#: src/features/pages/editor/view.ts
+msgid "Comments on this page"
+msgstr "Comments on this page"
 
 #: src/features/new-agent/view.ts
 msgid "Create agent"
@@ -211,6 +257,10 @@ msgstr "Navigation"
 msgid "New agent"
 msgstr "New agent"
 
+#: src/features/pages/comments/view.ts
+msgid "New comment"
+msgstr "New comment"
+
 #: src/features/pages/list/view.ts
 #: src/features/pages/new-page/view.ts
 msgid "New page"
@@ -267,6 +317,30 @@ msgstr "Purpose"
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
+#: src/features/pages/comments/view.ts
+msgid "Reopen"
+msgstr "Reopen"
+
+#: src/features/pages/comments/view.ts
+msgid "Reopening…"
+msgstr "Reopening…"
+
+#: src/features/pages/comments/view.ts
+msgid "Reply"
+msgstr "Reply"
+
+#: src/features/pages/comments/view.ts
+msgid "Resolve"
+msgstr "Resolve"
+
+#: src/features/pages/comments/view.ts
+msgid "Resolved ({count})"
+msgstr "Resolved ({count})"
+
+#: src/features/pages/comments/view.ts
+msgid "Resolving…"
+msgstr "Resolving…"
+
 #: src/features/pages/editor/view.ts
 msgid "Save again"
 msgstr "Save again"
@@ -279,9 +353,25 @@ msgstr "Saved"
 msgid "Saving…"
 msgstr "Saving…"
 
+#: src/features/pages/comments/view.ts
+msgid "Select text in the page and choose Comment to ask an agent about it."
+msgstr "Select text in the page and choose Comment to ask an agent about it."
+
 #: src/features/chat/view.ts
 msgid "Send"
 msgstr "Send"
+
+#: src/features/pages/comments/view.ts
+msgid "Send again"
+msgstr "Send again"
+
+#: src/features/pages/comments/view.ts
+msgid "Send reply"
+msgstr "Send reply"
+
+#: src/features/pages/comments/view.ts
+msgid "Sending…"
+msgstr "Sending…"
 
 #: src/features/chat/view.ts
 #: src/features/pages/editor/view.ts
@@ -299,9 +389,17 @@ msgstr "Stop"
 msgid "Subpages"
 msgstr "Subpages"
 
+#: src/features/pages/comments/view.ts
+msgid "That did not go through. {reason}"
+msgstr "That did not go through. {reason}"
+
 #: src/features/chat/view.ts
 msgid "That did not work. {reason}"
 msgstr "That did not work. {reason}"
+
+#: src/features/pages/comments/view.ts
+msgid "The comments did not load. {reason}"
+msgstr "The comments did not load. {reason}"
 
 #: src/features/dashboard/view.ts
 msgid "The dashboard did not come out right"
@@ -318,6 +416,10 @@ msgstr "The link may be old, or what it pointed to was removed."
 #: src/features/pages/list/view.ts
 msgid "The pages did not load"
 msgstr "The pages did not load"
+
+#: src/features/pages/comments/view.ts
+msgid "The text this comment was on is gone."
+msgstr "The text this comment was on is gone."
 
 #: src/runtime/api-problem.ts
 msgid "This agent does not exist."
@@ -349,6 +451,7 @@ msgstr "Tools used in this turn"
 
 #: src/features/chat/view.ts
 #: src/features/dashboard/view.ts
+#: src/features/pages/comments/view.ts
 #: src/features/pages/editor/view.ts
 #: src/features/pages/list/view.ts
 #: src/sidebar-view.ts
@@ -385,6 +488,7 @@ msgid "Write what you need. Mention an agent with @name, or leave it and {name} 
 msgstr "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
 
 #: src/features/chat/view.ts
+#: src/features/pages/comments/view.ts
 msgid "You"
 msgstr "You"
 
@@ -392,6 +496,14 @@ msgstr "You"
 msgid "Your changes are not saved yet. {reason}"
 msgstr "Your changes are not saved yet. {reason}"
 
+#: src/features/pages/comments/view.ts
+msgid "Your comment was not sent. {reason}"
+msgstr "Your comment was not sent. {reason}"
+
 #: src/features/chat/view.ts
 msgid "Your message was not sent. {reason}"
 msgstr "Your message was not sent. {reason}"
+
+#: src/features/pages/comments/view.ts
+msgid "Your reply was not sent. {reason}"
+msgstr "Your reply was not sent. {reason}"
