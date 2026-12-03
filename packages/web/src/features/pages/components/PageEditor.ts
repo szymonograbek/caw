@@ -104,8 +104,12 @@ const saveDelay = Duration.seconds(1);
 /** How long the pointer rests on a highlight before its thread peeks. */
 const hoverDelay = Duration.millis(200);
 
-/** How long a peek stays after the pointer leaves, so it can travel to the panel. */
-const peekGrace = Duration.millis(300);
+/**
+ * How long a peek stays after the pointer leaves, so it can travel to the panel. A diagonal
+ * path from a highlight to the top of the rail took about 300 ms in the browser, so 300 ms
+ * closed the peek under the pointer.
+ */
+const peekGrace = Duration.millis(500);
 
 const after = <A>(delay: Duration.Duration, message: A) =>
   Stream.fromEffect(Effect.sleep(delay).pipe(Effect.as(message)));

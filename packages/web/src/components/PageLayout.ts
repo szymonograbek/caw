@@ -70,7 +70,8 @@ const styles = stylex.create({
   },
   titleRow: {
     gap: space.md,
-    alignItems: "center",
+    // Top-aligned, so a notice that appears under an action grows the row without moving the title.
+    alignItems: "flex-start",
     display: "flex",
     flexWrap: "wrap",
     justifyContent: "space-between",
