@@ -2,7 +2,8 @@ import { Duration, Effect, Option, Stream } from "effect";
 import { Router, Subscription } from "effect/ui";
 import { HtmlSubscription } from "effect/ui/html";
 import { CommentPanel } from "../domain/commentPanel.ts";
-import { EditorPage, mustCreateBeforeLeaving } from "../domain/editorPage.ts";
+import { mustCreateBeforeLeaving } from "../domain/draftCreation.ts";
+import { EditorPage } from "../domain/editorPage.ts";
 import { waitingText } from "../domain/pageDraft.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 

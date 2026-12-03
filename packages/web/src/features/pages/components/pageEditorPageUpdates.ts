@@ -3,20 +3,18 @@ import { Option } from "effect";
 import { loadedValue, loadStateOf } from "#domain/loadState";
 import { i18nFor } from "../../../i18n/i18n.ts";
 import type { Locale } from "../../../i18n/locales.ts";
-import type { CreationStep, SavedStep } from "../domain/editorPage.ts";
+import type { CreationStep } from "../domain/draftCreation.ts";
 import {
   createdPage,
   createFailed,
-  EditorPage,
-  foundDraft,
   leftTitle,
   Leaving,
   requestedLeave,
   retriedCreate,
-  savedPageId,
-  stepSaved,
   typedDraft,
-} from "../domain/editorPage.ts";
+} from "../domain/draftCreation.ts";
+import type { SavedStep } from "../domain/editorPage.ts";
+import { EditorPage, foundDraft, savedPageId, stepSaved } from "../domain/editorPage.ts";
 import { untitled } from "../domain/newPage.ts";
 import { pausedTyping, retriedSave, saved, saveFailed, typed } from "../domain/pageDraft.ts";
 import { createPage, ReloadPage, savePage } from "./pageEditorCommands.ts";

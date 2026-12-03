@@ -4,22 +4,19 @@ import { Match, Option, Schema } from "effect";
 import { Router } from "effect/ui";
 import { ApiProblem } from "#domain/apiProblem";
 import { page as savedAs } from "../../../testing/fixtures.ts";
-import type { CreationStep, EditorPage as EditorPageType } from "./editorPage.ts";
+import type { CreationStep } from "./draftCreation.ts";
 import {
-  Creation,
-  EditorPage,
-  OpenedPage,
   createFailed,
   createdPage,
-  foundDraft,
   leftTitle,
   Leaving,
   mustCreateBeforeLeaving,
-  openedPage,
   requestedLeave,
   retriedCreate,
   typedDraft,
-} from "./editorPage.ts";
+} from "./draftCreation.ts";
+import type { EditorPage as EditorPageType } from "./editorPage.ts";
+import { Creation, EditorPage, OpenedPage, foundDraft, openedPage } from "./editorPage.ts";
 import { createOnUnload } from "./createOnUnload.ts";
 import { creationOf, draftTitle, emptyDraft, isBlankDraft } from "./newPage.ts";
 import { DraftSave, PageDraft } from "./pageDraft.ts";
