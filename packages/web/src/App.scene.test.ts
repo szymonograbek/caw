@@ -6,6 +6,10 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { ApiError } from "#domain/apiProblem";
 import { AppMessage, AppNoDeps } from "./App.ts";
+import {
+  NewAgentDialog,
+  NewAgentDialogEvents,
+} from "./features/agents/components/NewAgentDialog.ts";
 import { Chat } from "./features/chat/components/Chat.ts";
 import { ChatEvents } from "./features/chat/components/chatModel.ts";
 import { HomePage, HomePageEvents } from "./pages/HomePage.ts";
@@ -167,6 +171,19 @@ describe("an Agent's page", () => {
       const page = s.current.get(Locator.tag("main")).children?.[0];
 
       assert.strictEqual(page?.props?.["initialDraft"], "Build my dashboard");
+    }),
+  );
+});
+
+describe("the New agent dialog", () => {
+  it.effect("the crew bar's New agent opens it, and the Agent it creates opens", () =>
+    Effect.gen(function* () {
+      const s = yield* loadedOn(AppRoute.Pages());
+
+      s.click(HtmlLocator.role("button", { name: "New agent" }))
+        .childEmit(NewAgentDialog, "new-agent", NewAgentDialogEvents.CreatedAgent({ agent: atlas }))
+        .expectExact(Router.Push)
+        .resolve(Router.Push, "navigated");
     }),
   );
 });

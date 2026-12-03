@@ -11,7 +11,6 @@ msgstr "{count, plural, one {# part did not show} other {# parts did not show}}"
 msgid "{name} is reading"
 msgstr "{name} is reading"
 
-#: src/features/chat/components/ChatView.ts
 #: src/features/pages/components/workLabel.ts
 msgid "{name} is working"
 msgstr "{name} is working"
@@ -32,6 +31,10 @@ msgstr "A page is Markdown you and your agents write together. Start one, say wh
 msgid "Agent"
 msgstr "Agent"
 
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "An agent has its own memory and keeps one continuous chat with you."
+msgstr "An agent has its own memory and keeps one continuous chat with you."
+
 #: src/features/dashboard/components/Dashboard.ts
 msgid "Ask {name}"
 msgstr "Ask {name}"
@@ -44,13 +47,14 @@ msgstr "Ask {name} to build your dashboard"
 msgid "Ask {name} to fix it."
 msgstr "Ask {name} to fix it."
 
-#: src/features/chat/components/ChatView.ts
-msgid "Ask a question or hand me a task. I keep my memory between sessions."
-msgstr "Ask a question or hand me a task. I keep my memory between sessions."
-
 #: src/features/dashboard/components/Dashboard.ts
 msgid "Build my dashboard: what my agents are working on, and the pages I am writing."
 msgstr "Build my dashboard: what my agents are working on, and the pages I am writing."
+
+#: src/features/agents/components/NewAgentDialog.ts
+#: src/features/pages/components/NewPageDialog.ts
+msgid "Cancel"
+msgstr "Cancel"
 
 #: src/App.ts
 #: src/features/agents/components/CrewBar.ts
@@ -73,42 +77,66 @@ msgstr "Caw refused the request."
 msgid "Chat with {name}"
 msgstr "Chat with {name}"
 
-#: src/features/chat/components/ChatView.ts
-msgid "Close chat"
-msgstr "Close chat"
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "Create agent"
+msgstr "Create agent"
+
+#: src/features/pages/components/NewPageDialog.ts
+msgid "Create page"
+msgstr "Create page"
 
 #: src/pages/pages/PagesPage.ts
 msgid "Create your first page"
 msgstr "Create your first page"
 
-#: src/features/chat/components/ChatView.ts
+#: src/features/agents/components/NewAgentDialog.ts
+#: src/features/pages/components/NewPageDialog.ts
+msgid "Creating…"
+msgstr "Creating…"
+
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "Description"
+msgstr "Description"
+
+#: src/features/agents/components/NewAgentDialog.ts
+#: src/features/pages/components/NewPageDialog.ts
 msgid "Dismiss"
 msgstr "Dismiss"
+
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "e.g. Atlas"
+msgstr "e.g. Atlas"
+
+#: src/features/pages/components/NewPageDialog.ts
+msgid "e.g. Homelab PC research"
+msgstr "e.g. Homelab PC research"
+
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "e.g. Plans my week"
+msgstr "e.g. Plans my week"
+
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "e.g. Plans my week and keeps my notes in order"
+msgstr "e.g. Plans my week and keeps my notes in order"
 
 #: src/pages/NotFoundPage.ts
 msgid "Go home"
 msgstr "Go home"
-
-#: src/features/chat/components/ChatView.ts
-msgid "Hi, I'm {name}."
-msgstr "Hi, I'm {name}."
 
 #: src/features/agents/components/CrewBar.ts
 #: src/pages/HomePage.ts
 msgid "Home"
 msgstr "Home"
 
-#: src/features/chat/components/ChatView.ts
-msgid "How can I help?"
-msgstr "How can I help?"
+#: src/features/pages/components/NewPageDialog.ts
+msgid "Inside"
+msgstr "Inside"
 
+#: src/features/chat/components/ChatSheet.ts
+#: src/pages/agents/AgentPage.ts
 #: src/pages/pages/PagePage.ts
 msgid "Loading"
 msgstr "Loading"
-
-#: src/features/chat/components/ChatView.ts
-msgid "Loading messages"
-msgstr "Loading messages"
 
 #: src/pages/pages/PagesPage.ts
 msgid "Loading pages"
@@ -118,25 +146,31 @@ msgstr "Loading pages"
 msgid "Loading the dashboard"
 msgstr "Loading the dashboard"
 
-#: src/features/chat/components/ChatView.ts
-msgid "Message {name}"
-msgstr "Message {name}"
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "Name"
+msgstr "Name"
 
 #: src/features/agents/components/CrewBar.ts
+#: src/features/agents/components/NewAgentDialog.ts
 msgid "New agent"
 msgstr "New agent"
 
+#: src/features/pages/components/NewPageDialog.ts
 #: src/pages/pages/PagesPage.ts
 msgid "New page"
 msgstr "New page"
 
-#: src/features/chat/components/ChatView.ts
-msgid "New session"
-msgstr "New session"
+#: src/features/pages/components/NewPageDialog.ts
+msgid "Nothing, a top-level page"
+msgstr "Nothing, a top-level page"
 
-#: src/features/chat/components/ChatView.ts
-msgid "Open full chat"
-msgstr "Open full chat"
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
+msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
+
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
+msgstr "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
 
 #: src/pages/pages/PagePage.ts
 msgid "Page"
@@ -147,21 +181,9 @@ msgstr "Page"
 msgid "Pages"
 msgstr "Pages"
 
-#: src/features/chat/components/ChatView.ts
-msgid "Reconnecting…"
-msgstr "Reconnecting…"
-
-#: src/features/chat/components/ChatView.ts
-msgid "Send"
-msgstr "Send"
-
-#: src/features/chat/components/ChatView.ts
-msgid "Stop"
-msgstr "Stop"
-
-#: src/features/chat/components/ChatView.ts
-msgid "That did not work. {reason}"
-msgstr "That did not work. {reason}"
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "Purpose"
+msgstr "Purpose"
 
 #: src/features/dashboard/components/Dashboard.ts
 msgid "The dashboard did not come out right"
@@ -183,19 +205,14 @@ msgstr "The pages did not load"
 msgid "This agent does not exist."
 msgstr "This agent does not exist."
 
-#: src/features/chat/components/ChatView.ts
-msgid "This chat did not open"
-msgstr "This chat did not open"
-
 #: src/pages/NotFoundPage.ts
 msgid "This page does not exist"
 msgstr "This page does not exist"
 
-#: src/features/chat/components/ChatView.ts
-msgid "Tools used in this turn"
-msgstr "Tools used in this turn"
+#: src/features/pages/components/NewPageDialog.ts
+msgid "Title"
+msgstr "Title"
 
-#: src/features/chat/components/ChatView.ts
 #: src/features/dashboard/components/Dashboard.ts
 #: src/pages/pages/PagesPage.ts
 msgid "Try again"
@@ -213,9 +230,9 @@ msgstr "Workspace"
 msgid "Write down what you need"
 msgstr "Write down what you need"
 
-#: src/features/chat/components/ChatView.ts
-msgid "You"
-msgstr "You"
+#: src/features/pages/components/NewPageDialog.ts
+msgid "Write what you need on it. An agent picks it up when you pause."
+msgstr "Write what you need on it. An agent picks it up when you pause."
 
 #: src/features/agents/components/CrewBar.ts
 msgid "Your agents"
@@ -224,7 +241,3 @@ msgstr "Your agents"
 #: src/features/agents/components/CrewBar.ts
 msgid "Your agents did not load. {reason} Try again"
 msgstr "Your agents did not load. {reason} Try again"
-
-#: src/features/chat/components/ChatView.ts
-msgid "Your message was not sent. {reason}"
-msgstr "Your message was not sent. {reason}"
