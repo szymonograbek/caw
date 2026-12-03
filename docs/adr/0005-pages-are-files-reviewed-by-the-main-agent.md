@@ -7,5 +7,6 @@ One Agent is the Main Agent: the web plugin creates it the first time it is need
 ## Consequences
 
 - The Main Agent is a web plugin concept, not a core one. Another Channel that wants one reads it through the web plugin's Guide page.
+- Review runs only on the person's saves, and reads only their words: the server keeps their saves since the last review and replays them on the Page as it was before the first one, so Agents' writing in between never counts as new. The saves are kept in memory; a restart loses those not reviewed yet.
 - Review runs only on the person's saves. Agent edits change the file directly, so an Agent's own writing never triggers another review.
 - The Dashboard is OpenUI Lang in one file the Main Agent writes. The server parses it against Caw's component library, and `caw guide dashboard` prints the prompt that library generates, so the parser and the agent's instructions come from one definition.

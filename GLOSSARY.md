@@ -110,6 +110,22 @@ _Avoid_: Note, doc, Memory (a Memory is the agent's own)
 The check that runs once the person stops typing on a Page: a mentioned Agent gets the Page, otherwise the Main Agent decides whether the new text asks for work and assigns it.
 _Avoid_: Trigger, watcher, auto-run
 
+**Page's Agent**:
+The **Agent** that created a **Page** or was last given work on it; it answers the **Comments** nobody else is asked about.
+_Avoid_: Page owner, assignee
+
+**Comment thread**:
+A conversation the person starts on a passage of a **Page**, with replies from the person and **Agents**; it is open until someone resolves it.
+_Avoid_: Annotation, note, discussion
+
+**Comment**:
+One message in a **Comment thread**, written by the person or an **Agent**.
+_Avoid_: Reply (for the first one), remark
+
+**Presence**:
+Which **Agents** are on a **Page** right now: those taking a **Turn** about it, or whose tools are reading or writing it.
+_Avoid_: Viewers, activity, watchers
+
 ### Control
 
 **Guide**:

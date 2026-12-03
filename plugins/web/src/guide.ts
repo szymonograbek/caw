@@ -21,8 +21,11 @@ The workspace (\`caw guide pages\`, \`caw guide dashboard\`):
 - GET /dashboard is the Dashboard as a tree: {_tag: "Empty"}, {_tag: "Ready", dashboard, problems} or {_tag: "Invalid", problems}.
 - GET /pages lists Pages as [{id, title, parentId, work}], parents before their subpages. work is Idle, Reading (the Main Agent is reviewing it) or Working ({agentId, agentName}).
 - POST /pages {title, parentId} adds a Page and answers it with its content.
-- GET /pages/<id> reads one Page; PUT /pages/<id> {base, text} saves the person's edit, where base is the content the edit started from. When an Agent changed the Page since, the edit is applied on top of the Agent's text, and the answer is the merged Page. Each PUT restarts the Page's review timer.
-- GET /workspace/stream is a Server-Sent Events stream of ChangedPages, ChangedPage ({pageId}), ChangedWork ({pageId, work}), ChangedDashboard and ChangedAgents events.`,
+- GET /pages/<id> reads one Page, with present: the Agents on it now as [{agentId, agentName}], in arrival order; PUT /pages/<id> {base, text} saves the person's edit, where base is the content the edit started from. When an Agent changed the Page since, the edit is applied on top of the Agent's text, and the answer is the merged Page. Each PUT restarts the Page's review timer.
+- GET /pages/<id>/comments lists the Page's comment threads, oldest first: {id, pageId, anchor {quote, prefix, suffix}, comments [{id, author, text, at}], status (Open or Resolved {at}), work (Idle or Replying {agentId, agentName})}.
+- POST /pages/<id>/comments {anchor, text} opens a thread as the person (201); an Agent answers it in the background (\`caw guide pages\`).
+- POST /comments/<thread-id>/replies {text} replies as the person and reopens a resolved thread. POST /comments/<thread-id>/resolve and /reopen set its status.
+- GET /workspace/stream is a Server-Sent Events stream of ChangedPages, ChangedPage ({pageId}), ChangedWork ({pageId, work}), ChangedComments ({pageId}), ChangedPresence ({pageId, present}), ChangedDashboard and ChangedAgents events.`,
 };
 
 export const pagesGuide: GuidePage = {
