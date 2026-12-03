@@ -100,6 +100,18 @@ describe("web workspace", () => {
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
+  it.effect("never gives a Page the id the web app keeps for an unnamed Page", () =>
+    Effect.gen(function* () {
+      const { createPage, call } = yield* setup;
+
+      const page = yield* createPage("New");
+
+      expect(page).toMatchObject({ id: "new-2", title: "New" });
+      // `new` is not a Page id at all, like any other path that is not a slug.
+      expect((yield* call(HttpClientRequest.get("/pages/new"))).status).toBe(400);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
   it.effect("adds Pages and subpages from the CLI", () =>
     Effect.gen(function* () {
       const { listPages } = yield* setup;

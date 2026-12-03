@@ -2,12 +2,22 @@ import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Schema } from "effect";
 
 /**
- * A Page's slug: lowercase words joined by `-`, unique across every Page.
- * It is the file name (`<slug>.md`) and the page's address in the API and the UI.
+ * The one slug no Page has: `/pages/new` is the web app's address for a Page the person has
+ * not named yet, so a Page called `new` could never be opened there.
  */
-export const PageId = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(
-  Schema.brand("PageId"),
-);
+export const reservedPageId = "new";
+
+/**
+ * A Page's slug: lowercase words joined by `-`, unique across every Page, and never
+ * `reservedPageId`. It is the file name (`<slug>.md`) and the page's address in the API
+ * and the UI, so a file named `new.md` is not a Page.
+ */
+export const PageId = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  Schema.makeFilter((id: string) => id !== reservedPageId, {
+    expected: `a slug other than "${reservedPageId}"`,
+  }),
+).pipe(Schema.brand("PageId"));
 
 export type PageId = typeof PageId.Type;
 

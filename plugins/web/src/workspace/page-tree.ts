@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { PageId } from "./page.ts";
+import { PageId, reservedPageId } from "./page.ts";
 import { slugOf } from "./slug.ts";
 
 /*
@@ -76,12 +76,15 @@ export const pathFor = (id: PageId, parent: Option.Option<PageFile>): string =>
     },
   });
 
-/** An id for a new Page titled `title`: its slug, with `-2`, `-3`... when taken. */
+/**
+ * An id for a new Page titled `title`: its slug, with `-2`, `-3`... when taken or reserved,
+ * and `page` when the title has no letters or digits.
+ */
 export const freshId = (title: string, taken: ReadonlySet<string>): PageId => {
   const slug = slugOf(title) === "" ? "page" : slugOf(title);
   let candidate = slug;
 
-  for (let suffix = 2; taken.has(candidate); suffix += 1) {
+  for (let suffix = 2; taken.has(candidate) || candidate === reservedPageId; suffix += 1) {
     candidate = `${slug}-${suffix}`;
   }
 
