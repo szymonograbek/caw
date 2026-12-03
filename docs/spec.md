@@ -158,7 +158,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
   - registration of `tool`, `channel`, `harness`, `cliCommand`, `guidePage`, and `skillDir`;
   - `send(conversation, message)`;
   - `runBackgroundTurn(agentId, prompt)` (see Background Turns);
-  - `agents`, `agent(id)`, `createAgent({ name, purpose, description })` (as `caw agent add`) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
+  - `agents`, `agent(id)`, `createAgent({ name, purpose, description })` (as `caw agent add`), `purpose(agentId)` and `setPurpose(agentId, text)` (read and replace the Workspace's `CLAUDE.md`; `None` when it has none) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
   - `store`;
   - `dataDir`, the absolute directory for the plugin's own files, `~/.caw/data/<plugin name>/` (the plugin creates it);
   - an inter-plugin event bus.

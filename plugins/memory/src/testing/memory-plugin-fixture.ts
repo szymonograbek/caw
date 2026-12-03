@@ -42,6 +42,8 @@ export const startPlugin = Effect.gen(function* () {
     agents: unused,
     agent: () => unused,
     createAgent: () => unused,
+    purpose: () => unused,
+    setPurpose: () => unused,
     bindConversation: () => unused,
     deliverTask: () => unused,
     runBackgroundTurn: () => unused,

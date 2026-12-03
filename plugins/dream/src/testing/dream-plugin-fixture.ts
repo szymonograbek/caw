@@ -124,6 +124,8 @@ export const startPlugin = (settings: typeof DreamSettings.Encoded = {}) =>
       agents: Effect.succeed(agents),
       agent: () => unused,
       createAgent: () => unused,
+      purpose: () => unused,
+      setPurpose: () => unused,
       bindConversation: () => unused,
       send: () => unused,
       deliverTask: () => unused,

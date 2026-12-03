@@ -70,6 +70,8 @@ const startPlugin = (core: Core) =>
       agents: unused,
       agent: () => unused,
       createAgent: () => unused,
+      purpose: () => unused,
+      setPurpose: () => unused,
       bindConversation: () => unused,
       send: () => unused,
       deliverTask: (conversationId, prompt) =>
