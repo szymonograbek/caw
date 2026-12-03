@@ -6,7 +6,7 @@ import { CatchUp, PostMessage, RunSessionCommand, ScrollToNewest } from "./comma
 import { Message, OutMessage } from "./message.ts";
 import type { Conversation, Model } from "./model.ts";
 import { Connection, Outbox, Page, SessionRequest, Turn } from "./model.ts";
-import { update } from "./update.ts";
+import { prefillDraft, update } from "./update.ts";
 
 const openConversation = (chat: Model): Conversation =>
   Page.match(chat.page, {
@@ -171,12 +171,12 @@ describe("session commands", () => {
     );
   });
 
-  test("the menu asks the parent for the navigation", () => {
+  test("closing asks the parent to close the chat", () => {
     story(
       update,
       given(openChat({})),
-      message(Message.ClickedMenu()),
-      expectOutMessage(OutMessage.RequestedNavigation()),
+      message(Message.ClickedClose()),
+      expectOutMessage(OutMessage.RequestedClose()),
     );
   });
 });
@@ -185,7 +185,7 @@ describe("opening", () => {
   test("opening a chat shows no placeholder until the history has taken a while", () => {
     story(
       update,
-      given({ agentId, page: Page.Opening() }),
+      given({ agentId, initialDraft: "", page: Page.Opening() }),
       model((chat) => expect(chat.page).toEqual(Page.Opening())),
       message(Message.ElapsedLoadingGrace()),
       model((chat) => expect(chat.page).toEqual(Page.Loading())),
@@ -195,11 +195,24 @@ describe("opening", () => {
   test("history that arrives within the grace opens the chat with no placeholder in between", () => {
     story(
       update,
-      given({ agentId, page: Page.Opening() }),
+      given({ agentId, initialDraft: "", page: Page.Opening() }),
       message(Message.SucceededLoadHistory({ messages: [chatMessage(1, "person", "Hello")] })),
       Command.resolve(ScrollToNewest, Message.CompletedScrollToNewest()),
       message(Message.ElapsedLoadingGrace()),
       model((chat) => expect(seqs(chat)).toEqual([1])),
+    );
+  });
+
+  test("text handed to a chat before its history arrived starts in the composer", () => {
+    story(
+      update,
+      given(
+        prefillDraft("Build my dashboard")({ agentId, initialDraft: "", page: Page.Opening() })
+          .model,
+      ),
+      message(Message.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, Message.CompletedScrollToNewest()),
+      model((chat) => expect(openConversation(chat).draft).toBe("Build my dashboard")),
     );
   });
 });

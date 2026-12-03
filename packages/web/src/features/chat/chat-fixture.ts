@@ -30,5 +30,6 @@ const conversation: Conversation = {
 /** An open chat with one message from the person, changed by `overrides`. */
 export const openChat = (overrides: Partial<Conversation>): Model => ({
   agentId,
+  initialDraft: "",
   page: Page.Open({ conversation: { ...conversation, ...overrides } }),
 });

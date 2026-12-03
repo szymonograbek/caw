@@ -5,6 +5,7 @@ import { Dialog } from "@foldkit/ui";
 import { click, Command, expect, given, Mount, role, scene, text } from "foldkit/scene";
 import { fromString } from "foldkit/url";
 import { describe, expect as expectValue, test } from "vitest";
+import { LoadHistory, ScrollToNewest, WaitForLoadingGrace } from "./features/chat/command.ts";
 import { Message as ChatMessage } from "./features/chat/message.ts";
 import { Message } from "./message.ts";
 import type { Model } from "./model.ts";
@@ -27,7 +28,7 @@ const atlas = {
 };
 
 const longName =
-  "An agent whose name keeps going far past what any sidebar could ever hold on one line";
+  "An agent whose name keeps going far past what any crew bar could ever hold on one line";
 
 const scout = {
   id: AgentId.make("5c1a2b3d-0000-4000-8000-000000000002"),
@@ -51,46 +52,46 @@ const loadedOn = (path: string): Model => ({
   mainAgent: MainAgent.Loaded({ agent: caw }),
 });
 
-describe("the sidebar", () => {
-  test("it links Home and Pages, then the other Agents, and marks where the person is", () => {
+describe("the crew bar", () => {
+  test("it links Home and Pages, marks where the person is, then shows the crew", () => {
     scene(
       { update, view },
       given(loadedOn("/pages")),
       expect(role("link", { name: "Home" })).toHaveAttr("href", "/"),
-      expect(role("link", { name: "Pages" })).toHaveAttr("aria-current", "page"),
-      expect(role("link", { name: "Atlas" })).toHaveAttr("href", `/agents/${atlas.id}`),
-      expect(role("link", { name: longName })).toHaveAttr("href", `/agents/${scout.id}`),
       expect(role("link", { name: "Caw" })).toHaveAttr("href", "/"),
+      expect(role("link", { name: "Pages" })).toHaveAttr("aria-current", "page"),
+      expect(role("button", { name: "Atlas" })).toHaveAttr("aria-pressed", "false"),
+      expect(role("button", { name: longName })).toHaveAttr("title", longName),
       expect(role("button", { name: "New agent" })).toExist(),
     );
   });
 
-  test("as a rail, every item keeps its name and the current one stays marked", () => {
-    scene(
-      { update, view },
-      given(loadedOn(`/agents/${atlas.id}`)),
-      click(role("button", { name: "Collapse sidebar" })),
-      expect(role("button", { name: "Expand sidebar" })).toExist(),
-      expect(role("link", { name: "Home" })).toHaveAttr("title", "Home"),
-      expect(role("link", { name: "Pages" })).toHaveAttr("title", "Pages"),
-      expect(role("link", { name: "Atlas" })).toHaveAttr("aria-current", "page"),
-      expect(role("link", { name: longName })).toHaveAttr("title", longName),
-      expect(role("button", { name: "New agent" })).toHaveAttr("title", "New agent"),
-      click(role("button", { name: "Expand sidebar" })),
-      expect(role("button", { name: "Collapse sidebar" })).toExist(),
-    );
-  });
-
-  test("an Agent's description shows under its name in the link's tooltip, in both layouts", () => {
-    const tooltip = "Planner\nPlans my week and keeps my notes in order";
-
+  test("an Agent's description shows under its name in its crow's tooltip", () => {
     scene(
       { update, view },
       given(loadedOn("/pages")),
-      expect(role("link", { name: "Planner" })).toHaveAttr("title", tooltip),
-      expect(role("link", { name: "Atlas" })).toHaveAttr("title", "Atlas"),
-      click(role("button", { name: "Collapse sidebar" })),
-      expect(role("link", { name: "Planner" })).toHaveAttr("title", tooltip),
+      expect(role("button", { name: "Planner" })).toHaveAttr(
+        "title",
+        "Planner\nPlans my week and keeps my notes in order",
+      ),
+      expect(role("button", { name: "Atlas" })).toHaveAttr("title", "Atlas"),
+    );
+  });
+
+  test("a crow opens that Agent's chat beside the page, and closing it puts the page back alone", () => {
+    scene(
+      { update, view },
+      given(loadedOn("/pages")),
+      click(role("button", { name: "Atlas" })),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      expect(role("complementary", { name: "Chat with Atlas" })).toExist(),
+      expect(role("button", { name: "Atlas" })).toHaveAttr("aria-pressed", "true"),
+      expect(role("link", { name: "Open full chat" })).toHaveAttr("href", `/agents/${atlas.id}`),
+      expect(role("heading", { name: "Pages" })).toExist(),
+      click(role("button", { name: "Close chat" })),
+      expect(role("complementary", { name: "Chat with Atlas" })).not.toExist(),
     );
   });
 
@@ -108,9 +109,20 @@ describe("the sidebar", () => {
 });
 
 describe("Home", () => {
+  test("Home shows the Dashboard alone, with no chat beside it", () => {
+    scene(
+      { update, view },
+      given(loadedOn("/")),
+      expect(role("heading", { name: "Home", level: 1 })).toExist(),
+      expect(role("complementary")).not.toExist(),
+    );
+  });
+
   test("the Main Agent's chat carries its name even when the Agent list predates it", () => {
     const home = init(
-      Option.getOrElse(fromString("http://localhost/"), () => expectValue.fail("/")),
+      Option.getOrElse(fromString(`http://localhost/agents/${caw.id}`), () =>
+        expectValue.fail(caw.id),
+      ),
     ).model;
 
     // `GET /main` creates the Main Agent, so a list loaded at the same time does not hold it.

@@ -18,7 +18,6 @@ export const Message = defineMessageUnion({
   FailedSavePage: { pageId: PageId, problem: ApiProblem },
   ClickedRetrySave: {},
   ClickedAddSubpage: {},
-  ClickedMenu: {},
   /** Caw said the Page's content changed, by an Agent or by a save. */
   ChangedPage: {},
   ChangedWork: { work: PageWork },
@@ -37,7 +36,6 @@ export type Message = typeof Message.Type;
 /** Asks the parent for what it owns: the New page dialog, and the navigation. */
 export const OutMessage = defineMessageUnion({
   RequestedSubpage: { parentId: PageId },
-  RequestedNavigation: {},
 });
 
 export type OutMessage = typeof OutMessage.Type;

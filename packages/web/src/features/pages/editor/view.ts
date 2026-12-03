@@ -13,7 +13,7 @@ import { problemCopy } from "../../../runtime/api-problem.ts";
 import { avatarStack } from "../../../ui/avatar.ts";
 import { boardSection } from "../../../ui/board.ts";
 import { breadcrumb } from "../../../ui/breadcrumb.ts";
-import { button, iconButton } from "../../../ui/button.ts";
+import { button } from "../../../ui/button.ts";
 import type { CrowGround } from "../../../ui/crow.ts";
 import { crow } from "../../../ui/crow.ts";
 import { hero } from "../../../ui/hero.ts";
@@ -39,7 +39,6 @@ import { Draft, draftText, PageState } from "./model.ts";
 
 const copy = {
   untitled: msg`Page`,
-  menu: msg`Show navigation`,
   loading: msg`Loading the page`,
   loadFailed: msg`This page did not open`,
   notFound: msg`This page does not exist. It may have been moved or removed.`,
@@ -127,16 +126,6 @@ const header = (
 ) =>
   topBar(
     {
-      narrowAction: iconButton(
-        {
-          label: context.i18n._(copy.menu),
-          icon: "menu",
-          onClick: Message.ClickedMenu(),
-          isDisabled: false,
-          variant: "Ghost",
-        },
-        h,
-      ),
       title,
       maybeStatus: Option.none(),
       actions: [presenceView(present, context, h), ...Option.toArray(maybeStatus)],

@@ -25,15 +25,15 @@ export const Message = defineMessageUnion({
   SucceededSessionCommand: { text: Schema.String },
   FailedSessionCommand: { problem: ApiProblem },
   ClickedDismissNotice: {},
-  ClickedMenu: {},
+  ClickedClose: {},
   CompletedScrollToNewest: {},
 });
 
 export type Message = typeof Message.Type;
 
-/** The chat asks its parent to show the navigation, which it does not own. */
+/** The chat asks its parent to close it, when it shows as a sheet over another page. */
 export const OutMessage = defineMessageUnion({
-  RequestedNavigation: {},
+  RequestedClose: {},
 });
 
 export type OutMessage = typeof OutMessage.Type;

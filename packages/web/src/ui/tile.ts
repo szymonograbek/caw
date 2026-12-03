@@ -6,18 +6,12 @@ import { icon } from "./icon.ts";
 import { color, font, radius, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
+  // Blocks sit on the page itself: space and type set them apart, not boxes.
   tile: {
-    padding: space.lg,
-    borderColor: color.border,
-    borderRadius: radius.lg,
-    borderStyle: "solid",
-    borderWidth: size.hairline,
-    gap: space.xs,
-    backgroundColor: color.surface,
+    gap: space.xxs,
     boxSizing: "border-box",
     display: "flex",
     flexDirection: "column",
-    minHeight: size.tileMinHeight,
     minWidth: space.none,
   },
   label: {
@@ -30,16 +24,16 @@ const styles = stylex.create({
   value: {
     margin: space.none,
     color: color.text,
-    fontSize: font.sizeXl,
+    fontSize: font.sizeXxl,
     fontVariantNumeric: "tabular-nums",
-    fontWeight: font.weightSemibold,
+    fontWeight: font.weightBold,
     lineHeight: font.lineTight,
     overflowWrap: "anywhere",
   },
   hint: {
     margin: space.none,
     color: color.faint,
-    fontSize: font.sizeXs,
+    fontSize: font.sizeSm,
     lineHeight: font.lineTight,
     overflowWrap: "anywhere",
   },
@@ -48,26 +42,35 @@ const styles = stylex.create({
     gap: space.xs,
     display: "flex",
     flexDirection: "column",
-    fontSize: font.sizeSm,
+    fontSize: font.sizeMd,
     lineHeight: font.lineBody,
     overflowWrap: "anywhere",
     paddingInlineStart: space.lg,
   },
+  // The row reaches past the column by its padding, so its words line up with the text around it.
   link: {
-    gap: space.sm,
+    borderRadius: radius.md,
+    gap: space.md,
+    marginInline: `calc(-1 * ${space.lg})`,
+    paddingBlock: space.md,
+    paddingInline: space.lg,
     textDecoration: "none",
     alignItems: "center",
-    backgroundColor: { default: color.surface, ":hover": color.hover },
+    backgroundColor: { default: color.transparent, ":hover": color.hover },
     color: color.text,
     flexDirection: "row",
     fontSize: font.sizeMd,
-    fontWeight: font.weightMedium,
+    fontWeight: font.weightSemibold,
     outlineColor: { default: null, ":focus-visible": color.focus },
     outlineStyle: { default: null, ":focus-visible": "solid" },
     outlineWidth: { default: null, ":focus-visible": size.focusRing },
   },
   linkLabel: {
     overflowWrap: "anywhere",
+  },
+  linkIcon: {
+    color: color.muted,
+    display: "flex",
   },
 });
 
@@ -104,16 +107,19 @@ export const listTile = <Message>(
     ],
   );
 
-/** A tile that opens another page of the app. */
+/** A row that opens another page of the app. */
 export const linkTile = <Message>(
   config: Readonly<{ label: string; href: string }>,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.a(
     [h.Href(config.href), h.Class(className(styles.tile, styles.link))],
-    [icon("page", "Regular", h), h.span([h.Class(className(styles.linkLabel))], [config.label])],
+    [
+      h.span([h.Class(className(styles.linkIcon))], [icon("page", "Regular", h)]),
+      h.span([h.Class(className(styles.linkLabel))], [config.label]),
+    ],
   );
 
-/** A tile around free content, such as Markdown prose. */
+/** Free content, such as Markdown prose, as a block of its own. */
 export const contentTile = <Message>(content: Html, h: HtmlBuilder<Message>): Html =>
   h.div([h.Class(className(styles.tile))], [content]);

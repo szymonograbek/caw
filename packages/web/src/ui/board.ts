@@ -1,11 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { className } from "./class-name.ts";
-import { color, font, size, space } from "./tokens.stylex.ts";
+import { color, font, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   column: {
-    gap: space.xl,
+    gap: space.xxl,
     display: "flex",
     flexDirection: "column",
     minWidth: space.none,
@@ -25,10 +25,18 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   row: {
-    gap: space.md,
-    display: "grid",
-    gridTemplateColumns: `repeat(auto-fit, minmax(min(${size.tileMin}, 100%), 1fr))`,
+    columnGap: space.xxxl,
+    display: "flex",
+    flexWrap: "wrap",
+    rowGap: space.lg,
     minWidth: space.none,
+  },
+  lead: {
+    gap: space.lg,
+  },
+  leadHeading: {
+    color: color.text,
+    fontSize: font.sizeLg,
   },
 });
 
@@ -38,16 +46,29 @@ export const boardColumn = <Message>(
   h: HtmlBuilder<Message>,
 ): Html => h.div([h.Class(className(styles.column))], children);
 
-/** A titled group of blocks. */
+/**
+ * A titled group of blocks. `Quiet` titles a group beside the main content,
+ * such as comments; `Lead` titles one of a page's own sections.
+ */
 export const boardSection = <Message>(
-  config: Readonly<{ title: string; children: ReadonlyArray<Html> }>,
+  config: Readonly<{
+    title: string;
+    children: ReadonlyArray<Html>;
+    emphasis?: "Quiet" | "Lead";
+  }>,
   h: HtmlBuilder<Message>,
-): Html =>
-  h.section(
-    [h.Class(className(styles.section))],
-    [h.h2([h.Class(className(styles.heading))], [config.title]), ...config.children],
-  );
+): Html => {
+  const isLead = config.emphasis === "Lead";
 
-/** Blocks side by side in equal columns, wrapping when the space gets narrow. */
+  return h.section(
+    [h.Class(className(styles.section, isLead && styles.lead))],
+    [
+      h.h2([h.Class(className(styles.heading, isLead && styles.leadHeading))], [config.title]),
+      ...config.children,
+    ],
+  );
+};
+
+/** Blocks side by side, wrapping when the space gets narrow. */
 export const boardRow = <Message>(children: ReadonlyArray<Html>, h: HtmlBuilder<Message>): Html =>
   h.div([h.Class(className(styles.row))], children);

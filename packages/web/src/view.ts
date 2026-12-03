@@ -25,25 +25,22 @@ import * as PageListView from "./features/pages/list/view.ts";
 import * as NewPageView from "./features/pages/new-page/view.ts";
 import { homeView } from "./home-view.ts";
 import { i18nFor } from "./i18n/i18n.ts";
-import { AppRoute, homeRouter, routeLocale } from "./route.ts";
-import { problemCopy } from "./runtime/api-problem.ts";
-import { appShell } from "./ui/app-shell.ts";
-import { button, iconButton } from "./ui/button.ts";
+import { agentRouter, AppRoute, homeRouter, routeLocale } from "./route.ts";
+import { translateWith } from "./i18n/translate.ts";
+import { appFrame } from "./ui/app-frame.ts";
 import { centeredPage } from "./ui/chat-layout.ts";
 import { crow } from "./ui/crow.ts";
 import type { CrowGround } from "./ui/crow.ts";
 import { hero } from "./ui/hero.ts";
 import { skeleton } from "./ui/skeleton.ts";
-import { topBar } from "./ui/top-bar.ts";
 import { Message } from "./message.ts";
 import type { Model } from "./model.ts";
-import { agentsOf, MainAgent, mainAgentOf } from "./model.ts";
-import { sidebarView } from "./sidebar-view.ts";
+import { agentsOf, mainAgentOf } from "./model.ts";
+import { takesSheet } from "./chat-update.ts";
+import { crewBarView } from "./crew-bar-view.ts";
 
 const copy = {
   appName: msg`Caw`,
-  navigation: msg`Navigation`,
-  menu: msg`Show navigation`,
   agentFallback: msg`Agent`,
   pages: msg`Pages`,
   page: msg`Page`,
@@ -53,6 +50,7 @@ const copy = {
   notFound: msg`This page does not exist`,
   notFoundHint: msg`The link may be old, or what it pointed to was removed.`,
   goHome: msg`Go home`,
+  chatWith: msg({ message: "Chat with {name}" }),
 };
 
 /** The Main Agent counts too: `GET /main` may create it after the Agent list loaded. */
@@ -78,34 +76,13 @@ const mainAgentName = (model: Model, i18n: I18n) =>
 const crowGround = (model: Model, agentId: AgentId): CrowGround =>
   agentCrowGround(agentsOf(model), agentId);
 
-const pageHeader = (title: string, i18n: I18n, h: HtmlBuilder<Message>) =>
-  topBar(
-    {
-      narrowAction: iconButton(
-        {
-          label: i18n._(copy.menu),
-          icon: "menu",
-          onClick: Message.ClickedMenu(),
-          isDisabled: false,
-          variant: "Ghost",
-        },
-        h,
-      ),
-      title,
-      maybeStatus: Option.none(),
-      actions: [],
-    },
-    h,
-  );
-
 const heroPage = (
   config: Readonly<{ title: string; subtitle: string; content: ReadonlyArray<Html> }>,
-  i18n: I18n,
   h: HtmlBuilder<Message>,
 ) =>
   centeredPage(
     {
-      header: pageHeader(i18n._(copy.appName), i18n, h),
+      maybeHeader: Option.none(),
       content: hero(
         { ...config, art: crow({ ground: "Crimson", size: "Large", isCalling: false }, h) },
         h,
@@ -117,7 +94,7 @@ const heroPage = (
 const loadingPage = (i18n: I18n, h: HtmlBuilder<Message>) =>
   centeredPage(
     {
-      header: pageHeader(i18n._(copy.appName), i18n, h),
+      maybeHeader: Option.none(),
       content: skeleton({ label: i18n._(copy.loading), rows: 2 }, h),
     },
     h,
@@ -132,16 +109,22 @@ const notFoundView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
         h.a([h.Href(homeRouter({ locale: routeLocale(model.route) }))], [i18n._(copy.goHome)]),
       ],
     },
-    i18n,
     h,
   );
 
-const chatSlot = (model: Model, chat: ChatModel, i18n: I18n, h: HtmlBuilder<Message>) =>
+const chatSlot = (
+  model: Model,
+  chat: ChatModel,
+  placement: ChatView.Placement,
+  i18n: I18n,
+  h: HtmlBuilder<Message>,
+) =>
   h.submodel({
     slotId: `chat-${chat.agentId}`,
     model: chat,
     view: ChatView.view,
     viewInputs: {
+      placement,
       locale: routeLocale(model.route),
       agentName: agentName(model, chat.agentId, i18n),
       maybeAgentDescription: Option.flatMap(
@@ -157,48 +140,37 @@ const chatSlot = (model: Model, chat: ChatModel, i18n: I18n, h: HtmlBuilder<Mess
  * The open chat, or, while it is still opening, the chat before it. Anything
  * done on the leaving chat in that moment reaches the opening one, which ignores it.
  */
+const shownChat = (model: Model, chat: ChatModel) =>
+  ChatPage.guards.Opening(chat.page) ? Option.getOrElse(model.maybeLeavingChat, () => chat) : chat;
+
 const chatView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
   Option.match(model.maybeChat, {
     onNone: () => loadingPage(i18n, h),
-    onSome: (chat) =>
-      ChatPage.guards.Opening(chat.page)
-        ? chatSlot(
-            model,
-            Option.getOrElse(model.maybeLeavingChat, () => chat),
-            i18n,
-            h,
-          )
-        : chatSlot(model, chat, i18n, h),
+    onSome: (chat) => chatSlot(model, shownChat(model, chat), ChatView.Placement.Full(), i18n, h),
   });
 
-/** The Main Agent's chat on Home, once Caw has named the Main Agent. */
-const mainChatView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
-  MainAgent.match(model.mainAgent, {
-    Loading: () => loadingPage(i18n, h),
-    Failed: ({ problem }) =>
-      heroPage(
-        {
-          title: i18n._(copy.unreachable),
-          subtitle: i18n._(problemCopy[problem]),
-          content: [
-            button(
-              {
-                label: i18n._(copy.retry),
-                variant: "Secondary",
-                onClick: Message.ClickedRetryAgents(),
-                isDisabled: false,
-                maybeIcon: Option.some("retry"),
-                isWide: false,
-              },
-              h,
-            ),
-          ],
-        },
-        i18n,
-        h,
-      ),
-    Loaded: () => chatView(model, i18n, h),
-  });
+/** The chat sheet beside the page, while it is open with an Agent on a page that takes one. */
+const sheetView = (model: Model, i18n: I18n, h: HtmlBuilder<Message>) =>
+  !takesSheet(model.route)
+    ? Option.none()
+    : Option.map(model.maybeChat, (chat) => {
+        const shown = shownChat(model, chat);
+
+        return {
+          label: translateWith(i18n, copy.chatWith, {
+            name: agentName(model, shown.agentId, i18n),
+          }),
+          content: chatSlot(
+            model,
+            shown,
+            ChatView.Placement.Sheet({
+              fullHref: agentRouter({ locale: routeLocale(model.route), agentId: shown.agentId }),
+            }),
+            i18n,
+            h,
+          ),
+        };
+      });
 
 /** The crow of whoever works on a Page: the named Agent, or the Main Agent while it reads. */
 const workGround = (model: Model, page: EditorModel): CrowGround =>
@@ -287,12 +259,7 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Document => {
   const i18n = i18nFor(locale);
 
   const main = AppRoute.match(model.route, {
-    Home: () =>
-      homeView(
-        model,
-        { i18n, mainAgentName: mainAgentName(model, i18n), chat: mainChatView(model, i18n, h) },
-        h,
-      ),
+    Home: () => homeView(model, { i18n, mainAgentName: mainAgentName(model, i18n) }, h),
     Pages: () =>
       h.submodel({
         slotId: "pages",
@@ -312,15 +279,8 @@ export const view = (model: Model, h: HtmlBuilder<Message>): Document => {
     body: h.div(
       [],
       [
-        appShell(
-          {
-            sidebarLabel: i18n._(copy.navigation),
-            sidebar: sidebarView(model, i18n, h),
-            sidebarVisibility: model.sidebar,
-            sidebarLayout: model.sidebarLayout,
-            onDismissSidebar: Message.ClickedDismissSidebar(),
-            main,
-          },
+        appFrame(
+          { nav: crewBarView(model, i18n, h), main, maybeSheet: sheetView(model, i18n, h) },
           h,
         ),
         h.submodel({

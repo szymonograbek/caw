@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 import { defineTaggedUnion } from "foldkit/schema";
 import { AgentSummary } from "@caw/plugin-web/web-agent";
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import * as Chat from "./features/chat/model.ts";
 import * as Dashboard from "./features/dashboard/model.ts";
 import * as NewAgent from "./features/new-agent/model.ts";
@@ -10,7 +11,7 @@ import * as NewPage from "./features/pages/new-page/model.ts";
 import { AppRoute } from "./route.ts";
 import { ApiProblem } from "./runtime/api-problem.ts";
 
-/** The Agents the sidebar lists, oldest first as Caw returns them. */
+/** The Agents in the crew bar, oldest first as Caw returns them. */
 export const AgentList = defineTaggedUnion({
   Loading: {},
   Failed: { problem: ApiProblem },
@@ -40,24 +41,29 @@ export const WorkspaceFeed = defineTaggedUnion({
 
 export type WorkspaceFeed = typeof WorkspaceFeed.Type;
 
-/** Whether the sidebar shows on a narrow screen; on a wide one it always shows. */
-const Sidebar = Schema.Literals(["Collapsed", "Expanded"]);
+/**
+ * The chat with one Agent that opens over whatever page is on screen, beside
+ * it on a wide screen, so the person can talk to a co-worker without leaving
+ * a Page. An Agent's own page is a chat already, so it never has one.
+ */
+export const ChatSheet = defineTaggedUnion({
+  Closed: {},
+  Open: { agentId: AgentId },
+});
 
-/** How a wide screen shows the sidebar: in full, or as a rail of icons and crows. */
-const SidebarLayout = Schema.Literals(["Full", "Rail"]);
+export type ChatSheet = typeof ChatSheet.Type;
 
 export const Model = Schema.Struct({
   route: AppRoute,
   agentList: AgentList,
   mainAgent: MainAgent,
-  sidebar: Sidebar,
-  sidebarLayout: SidebarLayout,
+  chatSheet: ChatSheet,
   workspaceFeed: WorkspaceFeed,
   dashboard: Dashboard.Model,
   pageList: PageListFeature.Model,
   newAgent: NewAgent.Model,
   newPage: NewPage.Model,
-  /** The open chat: the route's Agent, or on Home the Main Agent's. */
+  /** The open chat: the route's Agent, or the Agent the chat sheet is open with. */
   maybeChat: Schema.Option(Chat.Model),
   /**
    * The chat that stays on screen while the next one is `Opening`, so switching
@@ -84,4 +90,11 @@ export const agentsOf = (model: Model): ReadonlyArray<AgentSummary> =>
     Loading: () => [],
     Failed: () => [],
     Loaded: ({ agents }) => agents,
+  });
+
+/** The Agent the chat sheet is open with. */
+export const sheetAgentOf = (model: Model): Option.Option<AgentId> =>
+  ChatSheet.match(model.chatSheet, {
+    Closed: () => Option.none(),
+    Open: ({ agentId }) => Option.some(agentId),
   });

@@ -80,7 +80,10 @@ export const Page = defineTaggedUnion({
 
 export type Page = typeof Page.Type;
 
-/** One Agent's web chat. */
-export const Model = Schema.Struct({ agentId: AgentId, page: Page });
+/**
+ * One Agent's web chat. `initialDraft` is text handed to the chat before its
+ * history arrived; the composer starts with it.
+ */
+export const Model = Schema.Struct({ agentId: AgentId, initialDraft: Schema.String, page: Page });
 
 export type Model = typeof Model.Type;

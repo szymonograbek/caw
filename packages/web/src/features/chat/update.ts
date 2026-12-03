@@ -25,14 +25,17 @@ type ConversationReturn = Update.Return<Conversation, Message, CawApi>;
  * Opens an Agent's chat: its history loads first, then the live stream starts.
  * A placeholder shows only if the history outlasts the grace.
  */
-export const init = (agentId: AgentId): Update.Return<Model, Message, CawApi> => ({
-  model: { agentId, page: Page.Opening() },
+export const init = (
+  agentId: AgentId,
+  initialDraft = "",
+): Update.Return<Model, Message, CawApi> => ({
+  model: { agentId, initialDraft, page: Page.Opening() },
   commands: [LoadHistory({ agentId }), WaitForLoadingGrace()],
 });
 
-const openConversation = (messages: ReadonlyArray<WebMessage>): Conversation => ({
+const openConversation = (messages: ReadonlyArray<WebMessage>, draft: string): Conversation => ({
   messages,
-  draft: "",
+  draft,
   outbox: Outbox.Empty(),
   turn: Turn.Idle(),
   connection: Connection.Connecting(),
@@ -151,9 +154,9 @@ export const prefillDraft =
   (text: string): Update.Step<Model, Message, CawApi> =>
   (model) => ({
     model: Page.match(model.page, {
-      Opening: () => model,
-      Loading: () => model,
-      Failed: () => model,
+      Opening: () => modifyFields(model, { initialDraft: () => text }),
+      Loading: () => modifyFields(model, { initialDraft: () => text }),
+      Failed: () => modifyFields(model, { initialDraft: () => text }),
       Open: ({ conversation }) =>
         modifyFields(model, {
           page: () =>
@@ -166,7 +169,7 @@ export const update = (model: Model, message: Message): UpdateReturn =>
   Message.match<UpdateReturn>(message, {
     SucceededLoadHistory: ({ messages }) => ({
       model: modifyFields(model, {
-        page: () => Page.Open({ conversation: openConversation(messages) }),
+        page: () => Page.Open({ conversation: openConversation(messages, model.initialDraft) }),
       }),
       commands: [ScrollToNewest()],
     }),
@@ -178,7 +181,7 @@ export const update = (model: Model, message: Message): UpdateReturn =>
         ? modifyFields(model, { page: () => Page.Loading() })
         : model,
     }),
-    ClickedRetryLoad: () => init(model.agentId),
+    ClickedRetryLoad: () => init(model.agentId, model.initialDraft),
     UpdatedDraft: ({ value }) =>
       inConversation(model, (conversation) => ({
         model: modifyFields(conversation, { draft: () => value }),
@@ -222,6 +225,6 @@ export const update = (model: Model, message: Message): UpdateReturn =>
       inConversation(model, (conversation) => ({
         model: modifyFields(conversation, { maybeNotice: () => Option.none() }),
       })),
-    ClickedMenu: () => ({ model, outMessage: OutMessage.RequestedNavigation() }),
+    ClickedClose: () => ({ model, outMessage: OutMessage.RequestedClose() }),
     CompletedScrollToNewest: () => ({ model }),
   });
