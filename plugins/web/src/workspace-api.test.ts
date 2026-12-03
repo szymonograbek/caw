@@ -118,6 +118,29 @@ describe("web workspace", () => {
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
+  it.effect("adds Pages and subpages from the CLI", () =>
+    Effect.gen(function* () {
+      const { listPages } = yield* setup;
+
+      const added = yield* runCliCommand("page", ["add", "Homelab PC offers"]);
+      const sub = yield* runCliCommand("page", ["add", "GPU", "--parent", "homelab-pc-offers"]);
+      const path = yield* runCliCommand("page", ["path", "gpu"]);
+
+      expect(added).toMatch(
+        /^id {4}homelab-pc-offers\npath {2}\/.+\/pages\/homelab-pc-offers\.md$/,
+      );
+      expect(sub).toBe(`id    gpu\npath  ${path}`);
+      expect(path).toMatch(/\/pages\/homelab-pc-offers\/gpu\.md$/);
+      expect((yield* listPages).map((page) => [page.id, Option.getOrNull(page.parentId)])).toEqual([
+        ["homelab-pc-offers", null],
+        ["gpu", "homelab-pc-offers"],
+      ]);
+      expect(
+        (yield* Effect.flip(runCliCommand("page", ["add", "X", "--parent", "missing"]))).message,
+      ).toBe("No page missing. Run `caw page list`.");
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
   it.effect("applies a save from a stale base on top of what an Agent wrote", () =>
     Effect.gen(function* () {
       const { createPage, savePage, readPage } = yield* setup;
@@ -154,6 +177,8 @@ describe("web workspace", () => {
 
       expect(prompt).toContain("Let's find the best deal for this iPad @shopping");
       expect(prompt).toContain("Brief: The person mentioned you (@shopping)");
+      expect(prompt).toContain(`caw page add "<title>" --parent ${page.id}`);
+      expect(prompt).toMatch(/caw schedule add .*--conversation \S+ --prompt/);
       expect((yield* agents).map((agent) => agent.name)).toEqual(["Shopping"]);
       yield* eventually(isIdle(page.id));
     }).pipe(Effect.provide(daemon), Effect.scoped),

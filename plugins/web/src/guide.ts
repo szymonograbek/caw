@@ -27,18 +27,23 @@ The workspace (\`caw guide pages\`, \`caw guide dashboard\`):
 
 export const pagesGuide: GuidePage = {
   topic: "pages",
-  summary: "Pages: Markdown documents the person and Agents write together, and Page review",
+  summary:
+    "Pages: Markdown documents the person and Agents write together; creating them for results the person comes back to; Page review",
   body: `A Page is a Markdown file the person writes in the web app and Agents write on with their own file tools. Each Page has an id, its slug, unique across all Pages. Its title is its first \`# \` heading.
 
 On disk, under the web plugin's data directory, \`pages/<id>.md\` is a top-level Page, and a subpage lives in the folder named after its parent's id, next to the parent's file: \`pages/homelab.md\`, \`pages/homelab/gpu.md\`.
 
   caw page list
       Lists Pages: id, title, parent and who works on it.
+  caw page add "<title>" [--parent <page-id>]
+      Creates a Page, or a subpage under --parent, and prints its id and file.
   caw page path <page-id>
       Prints the Page's file. Edit that file to write on the Page.
   caw page assign <page-id> --agent <id> [--brief <text>]
       Hands the Page to an Agent, which works on it in a Background Turn.
       Returns at once. Fails while another Agent works on the Page.
+
+Creating Pages: when results are something the person will come back to, such as tracked offers, a comparison or a log, keep them on a Page of their own rather than only in chat. While you work on a Page, create the new one under it with --parent. For tracking that repeats, such as offers checked every day, also add a Schedule whose prompt says what to check and which Page to update (\`caw schedule add --cron "<expr>" --prompt "<text>"\`, see \`caw guide schedule\`). In a background task, pass --conversation with your web chat's id, which the task's prompt gives you.
 
 Writing on a Page:
 - The person's text is theirs. Never delete, reword or move it.

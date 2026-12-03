@@ -1,9 +1,10 @@
-import { fromCommand } from "@gloaming/caw-plugin-sdk/cli-command";
+import { CurrentCliContext, fromCommand } from "@gloaming/caw-plugin-sdk/cli-command";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { CliCommandError } from "@gloaming/caw-plugin-sdk/plugin";
-import { Console, Effect, Option } from "effect";
+import { Console, Effect, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { PageId, PageWork } from "./page.ts";
+import { PageAgents } from "./page-agents.ts";
 import { PageReview } from "./page-review.ts";
 import { PageStore } from "./page-store.ts";
 
@@ -21,10 +22,11 @@ const describeWork = (work: PageWork) =>
 const notFound = (error: { readonly pageId: string }) =>
   failWith(`No page ${error.pageId}. Run \`caw page list\`.`);
 
-/** `caw page list | path | assign`. */
+/** `caw page list | add | path | assign`. */
 export const pageCommand = Effect.gen(function* () {
   const store = yield* PageStore;
   const review = yield* PageReview;
+  const pageAgents = yield* PageAgents;
 
   const list = Command.make("list", {}, () =>
     Effect.gen(function* () {
@@ -44,6 +46,35 @@ export const pageCommand = Effect.gen(function* () {
       yield* Console.log(lines.length === 0 ? "No pages." : lines.join("\n"));
     }),
   ).pipe(Command.withDescription("List Pages: id and title, parents before their subpages"));
+
+  const add = Command.make(
+    "add",
+    {
+      title: Argument.String("title").pipe(Argument.withSchema(Schema.NonEmptyString)),
+      parent: Flag.String("parent").pipe(
+        Flag.withSchema(PageId),
+        Flag.optional,
+        Flag.withDescription("The id of the Page the new one goes under"),
+      ),
+    },
+    ({ title, parent }) =>
+      Effect.gen(function* () {
+        const page = yield* store.create({ title, parentId: parent });
+        const file = yield* store.pathOf(page.id);
+        const { agentId } = yield* CurrentCliContext;
+
+        // The Agent that made the Page answers the comments nobody else is asked about.
+        if (Option.isSome(agentId)) {
+          yield* pageAgents.record(page.id, agentId.value);
+        }
+
+        yield* Console.log(`id    ${page.id}\npath  ${file}`);
+      }).pipe(Effect.catchTag("PageNotFound", notFound)),
+  ).pipe(
+    Command.withDescription(
+      "Create a Page, or a subpage with --parent, and print its id and the path of its file",
+    ),
+  );
 
   const path = Command.make("path", { page: pageId }, ({ page }) =>
     store.pathOf(page).pipe(Effect.flatMap(Console.log), Effect.catchTag("PageNotFound", notFound)),
@@ -81,8 +112,8 @@ export const pageCommand = Effect.gen(function* () {
   return fromCommand(
     Command.make("page").pipe(
       Command.withDescription("Pages: Markdown documents the person and Agents write together"),
-      Command.withSubcommands([list, path, assign]),
+      Command.withSubcommands([list, add, path, assign]),
     ),
-    "List Pages, find their files and assign them to Agents",
+    "List and create Pages, find their files and assign them to Agents",
   );
 });

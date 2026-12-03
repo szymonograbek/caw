@@ -20,6 +20,7 @@ import {
   Stream,
 } from "effect";
 import { MainAgent } from "../main-agent.ts";
+import { WebChat } from "../web-chat.ts";
 import type { PageEdit, PageId } from "./page.ts";
 import { PageWork, WorkspaceEvent } from "./page.ts";
 import type { BusyWork, DeskEntry, PersonText } from "./page-desk.ts";
@@ -33,6 +34,7 @@ import {
   saved,
   workOf,
 } from "./page-desk.ts";
+import { PageAgents } from "./page-agents.ts";
 import { handleOf } from "./page-mentions.ts";
 import type { PageInTurn } from "./page-prompts.ts";
 import { mentionBrief, triagePrompt, workPrompt } from "./page-prompts.ts";
@@ -91,6 +93,8 @@ export class PageReview extends Context.Service<
         const caw = yield* Caw;
         const store = yield* PageStore;
         const mainAgent = yield* MainAgent;
+        const pageAgents = yield* PageAgents;
+        const chat = yield* WebChat;
         const desk = yield* Ref.make<ReadonlyMap<PageId, DeskEntry>>(new Map());
         const feed = yield* PubSub.unbounded<WorkspaceEvent>();
         const timers = yield* FiberMap.make<PageId>();
@@ -154,10 +158,18 @@ export class PageReview extends Context.Service<
               yield* update(page.id, (entry) => [undefined, handedOver(entry, working(agent))]);
             }
 
-            succeeded = yield* settle(caw.runBackgroundTurn(agent.id, workPrompt(page, brief)), {
-              pageId: page.id,
-              agentId: agent.id,
-            });
+            yield* pageAgents.record(page.id, agent.id);
+
+            succeeded = yield* settle(
+              chat
+                .open(agent.id)
+                .pipe(
+                  Effect.flatMap((home) =>
+                    caw.runBackgroundTurn(agent.id, workPrompt(page, brief, home.id)),
+                  ),
+                ),
+              { pageId: page.id, agentId: agent.id },
+            );
 
             if (!succeeded) {
               break;

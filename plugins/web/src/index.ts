@@ -16,6 +16,7 @@ import { WebMessageStore } from "./web-message-store.ts";
 import { webMigrations } from "./web-messages-table.ts";
 import { webToken } from "./web-token.ts";
 import { pageCommand } from "./workspace/page-command.ts";
+import { PageAgents } from "./workspace/page-agents.ts";
 import { PageReview } from "./workspace/page-review.ts";
 import { PageStore } from "./workspace/page-store.ts";
 
@@ -58,12 +59,17 @@ const services = (settings: WebSettings) => {
   const mainAgent = MainAgent.layer.pipe(Layer.provide(chat));
 
   const review = PageReview.layer(Duration.seconds(settings.reviewDelaySeconds)).pipe(
-    Layer.provide([PageStore.layer, mainAgent]),
+    Layer.provide([PageStore.layer, PageAgents.layer, mainAgent, chat]),
   );
 
-  return Layer.mergeAll(chat, mainAgent, PageStore.layer, review, DashboardFile.layer).pipe(
-    Layer.provide([BunFileSystem.layer, BunPath.layer]),
-  );
+  return Layer.mergeAll(
+    chat,
+    mainAgent,
+    PageStore.layer,
+    PageAgents.layer,
+    review,
+    DashboardFile.layer,
+  ).pipe(Layer.provide([BunFileSystem.layer, BunPath.layer]));
 };
 
 /** The server listens on loopback only: whoever reaches it can talk to every Agent. */
