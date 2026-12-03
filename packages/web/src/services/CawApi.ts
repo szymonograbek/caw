@@ -5,7 +5,7 @@ import { CommentThread, NewReply, NewThread } from "@caw/plugin-web/page-comment
 import type { ThreadId } from "@caw/plugin-web/page-comment";
 import { WebMessage, WebStreamEvent } from "@caw/plugin-web/web-message";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import { Context, Data, Effect, Layer, Schema, Stream } from "effect";
+import { Context, Data, Effect, Layer, PubSub, Schema, Stream } from "effect";
 import { Sse } from "effect/encoding";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { AgentSummary, NewAgentBody } from "@caw/plugin-web/web-agent";
@@ -76,6 +76,7 @@ export class CawApi extends Context.Service<
       after: number,
     ) => Effect.Effect<ReadonlyArray<WebMessage>, ApiError>;
     readonly post: (agentId: AgentId, text: string) => Effect.Effect<WebMessage, ApiError>;
+    readonly posted: (agentId: AgentId) => Stream.Stream<WebMessage>;
     readonly command: (
       agentId: AgentId,
       command: SessionCommand,
@@ -102,6 +103,7 @@ export class CawApi extends Context.Service<
     CawApi,
     Effect.gen(function* () {
       const client = yield* HttpClient.HttpClient;
+      const posts = yield* PubSub.unbounded<WebMessage>();
 
       const send = (request: HttpClientRequest.HttpClientRequest) =>
         client.execute(request).pipe(Effect.mapError(unavailable), Effect.flatMap(requireOk));
@@ -168,8 +170,14 @@ export class CawApi extends Context.Service<
             HttpClientRequest.post(`${agentPath(agentId)}/messages`),
           );
 
-          return yield* read(WebMessage, request);
+          const message = yield* read(WebMessage, request);
+
+          yield* PubSub.publish(posts, message);
+
+          return message;
         }),
+        posted: (agentId) =>
+          Stream.fromPubSub(posts).pipe(Stream.filter((message) => message.agentId === agentId)),
         command: Effect.fn("CawApi.command")(function* (agentId: AgentId, command: SessionCommand) {
           const answer = yield* read(
             CommandAnswer,
