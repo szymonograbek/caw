@@ -1,4 +1,4 @@
-import { foldkit } from "@foldkit/vite-plugin";
+import { DevToolsVite } from "@effect/ui-devtools/node";
 import { lingui } from "@lingui/vite-plugin";
 import stylex from "@stylexjs/unplugin/vite";
 import type { PluginOption } from "vite";
@@ -19,9 +19,12 @@ export default defineConfig(() => {
       stylexPlugin,
       lingui({ macroTransform: true, cwd: import.meta.dirname }),
       apiGuard(maybeChannel),
-      foldkit(),
+      // SAFETY: tsconfig.base.json allows this experimental API, but the type-aware lint reads
+      // vite.config.ts without tsconfig.node.json, so it does not see that allowance.
+      // oxlint-disable-next-line effecttsgo/experimental-api-usage
+      DevToolsVite.plugin(),
     ],
-    optimizeDeps: { entries: ["src/entry.ts"] },
+    optimizeDeps: { entries: ["src/main.ts"] },
     server: { proxy },
     preview: { proxy },
   };

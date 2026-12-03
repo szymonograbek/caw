@@ -1,4 +1,3 @@
-import { foldkit } from "@foldkit/vite-plugin";
 import { lingui } from "@lingui/vite-plugin";
 import stylex from "@stylexjs/unplugin/vite";
 import type { PluginOption } from "vite";
@@ -8,12 +7,9 @@ import { defineConfig } from "vitest/config";
 const stylexPlugin: PluginOption = stylex({ useCSSLayers: true });
 
 export default defineConfig({
-  plugins: [stylexPlugin, lingui({ macroTransform: true, cwd: import.meta.dirname }), foldkit()],
+  plugins: [stylexPlugin, lingui({ macroTransform: true, cwd: import.meta.dirname })],
   test: {
     name: "web",
-    environment: "happy-dom",
     include: ["src/**/*.test.ts", "dev/**/*.test.ts"],
-    setupFiles: ["./src/vitest-setup.ts"],
-    server: { deps: { inline: ["foldkit", "@foldkit/ui", "@foldkit/devtools"] } },
   },
 });
