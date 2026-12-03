@@ -1,11 +1,10 @@
 import type { CommentThread } from "@caw/plugin-web/page-comment";
 import { ThreadId } from "@caw/plugin-web/page-comment";
-import { PageId } from "@caw/plugin-web/page";
 import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import { msg } from "@lingui/core/macro";
-import { Duration, Effect, Layer, Option, Schema, Stream } from "effect";
-import { Component, Subscription } from "effect/ui";
-import { Html, HtmlSubscription } from "effect/ui/html";
+import { Layer, Option, Schema } from "effect";
+import { Command, Component, Router } from "effect/ui";
+import { Html } from "effect/ui/html";
 import { GetMainAgent } from "#queries/GetMainAgent";
 import { GetPage } from "#queries/GetPage";
 import { ListAgents } from "#queries/ListAgents";
@@ -13,10 +12,12 @@ import { ListCommentThreads } from "#queries/ListCommentThreads";
 import { ListPages } from "#queries/ListPages";
 import { ScrollingPageWithRail } from "#components/PageLayout";
 import type { Highlight } from "#components/pageEditor/highlights";
+import type { EditorOpening } from "#components/pageEditor/MarkdownEditor";
 import { EditorReport, MarkdownEditor } from "#components/pageEditor/MarkdownEditor";
 import { PageSkeleton } from "#components/Skeleton";
 import { LoadState, loadedValue, loadStateOf } from "#domain/loadState";
 import { i18nFor } from "../../../i18n/i18n.ts";
+import type { Locale } from "../../../i18n/locales.ts";
 import { LocaleSchema } from "../../../i18n/localePrefix.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { CawApi } from "../../../services/CawApi.ts";
@@ -52,20 +53,33 @@ import {
   wentBackToAllThreads,
 } from "../domain/commentPanel.ts";
 import { isOpen } from "../domain/commentThreads.ts";
-import { isUntouched, untitled } from "../domain/newPage.ts";
-import type { DraftStep } from "../domain/pageDraft.ts";
+import type { CreationStep, SavedStep } from "../domain/editorPage.ts";
 import {
-  PageDraft,
+  createdPage,
+  createFailed,
+  EditorPage,
+  leftTitle,
+  Leaving,
+  OpenedPage,
+  openedPage,
+  requestedLeave,
+  retriedCreate,
+  savedPageId,
+  stepSaved,
+  typedDraft,
+} from "../domain/editorPage.ts";
+import { untitled } from "../domain/newPage.ts";
+import {
   pausedTyping,
   retriedSave,
   saved,
   saveFailed,
   shownText,
   typed,
-  waitingText,
 } from "../domain/pageDraft.ts";
 import { CommentsButton, CommentsPanel } from "./CommentsPanel.ts";
 import {
+  createPage,
   focusNewComment,
   focusThread,
   pageEditorCommandsLayer,
@@ -79,6 +93,8 @@ import {
 } from "./pageEditorCommands.ts";
 import type { PageContext } from "./PageEditorSections.ts";
 import {
+  CreateProblem,
+  DraftBar,
   FailedContent,
   PageBar,
   PathBar,
@@ -86,7 +102,8 @@ import {
   SubpagesView,
   WorkView,
 } from "./PageEditorSections.ts";
-import { PageEditorMessage } from "./pageEditorMessage.ts";
+import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
+import { pageSubscriptions, panelSubscriptions } from "./pageEditorSubscriptions.ts";
 
 const copy = {
   loading: msg`Loading the page`,
@@ -98,21 +115,6 @@ const copy = {
   comment: msg`Comment`,
   comments: msg`Comments on this page`,
 };
-
-const saveDelay = Duration.seconds(1);
-
-/** How long the pointer rests on a highlight before its thread peeks. */
-const hoverDelay = Duration.millis(200);
-
-/**
- * How long a peek stays after the pointer leaves, so it can travel to the panel. A diagonal
- * path from a highlight to the top of the rail took about 300 ms in the browser, so 300 ms
- * closed the peek under the pointer.
- */
-const peekGrace = Duration.millis(500);
-
-const after = <A>(delay: Duration.Duration, message: A) =>
-  Stream.fromEffect(Effect.sleep(delay).pipe(Effect.as(message)));
 
 const mentionAgent = (agent: AgentSummary) => ({
   handle: agent.handle,
@@ -147,44 +149,33 @@ const openThreadIds = (
 const isListOpen = (panel: CommentPanel): boolean =>
   CommentPanel.guards.Pinned(panel) && PinnedView.guards.AllThreads(panel.view);
 
-/** The waits a peek runs on, and Escape while the panel is pinned open. */
-const panelSubscriptions = (panel: CommentPanel) =>
-  CommentPanel.match(panel, {
-    Closed: () => [],
-    Hovering: ({ threadId }) => [
-      Subscription.make("hoverDelay", threadId, () =>
-        after(hoverDelay, PageEditorMessage.ElapsedHoverDelay()),
-      ),
-    ],
-    Peeking: ({ threadId, pointer }) =>
-      pointer === "Away"
-        ? [
-            Subscription.make("peekGrace", threadId, () =>
-              after(peekGrace, PageEditorMessage.ElapsedPeekGrace()),
-            ),
-          ]
-        : [],
-    Pinned: () => [
-      HtmlSubscription.keySequences([
-        { key: "Escape", message: PageEditorMessage.PressedEscape(), whileTyping: true },
-      ]),
-    ],
+/** What a saved Page's queries load; a draft loads nothing. */
+const pageArgs = (page: EditorPage) =>
+  Option.match(savedPageId(page), {
+    onNone: () => undefined,
+    onSome: (pageId) => ({ pageId }),
   });
 
 const PageEditorDef = Html.component({
   name: "PageEditor",
-  props: Schema.Struct({ locale: LocaleSchema, pageId: PageId, mainAgentName: Schema.String }),
+  props: Schema.Struct({
+    locale: LocaleSchema,
+    /** Read once, when the editor opens: from then on the Model owns which Page it is. */
+    initialPage: OpenedPage,
+    mainAgentName: Schema.String,
+  }),
   model: Schema.Struct({
-    draft: PageDraft,
+    page: EditorPage,
     panel: CommentPanel,
     replies: Schema.Array(ReplyDraft),
     statusChanges: Schema.Array(StatusChange),
     detached: Schema.Array(ThreadId),
   }),
   message: PageEditorMessage,
+  events: PageEditorEvents,
   queries: {
-    page: { query: GetPage, args: ({ props }) => ({ pageId: props.pageId }) },
-    threads: { query: ListCommentThreads, args: ({ props }) => ({ pageId: props.pageId }) },
+    page: { query: GetPage, args: ({ model }) => pageArgs(model.page) },
+    threads: { query: ListCommentThreads, args: ({ model }) => pageArgs(model.page) },
     pages: { query: ListPages, args: () => ({}) },
     agents: { query: ListAgents, args: () => ({}) },
     mainAgent: { query: GetMainAgent, args: () => ({}) },
@@ -205,42 +196,107 @@ const editorMessage = (report: EditorReport): PageEditorMessage =>
       PageEditorMessage.PlacedHighlights({ detached: missing.map((id) => ThreadId.make(id)) }),
   });
 
-const saveCommands = (step: DraftStep, pageId: PageId) =>
-  Option.toArray(Option.map(step.maybeSave, (edit) => savePage(pageId, edit)));
+const saveCommands = (step: SavedStep) =>
+  Option.toArray(Option.map(step.maybeSave, ({ pageId, edit }) => savePage(pageId, edit)));
+
+const createCommands = (step: CreationStep) =>
+  Option.toArray(Option.map(step.maybeCreate, createPage));
+
+/**
+ * The title a draft left without one gets. It is written into the Page, so it is in the
+ * person's language, like the text they type.
+ */
+const untitledIn = (locale: Locale) => i18nFor(locale)._(untitled);
+
+const goOn = (attempt: Router.Attempt) => Router.Retry.make({ attempt }).pipe(Command.asNoop);
 
 export const PageEditorNoDeps = PageEditorDef.make({
-  init: () => ({
-    draft: PageDraft.Synced(),
+  init: ($) => ({
+    page: openedPage($.props.initialPage),
     panel: CommentPanel.Closed(),
     replies: [],
     statusChanges: [],
     detached: [],
   }),
   update: {
-    ClickedRetryLoad: ($) => $.run(ReloadPage.make({ pageId: $.props.pageId })),
+    ClickedRetryLoad: ($) =>
+      Option.match(savedPageId($.model.page), {
+        onNone: () => $.model,
+        onSome: (pageId) => $.run(ReloadPage.make({ pageId })),
+      }),
     ChangedMarkdown: ($, { markdown }) =>
-      Option.match(loadedValue(loadStateOf($.queries.page)), {
-        onNone: () => $.model,
-        onSome: (page) => $.evolve({ draft: typed($.model.draft, page.content, markdown) }),
+      EditorPage.match($.model.page, {
+        New: (draft) => $.evolve({ page: typedDraft(draft, markdown) }),
+        Saved: ({ pageId, draft }) =>
+          Option.match(loadedValue(loadStateOf($.queries.page)), {
+            onNone: () => $.model,
+            onSome: (page) =>
+              $.evolve({
+                page: EditorPage.Saved({ pageId, draft: typed(draft, page.content, markdown) }),
+              }),
+          }),
       }),
-    LeftTitle: ($) => $.model,
+    LeftTitle: ($) => {
+      const step = leftTitle($.model.page, untitledIn($.props.locale));
+
+      return $.evolve({ page: step.page }).run(...createCommands(step));
+    },
+    RequestedLeave: ($, { attempt }) => {
+      const leaving = requestedLeave($.model.page, attempt, untitledIn($.props.locale));
+
+      return Leaving.$match(leaving, {
+        Go: () => $.run(goOn(attempt)),
+        Wait: ({ page }) => $.evolve({ page }),
+        Create: ({ page, creation }) => $.evolve({ page }).run(createPage(creation)),
+      });
+    },
+    SucceededCreatePage: ($, { page }) =>
+      Option.match(createdPage($.model.page, page), {
+        onNone: () => $.model,
+        onSome: (created) =>
+          $.evolve({ page: created.page }).emit(
+            PageEditorEvents.CreatedPage({ pageId: page.id, maybeLeaving: created.maybeLeaving }),
+          ),
+      }),
+    FailedCreatePage: ($, { problem }) => $.evolve({ page: createFailed($.model.page, problem) }),
+    ClickedRetryCreate: ($) => {
+      const step = retriedCreate($.model.page, untitledIn($.props.locale));
+
+      return $.evolve({ page: step.page }).run(...createCommands(step));
+    },
     ElapsedSaveDelay: ($) => {
-      const step = pausedTyping($.model.draft);
+      const step = stepSaved($.model.page, pausedTyping);
 
-      return $.evolve({ draft: step.draft }).run(...saveCommands(step, $.props.pageId));
+      return $.evolve({ page: step.page }).run(...saveCommands(step));
     },
-    SucceededSavePage: ($) => $.evolve({ draft: saved($.model.draft) }),
-    FailedSavePage: ($, { problem }) => $.evolve({ draft: saveFailed($.model.draft, problem) }),
-    ClickedRetrySave: ($) => {
-      const step = retriedSave($.model.draft);
-
-      return $.evolve({ draft: step.draft }).run(...saveCommands(step, $.props.pageId));
-    },
-    RequestedComment: ($, { anchor }) =>
-      Option.match(requestedComment($.model.panel, anchor), {
-        onNone: () => $.model,
-        onSome: (panel) => $.evolve({ panel }).run(...focusNewComment),
+    SucceededSavePage: ($) =>
+      $.evolve({
+        page: stepSaved($.model.page, (draft) => ({
+          draft: saved(draft),
+          maybeSave: Option.none(),
+        })).page,
       }),
+    FailedSavePage: ($, { problem }) =>
+      $.evolve({
+        page: stepSaved($.model.page, (draft) => ({
+          draft: saveFailed(draft, problem),
+          maybeSave: Option.none(),
+        })).page,
+      }),
+    ClickedRetrySave: ($) => {
+      const step = stepSaved($.model.page, retriedSave);
+
+      return $.evolve({ page: step.page }).run(...saveCommands(step));
+    },
+    // A draft has no comments yet: they need a saved Page.
+    RequestedComment: ($, { anchor }) =>
+      Option.match(
+        Option.flatMap(savedPageId($.model.page), () => requestedComment($.model.panel, anchor)),
+        {
+          onNone: () => $.model,
+          onSome: (panel) => $.evolve({ panel }).run(...focusNewComment),
+        },
+      ),
     ClickedHighlight: ($, { threadId }) => {
       const panel = pickedThread($.model.panel, threadId, openThreadIds($.queries.threads));
 
@@ -261,18 +317,25 @@ export const PageEditorNoDeps = PageEditorDef.make({
     ClickedClosePanel: ($) => $.evolve({ panel: closedPanel($.model.panel) }),
     PressedEscape: ($) => $.evolve({ panel: closedPanel($.model.panel) }),
     PlacedHighlights: ($, { detached }) => $.evolve({ detached }),
-    ClickedRetryLoadThreads: ($) => $.run(ReloadCommentThreads.make({ pageId: $.props.pageId })),
+    ClickedRetryLoadThreads: ($) =>
+      Option.match(savedPageId($.model.page), {
+        onNone: () => $.model,
+        onSome: (pageId) => $.run(ReloadCommentThreads.make({ pageId })),
+      }),
     UpdatedComment: ($, { value }) =>
       Option.match(editedComment($.model.panel, value), {
         onNone: () => $.model,
         onSome: (panel) => $.evolve({ panel }),
       }),
     SubmittedComment: ($) =>
-      Option.match(submittedComment($.model.panel), {
-        onNone: () => $.model,
-        onSome: ({ next, anchor, text }) =>
-          $.evolve({ panel: next }).run(startThread($.props.pageId, anchor, text)),
-      }),
+      Option.match(
+        Option.all({ pageId: savedPageId($.model.page), sent: submittedComment($.model.panel) }),
+        {
+          onNone: () => $.model,
+          onSome: ({ pageId, sent: { next, anchor, text } }) =>
+            $.evolve({ panel: next }).run(startThread(pageId, anchor, text)),
+        },
+      ),
     SucceededStartThread: ($, { thread }) =>
       Option.match(startedThread($.model.panel, thread.id), {
         onNone: () => $.model,
@@ -289,11 +352,17 @@ export const PageEditorNoDeps = PageEditorDef.make({
         onSome: (replies) => $.evolve({ replies }),
       }),
     SubmittedReply: ($, { threadId }) =>
-      Option.match(submittedReply($.model.replies, threadId), {
-        onNone: () => $.model,
-        onSome: ({ next, text }) =>
-          $.evolve({ replies: next }).run(sendReply($.props.pageId, threadId, text)),
-      }),
+      Option.match(
+        Option.all({
+          pageId: savedPageId($.model.page),
+          sent: submittedReply($.model.replies, threadId),
+        }),
+        {
+          onNone: () => $.model,
+          onSome: ({ pageId, sent: { next, text } }) =>
+            $.evolve({ replies: next }).run(sendReply(pageId, threadId, text)),
+        },
+      ),
     SucceededReply: ($, { thread }) =>
       $.evolve({ replies: (replies) => withReply(replies, thread.id, Option.none()) }),
     FailedReply: ($, { threadId, problem }) =>
@@ -303,20 +372,32 @@ export const PageEditorNoDeps = PageEditorDef.make({
       }),
     ClickedResolve: ($, { threadId }) =>
       Option.match(
-        startedStatusChange($.model.statusChanges, StatusChange.Resolving({ threadId })),
+        Option.all({
+          pageId: savedPageId($.model.page),
+          statusChanges: startedStatusChange(
+            $.model.statusChanges,
+            StatusChange.Resolving({ threadId }),
+          ),
+        }),
         {
           onNone: () => $.model,
-          onSome: (statusChanges) =>
-            $.evolve({ statusChanges }).run(resolveThread($.props.pageId, threadId)),
+          onSome: ({ pageId, statusChanges }) =>
+            $.evolve({ statusChanges }).run(resolveThread(pageId, threadId)),
         },
       ),
     ClickedReopen: ($, { threadId }) =>
       Option.match(
-        startedStatusChange($.model.statusChanges, StatusChange.Reopening({ threadId })),
+        Option.all({
+          pageId: savedPageId($.model.page),
+          statusChanges: startedStatusChange(
+            $.model.statusChanges,
+            StatusChange.Reopening({ threadId }),
+          ),
+        }),
         {
           onNone: () => $.model,
-          onSome: (statusChanges) =>
-            $.evolve({ statusChanges }).run(reopenThread($.props.pageId, threadId)),
+          onSome: ({ pageId, statusChanges }) =>
+            $.evolve({ statusChanges }).run(reopenThread(pageId, threadId)),
         },
       ),
     SucceededChangeStatus: ($, { thread }) =>
@@ -340,75 +421,102 @@ export const PageEditorNoDeps = PageEditorDef.make({
       }),
   },
   subscriptions: ({ model }) => [
-    Option.match(waitingText(model.draft), {
-      onNone: () => null,
-      onSome: (text) =>
-        Subscription.make("autosave", text, () =>
-          after(saveDelay, PageEditorMessage.ElapsedSaveDelay()),
-        ),
-    }),
+    ...pageSubscriptions(model.page),
     ...panelSubscriptions(model.panel),
   ],
   view: (h, model) => {
     const i18n = i18nFor(h.props.locale);
     const agents = Option.getOrElse(loadedValue(loadStateOf(h.queries.agents)), () => []);
     const threads = loadStateOf(h.queries.threads);
+    const railLabel = i18n._(copy.comments);
 
     const context: PageContext = {
       locale: h.props.locale,
       i18n,
-      pageId: h.props.pageId,
       mainAgentName: h.props.mainAgentName,
       maybeMainAgent: loadedValue(loadStateOf(h.queries.mainAgent)),
       entries: Option.getOrElse(loadedValue(loadStateOf(h.queries.pages)), () => []),
     };
 
-    const rail = CommentsPanel(h, {
-      i18n,
-      threads,
-      panel: model.panel,
-      replies: model.replies,
-      statusChanges: model.statusChanges,
-      detached: model.detached,
-    });
+    // One editor for a draft and the Page it becomes: same key, same place among its
+    // siblings, so creating the Page keeps the editor, its focus and its caret.
+    const editor = (
+      markdown: string,
+      opening: EditorOpening,
+      highlights: ReadonlyArray<Highlight>,
+    ) =>
+      MarkdownEditor(h, {
+        markdown,
+        opening,
+        agents: agents.map(mentionAgent),
+        label: i18n._(copy.editorLabel),
+        placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),
+        titlePlaceholder: i18n._(untitled),
+        highlights,
+        commentLabel: i18n._(copy.comment),
+        onReport: editorMessage,
+      }).key("editor");
 
-    const commentsButton = CommentsButton(h, {
-      i18n,
-      openCount: Option.match(loadedValue(threads), {
-        onNone: () => 0,
-        onSome: (loaded) => loaded.filter(isOpen).length,
-      }),
-      isListOpen: isListOpen(model.panel),
-    });
-
-    return ScrollingPageWithRail(h, {
-      railLabel: i18n._(copy.comments),
-      rail,
-      railWhenStacked: CommentPanel.guards.Pinned(model.panel) ? "Sheet" : "Hidden",
-      content: LoadState.$match(loadStateOf(h.queries.page), {
-        Loading: () => [PathBar(h, context), PageSkeleton(h, { label: i18n._(copy.loading) })],
-        Failed: ({ problem }) => FailedContent(h, problem, context),
-        Loaded: ({ value: page }) => [
-          PageBar(h, context, { page, draft: model.draft, commentsButton }),
-          WorkView(h, page.work, context),
-          SaveProblem(h, model.draft, i18n),
-          MarkdownEditor(h, {
-            markdown: shownText(model.draft, page.content),
-            opening: isUntouched(page.content, i18n._(untitled)) ? "InTitle" : "Unfocused",
-            agents: agents.map(mentionAgent),
-            label: i18n._(copy.editorLabel),
-            placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),
-            titlePlaceholder: i18n._(untitled),
-            highlights: highlightsOf(
-              Option.getOrElse(loadedValue(threads), () => []),
-              shownThread(model.panel),
-            ),
-            commentLabel: i18n._(copy.comment),
-            onReport: editorMessage,
-          }).key("editor"),
-          SubpagesView(h, context),
-        ],
-      }),
+    return EditorPage.match(model.page, {
+      New: (draft) =>
+        ScrollingPageWithRail(h, {
+          railLabel,
+          rail: null,
+          railWhenStacked: "Hidden",
+          content: [
+            DraftBar(h, context, draft),
+            // The places a Page's work and subpages take, kept so the editor stays put.
+            null,
+            CreateProblem(h, draft.creation, i18n),
+            editor(draft.text, "InTitle", []),
+            null,
+          ],
+        }),
+      Saved: ({ pageId, draft }) =>
+        ScrollingPageWithRail(h, {
+          railLabel,
+          rail: CommentsPanel(h, {
+            i18n,
+            threads,
+            panel: model.panel,
+            replies: model.replies,
+            statusChanges: model.statusChanges,
+            detached: model.detached,
+          }),
+          railWhenStacked: CommentPanel.guards.Pinned(model.panel) ? "Sheet" : "Hidden",
+          content: LoadState.$match(loadStateOf(h.queries.page), {
+            Loading: () => [
+              PathBar(h, context, pageId),
+              PageSkeleton(h, { label: i18n._(copy.loading) }),
+            ],
+            Failed: ({ problem }) => FailedContent(h, problem, context, pageId),
+            Loaded: ({ value: page }) => [
+              PageBar(h, context, {
+                page,
+                draft,
+                commentsButton: CommentsButton(h, {
+                  i18n,
+                  openCount: Option.match(loadedValue(threads), {
+                    onNone: () => 0,
+                    onSome: (loaded) => loaded.filter(isOpen).length,
+                  }),
+                  isListOpen: isListOpen(model.panel),
+                }),
+              }),
+              WorkView(h, page.work, context),
+              SaveProblem(h, draft, i18n),
+              editor(
+                shownText(draft, page.content),
+                "Unfocused",
+                highlightsOf(
+                  Option.getOrElse(loadedValue(threads), () => []),
+                  shownThread(model.panel),
+                ),
+              ),
+              SubpagesView(h, context, pageId),
+            ],
+          }),
+        }),
     });
   },
 });

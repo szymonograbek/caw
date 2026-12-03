@@ -2,7 +2,7 @@ import { GetMainAgent } from "#queries/GetMainAgent";
 import { ListAgents } from "#queries/ListAgents";
 import { ListPages } from "#queries/ListPages";
 import { RefreshWorkspaceData, WorkspaceChange } from "#queries/workspaceChanges";
-import { WorkspaceEvent } from "@caw/plugin-web/page";
+import { PageId, WorkspaceEvent } from "@caw/plugin-web/page";
 import { AgentSummary } from "@caw/plugin-web/web-agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { I18n } from "@lingui/core";
@@ -18,6 +18,7 @@ import type { Section } from "./features/agents/components/CrewBar.ts";
 import { agentCrowGround } from "./features/agents/domain/agentCrow.ts";
 import { Chat } from "./features/chat/components/Chat.ts";
 import { ChatPlacement } from "./features/chat/components/chatModel.ts";
+import { OpenedPage } from "./features/pages/domain/editorPage.ts";
 import { i18nFor } from "./i18n/i18n.ts";
 import { LocaleSchema } from "./i18n/localePrefix.ts";
 import { translateWith } from "./i18n/translate.ts";
@@ -43,6 +44,29 @@ export class ReloadAgents extends Command.Service<ReloadAgents>()("agents/Reload
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
+/**
+ * Gives the Page a draft became the draft's place in history, so Back and Forward reach the
+ * Page and never an empty draft, then carries on with the navigation that waited for it.
+ */
+export class ShowCreatedPage extends Command.Service<ShowCreatedPage>()("pages/ShowCreatedPage", {
+  args: { pageId: PageId, maybeLeaving: Schema.Option(Router.Attempt) },
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Router.Router,
+      (router) =>
+        ({ pageId, maybeLeaving }) =>
+          Effect.gen(function* () {
+            yield* router.replace(AppRoute.Page({ params: { pageId } }));
+
+            if (Option.isSome(maybeLeaving)) {
+              yield* router.retry(maybeLeaving.value);
+            }
+          }),
+    ),
+  );
+}
+
 export const ChatSheetState = UiSchema.TaggedEnum({
   Closed: {},
   Open: { agentId: AgentId },
@@ -63,6 +87,15 @@ export const WorkspaceFeedState = UiSchema.TaggedEnum({
 
 const Suggestion = Schema.Struct({ agentId: AgentId, text: Schema.String });
 
+/**
+ * A draft that became the Page `pageId` while the person stayed on it, and the key its page
+ * was mounted under. The Page's route keeps that key, so the editor stays open across the
+ * address change instead of remounting.
+ */
+const CreatedDraft = Schema.Struct({ pageId: PageId, key: Schema.String });
+
+type CreatedDraft = typeof CreatedDraft.Type;
+
 export const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
   RequestedCloseChat: {},
@@ -72,6 +105,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ConnectedWorkspaceFeed: {},
   LostWorkspaceFeed: {},
   ReceivedWorkspaceEvent: { event: WorkspaceEvent },
+  CreatedPage: { pageId: PageId, maybeLeaving: Schema.Option(Router.Attempt) },
   RequestedCloseDialog: {},
   CreatedAgent: { agent: AgentSummary },
   ChoseSuggestion: { text: Schema.String },
@@ -81,6 +115,7 @@ const takesSheet = (route: AppRoute): boolean =>
   AppRoute.match(route, {
     Home: () => false,
     Pages: () => true,
+    NewPage: () => true,
     Page: () => true,
     Agent: () => false,
     NotFound: () => true,
@@ -90,6 +125,7 @@ const sectionOf = (route: AppRoute): Section =>
   AppRoute.match(route, {
     Home: (): Section => "Home",
     Pages: (): Section => "Pages",
+    NewPage: (): Section => "Pages",
     Page: (): Section => "Pages",
     Agent: (): Section => "None",
     NotFound: (): Section => "None",
@@ -105,6 +141,7 @@ const openAgentIdOf = (route: AppRoute, chatSheet: ChatSheetState): Option.Optio
   AppRoute.match(route, {
     Home: () => sheetAgentOf(chatSheet),
     Pages: () => sheetAgentOf(chatSheet),
+    NewPage: () => sheetAgentOf(chatSheet),
     Page: () => sheetAgentOf(chatSheet),
     Agent: ({ params }) => Option.some(params.agentId),
     NotFound: () => sheetAgentOf(chatSheet),
@@ -123,6 +160,25 @@ const agentName = (known: ReadonlyArray<AgentSummary>, agentId: AgentId, i18n: I
     Option.map((agent) => agent.name),
     Option.getOrElse(() => i18n._(copy.agentFallback)),
   );
+
+/**
+ * What the route's page is mounted under. A new path mounts a fresh page; a draft is keyed by
+ * its whole address, since its parent is in the search. The Page a draft became keeps the
+ * draft's key.
+ */
+const pageKey = (route: AppRoute, maybeCreated: Option.Option<CreatedDraft>): string =>
+  AppRoute.match(route, {
+    Home: () => AppRoute.printPath(route),
+    Pages: () => AppRoute.printPath(route),
+    NewPage: () => AppRoute.print(route),
+    Page: ({ params }) =>
+      Option.match(
+        Option.filter(maybeCreated, (created) => created.pageId === params.pageId),
+        { onNone: () => AppRoute.printPath(route), onSome: (created) => created.key },
+      ),
+    Agent: () => AppRoute.printPath(route),
+    NotFound: () => AppRoute.printPath(route),
+  });
 
 const suggestionOn = (route: AppRoute, suggestion: typeof Suggestion.Type) =>
   AppRoute.guards.Agent(route) && route.params.agentId === suggestion.agentId;
@@ -157,6 +213,7 @@ export const AppNoDeps = Html.component({
     dialog: DialogState,
     workspaceFeed: WorkspaceFeedState,
     maybeSuggestion: Schema.Option(Suggestion),
+    maybeCreatedDraft: Schema.Option(CreatedDraft),
   }),
   message: AppMessage,
   queries: {
@@ -171,6 +228,7 @@ export const AppNoDeps = Html.component({
     dialog: DialogState.Closed(),
     workspaceFeed: WorkspaceFeedState.Connecting(),
     maybeSuggestion: Option.none(),
+    maybeCreatedDraft: Option.none(),
   }),
   update: ($, message) =>
     AppMessage.match(message, {
@@ -179,6 +237,11 @@ export const AppNoDeps = Html.component({
           route: () => route,
           chatSheet: (chatSheet) => (takesSheet(route) ? chatSheet : ChatSheetState.Closed()),
           maybeSuggestion: (maybe) => Option.filter(maybe, (shown) => suggestionOn(route, shown)),
+          maybeCreatedDraft: (maybe) =>
+            Option.filter(
+              maybe,
+              (created) => AppRoute.guards.Page(route) && route.params.pageId === created.pageId,
+            ),
         }),
       RequestedCloseChat: () => $.evolve({ chatSheet: () => ChatSheetState.Closed() }),
       ClickedCrewMate: ({ agentId }) =>
@@ -198,6 +261,11 @@ export const AppNoDeps = Html.component({
       LostWorkspaceFeed: () => $.evolve({ workspaceFeed: () => WorkspaceFeedState.Lost() }),
       ReceivedWorkspaceEvent: ({ event }) =>
         $.run(RefreshWorkspaceData.make({ change: WorkspaceChange.Announced({ event }) })),
+      CreatedPage: ({ pageId, maybeLeaving }) =>
+        $.evolve({
+          maybeCreatedDraft: () =>
+            Option.some({ pageId, key: pageKey($.model.route, $.model.maybeCreatedDraft) }),
+        }).run(ShowCreatedPage.make({ pageId, maybeLeaving })),
       RequestedCloseDialog: () => $.evolve({ dialog: DialogState.Closed() }),
       CreatedAgent: ({ agent }) =>
         $.evolve({ dialog: DialogState.Closed() }).run(
@@ -250,7 +318,7 @@ export const AppNoDeps = Html.component({
       onSome: (agent) => agent.name,
     });
 
-    const key = AppRoute.printPath(model.route);
+    const key = pageKey(model.route, model.maybeCreatedDraft);
 
     const main = AppRoute.match(model.route, {
       Home: () =>
@@ -260,8 +328,21 @@ export const AppNoDeps = Html.component({
           onEmit: { ChoseSuggestion: ({ text }) => AppMessage.ChoseSuggestion({ text }) },
         }),
       Pages: () => PagesPage(h, { key, props: { locale, mainAgentName } }),
+      NewPage: ({ search }) =>
+        PagePage(h, {
+          key,
+          props: {
+            locale,
+            opened: OpenedPage.New({ maybeParentId: Option.fromUndefinedOr(search.parent) }),
+            mainAgentName,
+          },
+          onEmit: { CreatedPage: (created) => AppMessage.CreatedPage(created) },
+        }),
       Page: ({ params }) =>
-        PagePage(h, { key, props: { locale, pageId: params.pageId, mainAgentName } }),
+        PagePage(h, {
+          key,
+          props: { locale, opened: OpenedPage.Existing({ pageId: params.pageId }), mainAgentName },
+        }),
       Agent: ({ params }) =>
         AgentPage(h, {
           key: "agent",
@@ -334,6 +415,7 @@ export const App = AppNoDeps.pipe(
       ListPages.layer,
       RefreshWorkspaceData.layer,
       ReloadAgents.layer,
+      ShowCreatedPage.layer,
     ).pipe(Layer.provideMerge(CawApi.layer)),
   ),
 );

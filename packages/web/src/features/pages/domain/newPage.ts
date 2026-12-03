@@ -1,12 +1,63 @@
 import { newPageContent } from "@caw/plugin-web/page";
+import type { PageId } from "@caw/plugin-web/page";
 import { msg } from "@lingui/core/macro";
+import { Option } from "effect";
 
-/** The title a Page gets when the person creates it with one click. */
+/*
+ * A new Page starts as a draft in the browser: Markdown whose first line is the title
+ * heading. Nothing is sent until the person names it or leaves it with something written.
+ */
+
+/** The placeholder of an empty title, and the title of a Page left without one. */
 export const untitled = msg`Untitled`;
 
+/** The Markdown a draft starts with: an empty title, as a Page titled "" would be written. */
+export const emptyDraft = newPageContent("");
+
+/** The first line when it is a level 1 heading, with or without text: the draft's title line. */
+const titleLine = /^#(?:[ \t]+(.*?))?[ \t]*(?:\n|$)/u;
+
 /**
- * Whether nobody has named or written on a Page since the person created it with one click:
- * its content is still exactly what the server wrote for `untitledTitle`.
+ * The draft's title: the text of its first line when that is a `# ` heading with something
+ * other than spaces in it.
  */
-export const isUntouched = (content: string, untitledTitle: string): boolean =>
-  content === newPageContent(untitledTitle);
+export const draftTitle = (text: string): Option.Option<string> =>
+  Option.fromNullishOr(titleLine.exec(text)?.[1]).pipe(
+    Option.filter((title) => title.trim() !== ""),
+  );
+
+/** Everything after the title line, or the whole text when it has none. */
+const bodyOf = (text: string): string => {
+  const line = titleLine.exec(text);
+
+  return line === null ? text : text.slice(line[0].length);
+};
+
+/** Whether the person has written nothing yet: no title and no body. */
+export const isBlankDraft = (text: string): boolean =>
+  Option.isNone(draftTitle(text)) && bodyOf(text).trim() === "";
+
+/** What becomes of a draft: `POST /pages` with `title` under `parentId`, then its `content`. */
+export interface PageCreation {
+  readonly title: string;
+  readonly parentId: Option.Option<PageId>;
+  readonly content: string;
+}
+
+/**
+ * The Page a non-blank draft becomes. A draft with only a body gets `untitledTitle` as its
+ * heading, so the Page's title is that rather than its id.
+ */
+export const creationOf = (
+  text: string,
+  maybeParentId: Option.Option<PageId>,
+  untitledTitle: string,
+): PageCreation =>
+  Option.match(draftTitle(text), {
+    onSome: (title) => ({ title, parentId: maybeParentId, content: text }),
+    onNone: () => ({
+      title: untitledTitle,
+      parentId: maybeParentId,
+      content: `${newPageContent(untitledTitle)}${bodyOf(text).replace(/^\s*\n/u, "")}`,
+    }),
+  });

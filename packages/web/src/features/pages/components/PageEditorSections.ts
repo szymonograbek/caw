@@ -8,7 +8,7 @@ import type { Html } from "effect/ui/html";
 import { AvatarStack } from "#components/Avatar";
 import { BoardSection } from "#components/Board";
 import { Breadcrumb } from "#components/Breadcrumb";
-import { Button } from "#components/Button";
+import { Button, ButtonLink } from "#components/Button";
 import type { CrowGround } from "#components/Crow";
 import { Crow } from "#components/Crow";
 import { Hero } from "#components/Hero";
@@ -23,15 +23,13 @@ import type { Locale } from "../../../i18n/locales.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { AppRoute } from "../../../routes.ts";
 import { agentCrowGround } from "../../agents/domain/agentCrow.ts";
-import { untitled } from "../domain/newPage.ts";
-import { DraftSave, PageDraft } from "../domain/pageDraft.ts";
-import { leaveOf } from "../domain/pageLeave.ts";
-import { ancestorsOf, subpagesOf } from "../domain/pageTree.ts";
+import { Creation } from "../domain/editorPage.ts";
+import { DraftSave, PageDraft, unsavedEdit } from "../domain/pageDraft.ts";
+import { ancestorsOf, pathAbove, subpagesOf } from "../domain/pageTree.ts";
 import { agentAvatar } from "./agentAvatar.ts";
 import type { CommentsButton } from "./CommentsPanel.ts";
-import { LeavePage } from "./leavePage.ts";
-import { NewPageButton } from "./NewPageButton.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
+import { SaveOnLeave } from "./saveOnLeave.ts";
 import { workLabel } from "./workLabel.ts";
 
 const copy = {
@@ -53,6 +51,9 @@ const copy = {
   presentMoreCount: msg({ message: "+{count}" }),
   subpages: msg`Subpages`,
   addSubpage: msg`Add subpage`,
+  createFailed: msg({ message: "This page is not created yet. {reason}" }),
+  parentGone: msg`The page it goes under no longer exists.`,
+  createAtTop: msg`Create it at the top level`,
 };
 
 type H = Html.H<PageEditorMessage>;
@@ -80,16 +81,34 @@ const saveStatusCopy = (draft: PageDraft) =>
       }),
   });
 
-/**
- * Says how the person's edits are doing, and nothing once they are saved. The element stays
- * while it is empty: when the person leaves the Page, it saves the draft or discards a Page
- * nobody wrote on.
- */
-const SaveStatus = (h: H, draft: PageDraft, page: Page, i18n: I18n) =>
-  Option.match(saveStatusCopy(draft), {
+const creationStatusCopy = (creation: Creation) =>
+  Creation.match(creation, {
+    Writing: () => Option.none(),
+    Creating: () => Option.some({ text: copy.saving, tone: "Quiet" as const }),
+    Failed: () => Option.some({ text: copy.notSaved, tone: "Problem" as const }),
+  });
+
+const statusText = (
+  h: H,
+  maybeStatus: Option.Option<{
+    readonly text: typeof copy.saving;
+    readonly tone: "Quiet" | "Problem";
+  }>,
+  i18n: I18n,
+) =>
+  Option.match(maybeStatus, {
     onNone: () => StatusText(h, { text: "", tone: "Quiet" }),
     onSome: (status) => StatusText(h, { text: i18n._(status.text), tone: status.tone }),
-  }).onMount(LeavePage({ pageId: page.id, leave: leaveOf(page.content, draft, i18n._(untitled)) }));
+  });
+
+/**
+ * Says how the person's edits are doing, and nothing once they are saved. The element stays
+ * while it is empty: when the person leaves the Page, it saves an edit not saved yet.
+ */
+const SaveStatus = (h: H, draft: PageDraft, page: Page, i18n: I18n) =>
+  statusText(h, saveStatusCopy(draft), i18n).onMount(
+    SaveOnLeave({ pageId: page.id, maybeEdit: unsavedEdit(draft) }),
+  );
 
 export const SaveProblem = (h: H, draft: PageDraft, i18n: I18n) =>
   PageDraft.match(draft, {
@@ -108,19 +127,33 @@ export const SaveProblem = (h: H, draft: PageDraft, i18n: I18n) =>
       }),
   });
 
+/** Why the server refused a draft, and Try again. */
+export const CreateProblem = (h: H, creation: Creation, i18n: I18n) =>
+  Creation.match(creation, {
+    Writing: () => null,
+    Creating: () => null,
+    Failed: ({ problem }) =>
+      ActionNotice(h, {
+        text: translateWith(i18n, copy.createFailed, {
+          reason: i18n._(problem === "NotFound" ? copy.parentGone : problemCopy[problem]),
+        }),
+        tone: "Problem",
+        actionLabel: i18n._(problem === "NotFound" ? copy.createAtTop : copy.retry),
+        onAction: PageEditorMessage.ClickedRetryCreate(),
+      }),
+  });
+
 export interface PageContext {
   readonly locale: Locale;
   readonly i18n: I18n;
-  readonly pageId: PageId;
   readonly mainAgentName: string;
   readonly maybeMainAgent: Option.Option<AgentSummary>;
   readonly entries: ReadonlyArray<PageEntry>;
 }
 
-const PathView = (h: H, context: PageContext) => {
-  const ancestors = ancestorsOf(context.entries, context.pageId);
-
-  return ancestors.length === 0
+/** Where a Page sits: `ancestors`, from the top down to its parent. */
+const PathView = (h: H, context: PageContext, ancestors: ReadonlyArray<PageEntry>) =>
+  ancestors.length === 0
     ? null
     : Breadcrumb(h, {
         label: context.i18n._(copy.path),
@@ -130,7 +163,6 @@ const PathView = (h: H, context: PageContext) => {
           href: AppRoute.Page.href({ params: { pageId: page.id } }),
         })),
       });
-};
 
 const workGround = (work: PageWork, context: PageContext): CrowGround =>
   PageWork.match(work, {
@@ -153,8 +185,8 @@ export const WorkView = (h: H, work: PageWork, context: PageContext) =>
       }),
   });
 
-export const SubpagesView = (h: H, context: PageContext) => {
-  const subpages = subpagesOf(context.entries, context.pageId);
+export const SubpagesView = (h: H, context: PageContext, pageId: PageId) => {
+  const subpages = subpagesOf(context.entries, pageId);
 
   return BoardSection(h, {
     title: context.i18n._(copy.subpages),
@@ -172,23 +204,35 @@ export const SubpagesView = (h: H, context: PageContext) => {
               children: [],
             })),
           }),
-      NewPageButton(h, {
-        key: "add-subpage",
-        props: {
-          locale: context.locale,
-          maybeParentId: Option.some(context.pageId),
+      h.div.children(
+        ButtonLink(h, {
           label: context.i18n._(copy.addSubpage),
           variant: "Ghost",
-          align: "Start",
-        },
-      }),
+          href: AppRoute.NewPage.href({ search: { parent: pageId } }),
+          maybeIcon: Option.some("plus"),
+        }),
+      ),
     ],
   });
 };
 
-/** The row above the Page's text, before the Page has loaded. */
-export const PathBar = (h: H, context: PageContext) =>
-  ColumnBar(h, { start: PathView(h, context), end: [] });
+/** The row above the Page's text, before the Page has loaded: where the Page list puts it. */
+export const PathBar = (h: H, context: PageContext, pageId: PageId) =>
+  ColumnBar(h, {
+    start: PathView(h, context, ancestorsOf(context.entries, pageId)),
+    end: [],
+  });
+
+/** The row above a draft's text: where it will go, and how its creation is doing. */
+export const DraftBar = (
+  h: H,
+  context: PageContext,
+  draft: { readonly maybeParentId: Option.Option<PageId>; readonly creation: Creation },
+) =>
+  ColumnBar(h, {
+    start: PathView(h, context, pathAbove(context.entries, draft.maybeParentId)),
+    end: [statusText(h, creationStatusCopy(draft.creation), context.i18n)],
+  });
 
 /** The row above the Page's text: where it sits, how its save is going, and who is on it. */
 export const PageBar = (
@@ -201,7 +245,7 @@ export const PageBar = (
   },
 ) =>
   ColumnBar(h, {
-    start: PathView(h, context),
+    start: PathView(h, context, pathAbove(context.entries, options.page.parentId)),
     end: [
       SaveStatus(h, options.draft, options.page, context.i18n),
       PresenceView(h, options.page.present, context.i18n),
@@ -209,8 +253,13 @@ export const PageBar = (
     ],
   });
 
-export const FailedContent = (h: H, problem: ApiError["problem"], context: PageContext) => [
-  PathBar(h, context),
+export const FailedContent = (
+  h: H,
+  problem: ApiError["problem"],
+  context: PageContext,
+  pageId: PageId,
+) => [
+  PathBar(h, context, pageId),
   Hero(h, {
     art: Crow(h, { ground: "Crimson", size: "Large", isCalling: false }),
     title: context.i18n._(copy.loadFailed),

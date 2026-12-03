@@ -18,6 +18,7 @@ import {
 } from "../../../testing/fixtures.ts";
 import { Send, StatusChange } from "../domain/commentDrafts.ts";
 import { CommentPanel, PinnedView } from "../domain/commentPanel.ts";
+import { EditorPage, OpenedPage } from "../domain/editorPage.ts";
 import { DraftSave, PageDraft } from "../domain/pageDraft.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
 import {
@@ -41,7 +42,15 @@ const question = "Is this one quiet enough for the living room?";
 
 const unavailable = new ApiError({ problem: "Unavailable", cause: undefined });
 
-const editor = () => Story.make(PageEditorNoDeps, { locale: "en", pageId, mainAgentName: "Caw" });
+const editor = () =>
+  Story.make(PageEditorNoDeps, {
+    locale: "en",
+    initialPage: OpenedPage.Existing({ pageId }),
+    mainAgentName: "Caw",
+  });
+
+/** The editor's Page: the one it opened, with `draft` as the person's edits. */
+const savedWith = (draft: PageDraft) => EditorPage.Saved({ pageId, draft });
 
 const openOn = (content: string, threads = [thread()]) =>
   editor().pipe(
@@ -120,15 +129,15 @@ describe("autosave", () => {
         s.send(PageEditorMessage.ChangedMarkdown({ markdown: request })).expectNone();
         assert.deepStrictEqual(s.subscriptions, [`autosave:"${request}"`]);
         assert.deepStrictEqual(
-          s.model.draft,
-          PageDraft.Edited({ base: "", text: request, save: DraftSave.Waiting() }),
+          s.model.page,
+          savedWith(PageDraft.Edited({ base: "", text: request, save: DraftSave.Waiting() })),
         );
 
         s.pipe(paused)
           .expectExact(SavePage)
           .check(sentWith({ pageId, base: "", text: request }))
           .resolve(SavePage, page(request));
-        assert.deepStrictEqual(s.model.draft, PageDraft.Synced());
+        assert.deepStrictEqual(s.model.page, savedWith(PageDraft.Synced()));
         assert.deepStrictEqual(s.subscriptions, []);
       }),
   );
@@ -141,7 +150,7 @@ describe("autosave", () => {
       s.send(PageEditorMessage.ChangedMarkdown({ markdown: request }))
         .pipe(paused)
         .resolve(SavePage, page(merged));
-      assert.deepStrictEqual(s.model.draft, PageDraft.Synced());
+      assert.deepStrictEqual(s.model.page, savedWith(PageDraft.Synced()));
     }),
   );
 
@@ -158,8 +167,8 @@ describe("autosave", () => {
           .send(PageEditorMessage.ChangedMarkdown({ markdown: later }))
           .resolve(SavePage, page(`${request}\n\n${agentText}`));
         assert.deepStrictEqual(
-          s.model.draft,
-          PageDraft.Edited({ base: request, text: later, save: DraftSave.Waiting() }),
+          s.model.page,
+          savedWith(PageDraft.Edited({ base: request, text: later, save: DraftSave.Waiting() })),
         );
 
         s.pipe(paused)
@@ -177,12 +186,14 @@ describe("autosave", () => {
         .pipe(paused)
         .fail(SavePage, unavailable);
       assert.deepStrictEqual(
-        s.model.draft,
-        PageDraft.Edited({
-          base: "",
-          text: request,
-          save: DraftSave.Failed({ problem: "Unavailable" }),
-        }),
+        s.model.page,
+        savedWith(
+          PageDraft.Edited({
+            base: "",
+            text: request,
+            save: DraftSave.Failed({ problem: "Unavailable" }),
+          }),
+        ),
       );
       assert.deepStrictEqual(s.subscriptions, []);
 
@@ -198,7 +209,7 @@ describe("autosave", () => {
       const s = yield* openOn(request);
 
       s.send(PageEditorMessage.ChangedMarkdown({ markdown: request })).expectNone();
-      assert.deepStrictEqual(s.model.draft, PageDraft.Synced());
+      assert.deepStrictEqual(s.model.page, savedWith(PageDraft.Synced()));
       assert.deepStrictEqual(s.subscriptions, []);
     }),
   );

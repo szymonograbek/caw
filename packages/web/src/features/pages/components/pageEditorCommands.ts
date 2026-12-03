@@ -5,8 +5,10 @@ import { Command } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { GetPage } from "#queries/GetPage";
 import { ListCommentThreads } from "#queries/ListCommentThreads";
+import { ListPages } from "#queries/ListPages";
 import { ApiError } from "#domain/apiProblem";
 import { CawApi } from "../../../services/CawApi.ts";
+import type { PageCreation } from "../domain/newPage.ts";
 import { NewCommentField, ThreadCard } from "./CommentsPanel.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 
@@ -23,6 +25,40 @@ export class SavePage extends Command.Service<SavePage>()("pages/SavePage", {
       const api = yield* CawApi;
 
       return ({ pageId, base, text }) => api.savePage(pageId, { base, text });
+    }),
+  );
+}
+
+/**
+ * Creates the Page a draft becomes: `POST /pages` names it, then `PUT` writes the rest of
+ * `content` when there is more than the heading. A Page that exists but missed its content
+ * still succeeds: the editor sees the content is not on the server and saves it as an edit.
+ * The new Page has no comment threads yet, so the editor opens on it with nothing to load.
+ */
+export class CreatePage extends Command.Service<CreatePage>()("pages/CreatePage", {
+  args: { title: Schema.String, parentId: Schema.Option(PageId), content: Schema.String },
+  success: Page,
+  error: ApiError,
+  writes: (page) => [
+    GetPage.set({ pageId: page.id }, page),
+    ListCommentThreads.set({ pageId: page.id }, []),
+  ],
+  invalidates: () => [ListPages],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const api = yield* CawApi;
+
+      return ({ title, parentId, content }) =>
+        api.createPage({ title, parentId }).pipe(
+          Effect.filterOrElse(
+            (created) => created.content === content,
+            (created) =>
+              api
+                .savePage(created.id, { base: created.content, text: content })
+                .pipe(Effect.orElseSucceed(() => created)),
+          ),
+        );
     }),
   );
 }
@@ -112,6 +148,14 @@ export const savePage = (pageId: PageId, edit: { readonly base: string; readonly
     }),
   );
 
+export const createPage = (creation: PageCreation) =>
+  CreatePage.make(creation).pipe(
+    Command.match({
+      onSuccess: (page) => PageEditorMessage.SucceededCreatePage({ page }),
+      onFailure: ({ problem }) => PageEditorMessage.FailedCreatePage({ problem }),
+    }),
+  );
+
 const scrollTo = (ref: typeof NewCommentField | typeof ThreadCard) =>
   HtmlCommand.ScrollIntoView.make({ ref, options: { block: "nearest" } }).pipe(Command.asNoop);
 
@@ -161,6 +205,7 @@ export const reopenThread = (pageId: PageId, threadId: ThreadId) =>
   );
 
 export const pageEditorCommandsLayer = Layer.mergeAll(
+  CreatePage.layer,
   SavePage.layer,
   ReloadPage.layer,
   ReloadCommentThreads.layer,

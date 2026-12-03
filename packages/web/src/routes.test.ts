@@ -36,6 +36,18 @@ describe("routes", () => {
     assert.strictEqual(routeOf("/pages")._tag, "Pages");
   });
 
+  it("a new Page's draft has its own address, before any Page's, with the Page it goes under", () => {
+    const parent = PageId.make("homelab");
+
+    assert.strictEqual(AppRoute.NewPage.href({ search: {} }), "/pages/new");
+    assert.strictEqual(AppRoute.NewPage.href({ search: { parent } }), "/pages/new?parent=homelab");
+    assert.deepStrictEqual(routeOf("/pages/new"), AppRoute.NewPage({ search: {} }));
+    assert.deepStrictEqual(
+      routeOf("/pages/new?parent=homelab"),
+      AppRoute.NewPage({ search: { parent } }),
+    );
+  });
+
   it("a path no page matches is NotFound", () => {
     assert.strictEqual(routeOf("/pages/Not%20A%20Slug")._tag, "NotFound");
     assert.strictEqual(routeOf("/agents")._tag, "NotFound");

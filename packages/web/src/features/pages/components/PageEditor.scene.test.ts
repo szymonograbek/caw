@@ -1,9 +1,9 @@
-import { PageWork } from "@caw/plugin-web/page";
+import { PageId, PageWork } from "@caw/plugin-web/page";
 import type { PresentAgent } from "@caw/plugin-web/page";
 import type { CommentThread } from "@caw/plugin-web/page-comment";
 import { ThreadId, ThreadStatus, ThreadWork } from "@caw/plugin-web/page-comment";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import { assert, describe, it } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 import { DateTime, Effect, Option } from "effect";
 import { Component } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
@@ -25,18 +25,18 @@ import {
   thread,
   threadId,
 } from "../../../testing/fixtures.ts";
-import { childProps } from "../../../testing/childProps.ts";
 import { isOpen } from "../domain/commentThreads.ts";
-import { PageLeave } from "../domain/pageLeave.ts";
-import { LeavePage } from "./leavePage.ts";
+import { OpenedPage } from "../domain/editorPage.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
 import {
+  CreatePage,
   ReloadCommentThreads,
   ResolveThread,
   SavePage,
   StartThread,
 } from "./pageEditorCommands.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
+import { SaveOnLeave } from "./saveOnLeave.ts";
 
 const caw = agent("agent-caw", "Caw");
 
@@ -69,8 +69,10 @@ const editorArgs = (markdown: string) => ({
 const editorMount = (markdown: string, threads: ReadonlyArray<CommentThread> = []) =>
   AttachMarkdownEditor({ ...editorArgs(markdown), highlights: highlighted(threads) });
 
-const editor = () =>
-  HtmlScene.make(PageEditorNoDeps, { locale: "en", pageId, mainAgentName: "Caw" });
+const editor = (initialPage: OpenedPage = OpenedPage.Existing({ pageId })) =>
+  HtmlScene.make(PageEditorNoDeps, { locale: "en", initialPage, mainAgentName: "Caw" });
+
+const nothingToSave = SaveOnLeave({ pageId, maybeEdit: Option.none() });
 
 const withLists = <S extends HtmlScene.Steps<typeof PageEditorNoDeps>>(s: S): S =>
   s.loaded("agents", [caw, shopping]).loaded("mainAgent", caw);
@@ -82,6 +84,7 @@ const openOn = (
     readonly entries?: ReadonlyArray<ReturnType<typeof entry>>;
     readonly present?: ReadonlyArray<PresentAgent>;
     readonly work?: PageWork;
+    readonly parentId?: Option.Option<PageId>;
   } = {},
 ) =>
   editor().pipe(
@@ -95,10 +98,11 @@ const openOn = (
           page(content, {
             present: options.present ?? [],
             work: options.work ?? PageWork.cases.Idle.make({}),
+            parentId: options.parentId ?? Option.none(),
           }),
         )
         .expectMount(editorMount(content, (options.threads ?? []).filter(isOpen)))
-        .expectMount(LeavePage({ pageId, leave: PageLeave.Keep() })),
+        .expectMount(nothingToSave),
     ),
   );
 
@@ -168,10 +172,7 @@ describe("a Page", () => {
         .expect(Locator.text("Unsaved changes"))
         .toExist()
         .expectMount(
-          LeavePage({
-            pageId,
-            leave: PageLeave.SaveDraft({ edit: { base: "", text: "Find a GPU.\n" } }),
-          }),
+          SaveOnLeave({ pageId, maybeEdit: Option.some({ base: "", text: "Find a GPU.\n" }) }),
         )
         .expectMount(editorMount("Find a GPU.\n"));
     }),
@@ -204,6 +205,7 @@ describe("a Page", () => {
   it.effect("the path above links each parent, and each subpage is listed with its work", () =>
     Effect.gen(function* () {
       const s = yield* openOn("Find a GPU.", {
+        parentId: Option.some(PageId.make("homelab")),
         entries: [
           entry("homelab", "Homelab", Option.none()),
           entry(pageId, "Homelab PC research", Option.some("homelab")),
@@ -223,34 +225,10 @@ describe("a Page", () => {
         .expect(HtmlLocator.role("link", { name: /GPU/ }))
         .toHaveAttribute("href", "/pages/gpu")
         .expect(Locator.text("Shopping is working"))
-        .toExist();
-      assert.deepInclude(childProps(s.current.root, "add-subpage"), {
-        label: "Add subpage",
-        maybeParentId: Option.some(pageId),
-      });
+        .toExist()
+        .expect(HtmlLocator.role("link", { name: "Add subpage" }))
+        .toHaveAttribute("href", `/pages/new?parent=${pageId}`);
     }),
-  );
-
-  it.effect(
-    "a Page nobody has named or written on opens with its title selected, and leaving discards it",
-    () =>
-      Effect.gen(function* () {
-        const s = yield* editor();
-        const untouched = "# Untitled\n\n";
-
-        s.pipe(withLists)
-          .loaded("pages", [])
-          .loaded("threads", [])
-          .loaded("page", page(untouched, { title: "Untitled" }))
-          .expectMount(
-            AttachMarkdownEditor({
-              ...editorArgs(untouched),
-              opening: "InTitle",
-              highlights: [],
-            }),
-          )
-          .expectMount(LeavePage({ pageId, leave: PageLeave.Discard({ expected: untouched }) }));
-      }),
   );
 
   it.effect("a Page that does not exist says so, with no editor", () =>
@@ -264,6 +242,66 @@ describe("a Page", () => {
         .expect(HtmlLocator.role("heading", { name: "This page did not open" }))
         .toExist()
         .expect(Locator.text("This page does not exist. It may have been moved or removed."))
+        .toExist();
+    }),
+  );
+});
+
+/** The editor on a new draft under `pageId`, once the lists it reads have loaded. */
+const draftEditor = () =>
+  editor(OpenedPage.New({ maybeParentId: Option.some(pageId) })).pipe(
+    Effect.map((s) =>
+      s
+        .pipe(withLists)
+        .loaded("pages", [
+          entry("homelab", "Homelab", Option.none()),
+          entry(pageId, "Homelab PC research", Option.some("homelab")),
+        ])
+        .expectMount(
+          AttachMarkdownEditor({
+            ...editorArgs("# \n\n"),
+            opening: "InTitle",
+            highlights: [],
+          }),
+        ),
+    ),
+  );
+
+describe("a new Page's draft", () => {
+  it.effect("opens empty in its title, under its parent, with nothing a Page has yet", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.expect(HtmlLocator.role("link", { name: "Homelab PC research" }))
+        .toHaveAttribute("href", `/pages/${pageId}`)
+        .expect(HtmlLocator.role("link", { name: "Add subpage" }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role("button", { name: /comments?$/i }))
+        .toBeAbsent()
+        .expect(onThisPage)
+        .toBeAbsent()
+        .expect(Locator.text("Not saved"))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("a draft the server refused says it is not created, and offers to try again", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# GPU\n\n" }))
+        .mounted(AttachMarkdownEditor, EditorReport.LeftTitle())
+        .fail(CreatePage, unavailable)
+        .expect(Locator.text("Not saved"))
+        .toExist()
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/This page is not created yet/)
+        .click(HtmlLocator.role("button", { name: "Try again" }))
+        .expectExact(CreatePage)
+        .fail(CreatePage, new ApiError({ problem: "NotFound", cause: undefined }))
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/The page it goes under no longer exists/)
+        .expect(HtmlLocator.role("button", { name: "Create it at the top level" }))
         .toExist();
     }),
   );
@@ -342,7 +380,7 @@ describe("the comments beside a Page", () => {
         .loadFailed("threads", unavailable)
         .loaded("page", page("Find a GPU."))
         .expectMount(editorMount("Find a GPU."))
-        .expectMount(LeavePage({ pageId, leave: PageLeave.Keep() }))
+        .expectMount(nothingToSave)
         .pipe(openComments)
         .expect(HtmlLocator.role("alert"))
         .toHaveText(/The comments did not load/)

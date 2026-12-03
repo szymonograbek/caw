@@ -1,12 +1,11 @@
 import { PageWork } from "@caw/plugin-web/page";
-import { assert, describe, it } from "@effect/vitest";
+import { describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
 import { Component } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { ApiError } from "#domain/apiProblem";
 import { entry, shopping } from "../../testing/fixtures.ts";
-import { childProps } from "../../testing/childProps.ts";
 import { PagesPageNoDeps, ReloadPages } from "./PagesPage.ts";
 
 const pagesIndex = () => HtmlScene.make(PagesPageNoDeps, { locale: "en", mainAgentName: "Caw" });
@@ -61,25 +60,21 @@ describe("Pages index", () => {
 
       s.loaded("pages", [])
         .expect(HtmlLocator.role("heading", { name: "Write down what you need" }))
-        .toExist();
-      assert.deepInclude(childProps(s.current.root, "first-page"), {
-        label: "Create your first page",
-        maybeParentId: Option.none(),
-      });
+        .toExist()
+        .expect(HtmlLocator.role("link", { name: "Create your first page" }))
+        .toHaveAttribute("href", "/pages/new");
     }),
   );
 
-  it.effect("New page makes a top-level Page, even while the list loads", () =>
+  it.effect("New page opens a top-level draft, even while the list loads", () =>
     Effect.gen(function* () {
       const s = yield* pagesIndex();
 
       s.keepPending("pages")
         .expect(HtmlLocator.role("status", { name: "Loading pages" }))
-        .toExist();
-      assert.deepInclude(childProps(s.current.root, "new-page"), {
-        label: "New page",
-        maybeParentId: Option.none(),
-      });
+        .toExist()
+        .expect(HtmlLocator.role("link", { name: "New page" }))
+        .toHaveAttribute("href", "/pages/new");
     }),
   );
 

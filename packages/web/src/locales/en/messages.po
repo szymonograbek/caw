@@ -168,12 +168,15 @@ msgstr "Comments on this page"
 msgid "Create agent"
 msgstr "Create agent"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Create it at the top level"
+msgstr "Create it at the top level"
+
 #: src/pages/pages/PagesPage.ts
 msgid "Create your first page"
 msgstr "Create your first page"
 
 #: src/features/agents/components/NewAgentDialog.ts
-#: src/features/pages/components/NewPageButton.ts
 msgid "Creating…"
 msgstr "Creating…"
 
@@ -248,6 +251,7 @@ msgstr "New agent"
 msgid "New comment"
 msgstr "New comment"
 
+#: src/pages/pages/PagePage.ts
 #: src/pages/pages/PagesPage.ts
 msgid "New page"
 msgstr "New page"
@@ -377,9 +381,9 @@ msgstr "The dashboard did not load"
 msgid "The link may be old, or what it pointed to was removed."
 msgstr "The link may be old, or what it pointed to was removed."
 
-#: src/features/pages/components/NewPageButton.ts
-msgid "The page was not created. {reason}"
-msgstr "The page was not created. {reason}"
+#: src/features/pages/components/PageEditorSections.ts
+msgid "The page it goes under no longer exists."
+msgstr "The page it goes under no longer exists."
 
 #: src/pages/pages/PagesPage.ts
 msgid "The pages did not load"
@@ -409,6 +413,10 @@ msgstr "This page does not exist"
 msgid "This page does not exist. It may have been moved or removed."
 msgstr "This page does not exist. It may have been moved or removed."
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "This page is not created yet. {reason}"
+msgstr "This page is not created yet. {reason}"
+
 #: src/features/chat/components/ChatView.ts
 msgid "Tools used in this turn"
 msgstr "Tools used in this turn"
@@ -416,7 +424,6 @@ msgstr "Tools used in this turn"
 #: src/features/chat/components/ChatView.ts
 #: src/features/dashboard/components/Dashboard.ts
 #: src/features/pages/components/CommentsPanel.ts
-#: src/features/pages/components/NewPageButton.ts
 #: src/features/pages/components/PageEditorSections.ts
 #: src/pages/pages/PagesPage.ts
 msgid "Try again"

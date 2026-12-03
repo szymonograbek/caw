@@ -22,7 +22,14 @@ const Main = Layer.unwrap(
   Effect.map(container, (root) => BrowserHost.mount(App, props, root)),
 ).pipe(
   Layer.provide([
-    BrowserRouter.layer({ routes: AppRoute, base: isPrefixedLocale }),
+    BrowserRouter.layer({
+      routes: AppRoute,
+      base: isPrefixedLocale,
+      // A new Page's draft holds a navigation block until it is created, to create it before
+      // the person leaves. Closing the tab loses an unnamed draft as it loses any unsaved
+      // edit, without the browser's "Leave site?" prompt the block would otherwise ask for.
+      warnOnUnload: false,
+    }),
     FetchHttpClient.layer,
   ]),
 );

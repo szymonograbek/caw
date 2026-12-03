@@ -5,7 +5,7 @@ import { msg } from "@lingui/core/macro";
 import { Effect, Layer, Option, Schema } from "effect";
 import { Command, Component, Head, UiSchema } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Button } from "#components/Button";
+import { Button, ButtonLink } from "#components/Button";
 import { Crow } from "#components/Crow";
 import { Hero } from "#components/Hero";
 import { OpenPage } from "#components/PageLayout";
@@ -14,12 +14,10 @@ import type { TreeItem } from "#components/TreeList";
 import { TreeList } from "#components/TreeList";
 import { problemCopy } from "#domain/apiProblem";
 import { LoadState, loadStateOf } from "#domain/loadState";
-import { NewPageButton } from "../../features/pages/components/NewPageButton.ts";
 import { workLabel } from "../../features/pages/components/workLabel.ts";
 import type { PageNode } from "../../features/pages/domain/pageTree.ts";
 import { pageTree } from "../../features/pages/domain/pageTree.ts";
 import { i18nFor } from "../../i18n/i18n.ts";
-import type { Locale } from "../../i18n/locales.ts";
 import { LocaleSchema } from "../../i18n/localePrefix.ts";
 import { AppRoute } from "../../routes.ts";
 import { CawApi } from "../../services/CawApi.ts";
@@ -53,26 +51,7 @@ const treeItem = (node: PageNode, i18n: I18n, mainAgentName: string): TreeItem =
   children: node.children.map((child) => treeItem(child, i18n, mainAgentName)),
 });
 
-const NewTopLevelPage = <M>(
-  h: Html.H<M>,
-  options: {
-    readonly key: string;
-    readonly locale: Locale;
-    readonly label: string;
-    readonly variant: "Primary" | "Secondary";
-    readonly align: "Center" | "End";
-  },
-) =>
-  NewPageButton(h, {
-    key: options.key,
-    props: {
-      locale: options.locale,
-      maybeParentId: Option.none(),
-      label: options.label,
-      variant: options.variant,
-      align: options.align,
-    },
-  });
+const newPageHref = AppRoute.NewPage.href({ search: {} });
 
 const Art = <M>(h: Html.H<M>) => Crow(h, { ground: "Crimson", size: "Large", isCalling: false });
 
@@ -118,12 +97,11 @@ export const PagesPageNoDeps = Html.component({
               title: i18n._(copy.emptyTitle),
               subtitle: i18n._(copy.emptyHint),
               content: [
-                NewTopLevelPage(h, {
-                  key: "first-page",
-                  locale: h.props.locale,
+                ButtonLink(h, {
                   label: i18n._(copy.createFirst),
                   variant: "Primary",
-                  align: "Center",
+                  href: newPageHref,
+                  maybeIcon: Option.some("plus"),
                 }),
               ],
             })
@@ -136,12 +114,11 @@ export const PagesPageNoDeps = Html.component({
     return OpenPage(h, {
       title: i18n._(copy.title),
       actions: [
-        NewTopLevelPage(h, {
-          key: "new-page",
-          locale: h.props.locale,
+        ButtonLink(h, {
           label: i18n._(copy.newPage),
           variant: "Secondary",
-          align: "End",
+          href: newPageHref,
+          maybeIcon: Option.some("plus"),
         }),
       ],
       content: [content],

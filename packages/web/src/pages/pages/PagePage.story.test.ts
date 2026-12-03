@@ -3,9 +3,11 @@ import { Effect, Option } from "effect";
 import { Head } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import { entry, page, pageId } from "../../testing/fixtures.ts";
+import { OpenedPage } from "../../features/pages/domain/editorPage.ts";
 import { PagePageNoDeps } from "./PagePage.ts";
 
-const pagePage = () => Story.make(PagePageNoDeps, { locale: "en", pageId, mainAgentName: "Caw" });
+const pagePage = (opened: OpenedPage = OpenedPage.Existing({ pageId })) =>
+  Story.make(PagePageNoDeps, { locale: "en", opened, mainAgentName: "Caw" });
 
 describe("the Page route", () => {
   it.effect("the tab shows the Page's own title once it loads", () =>
@@ -32,6 +34,15 @@ describe("the Page route", () => {
 
       s.loaded("pages", []).loaded("page", page("", { title: "" }));
       assert.deepStrictEqual(Story.head(s.current), [Head.title("Page")]);
+    }),
+  );
+
+  it.effect("a new Page's draft is named New page in the tab, and loads no Page", () =>
+    Effect.gen(function* () {
+      const s = yield* pagePage(OpenedPage.New({ maybeParentId: Option.none() }));
+
+      s.loaded("pages", []);
+      assert.deepStrictEqual(Story.head(s.current), [Head.title("New page")]);
     }),
   );
 });
