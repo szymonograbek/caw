@@ -2,7 +2,7 @@ import { GetMainAgent } from "#queries/GetMainAgent";
 import { ListAgents } from "#queries/ListAgents";
 import { ListPages } from "#queries/ListPages";
 import { RefreshWorkspaceData, WorkspaceChange } from "#queries/workspaceChanges";
-import { WorkspaceEvent } from "@caw/plugin-web/page";
+import { PageId, WorkspaceEvent } from "@caw/plugin-web/page";
 import type { AgentSummary } from "@caw/plugin-web/web-agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import type { I18n } from "@lingui/core";
@@ -62,6 +62,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   LostWorkspaceFeed: {},
   ReceivedWorkspaceEvent: { event: WorkspaceEvent },
   RequestedNewPage: {},
+  RequestedSubpage: { parentId: PageId },
   ChoseSuggestion: { text: Schema.String },
 });
 
@@ -175,6 +176,7 @@ export const AppNoDeps = Html.component({
       ReceivedWorkspaceEvent: ({ event }) =>
         $.run(RefreshWorkspaceData.make({ change: WorkspaceChange.Announced({ event }) })),
       RequestedNewPage: () => $.model,
+      RequestedSubpage: () => $.model,
       ChoseSuggestion: () =>
         Option.match(loadedValue(loadStateOf($.queries.mainAgent)), {
           onNone: () => $.model,
@@ -227,7 +229,14 @@ export const AppNoDeps = Html.component({
           props: { locale, mainAgentName },
           onEmit: { RequestedNewPage: () => AppMessage.RequestedNewPage() },
         }),
-      Page: ({ params }) => PagePage(h, { key, props: { locale, pageId: params.pageId } }),
+      Page: ({ params }) =>
+        PagePage(h, {
+          key,
+          props: { locale, pageId: params.pageId, mainAgentName },
+          onEmit: {
+            RequestedSubpage: ({ parentId }) => AppMessage.RequestedSubpage({ parentId }),
+          },
+        }),
       Agent: ({ params }) =>
         AgentPage(h, {
           key,
