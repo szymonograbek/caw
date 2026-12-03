@@ -392,7 +392,7 @@ export const PageEditorNoDeps = PageEditorDef.make({
           SaveProblem(h, model.draft, i18n),
           MarkdownEditor(h, {
             markdown: shownText(model.draft, page.content),
-            opening: isUntouched(page, i18n._(untitled)) ? "TitleSelected" : "Unfocused",
+            opening: isUntouched(page.content, i18n._(untitled)) ? "TitleSelected" : "Unfocused",
             agents: agents.map(mentionAgent),
             label: i18n._(copy.editorLabel),
             placeholder: translateWith(i18n, copy.emptyHint, { name: h.props.mainAgentName }),

@@ -1,18 +1,12 @@
+import { newPageContent } from "@caw/plugin-web/page";
 import { msg } from "@lingui/core/macro";
-import { String } from "effect";
 
 /** The title a Page gets when the person creates it with one click. */
 export const untitled = msg`Untitled`;
 
-const firstHeading = /^# .*$/m;
-
 /**
- * Whether nobody has named or written on a Page since it was created: its title is still
- * `untitledTitle` and nothing follows the heading.
+ * Whether nobody has named or written on a Page since the person created it with one click:
+ * its content is still exactly what the server wrote for `untitledTitle`.
  */
-export const isUntouched = (
-  page: { readonly title: string; readonly content: string },
-  untitledTitle: string,
-): boolean =>
-  page.title === untitledTitle &&
-  String.isEmpty(String.trim(page.content.replace(firstHeading, "")));
+export const isUntouched = (content: string, untitledTitle: string): boolean =>
+  content === newPageContent(untitledTitle);

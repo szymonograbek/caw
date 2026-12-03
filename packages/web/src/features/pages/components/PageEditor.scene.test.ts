@@ -27,7 +27,8 @@ import {
 } from "../../../testing/fixtures.ts";
 import { childProps } from "../../../testing/childProps.ts";
 import { isOpen } from "../domain/commentThreads.ts";
-import { KeepDraftOnLeave } from "./keepDraftOnLeave.ts";
+import { PageLeave } from "../domain/pageLeave.ts";
+import { LeavePage } from "./leavePage.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
 import {
   ReloadCommentThreads,
@@ -96,7 +97,7 @@ const openOn = (
           }),
         )
         .expectMount(editorMount(content, (options.threads ?? []).filter(isOpen)))
-        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() })),
+        .expectMount(LeavePage({ pageId, leave: PageLeave.Keep() })),
     ),
   );
 
@@ -166,7 +167,10 @@ describe("a Page", () => {
         .expect(Locator.text("Unsaved changes"))
         .toExist()
         .expectMount(
-          KeepDraftOnLeave({ pageId, maybeEdit: Option.some({ base: "", text: "Find a GPU.\n" }) }),
+          LeavePage({
+            pageId,
+            leave: PageLeave.SaveDraft({ edit: { base: "", text: "Find a GPU.\n" } }),
+          }),
         )
         .expectMount(editorMount("Find a GPU.\n"));
     }),
@@ -226,24 +230,26 @@ describe("a Page", () => {
     }),
   );
 
-  it.effect("a Page nobody has named or written on opens with its title selected", () =>
-    Effect.gen(function* () {
-      const s = yield* editor();
-      const untouched = "# Untitled\n\n";
+  it.effect(
+    "a Page nobody has named or written on opens with its title selected, and leaving discards it",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* editor();
+        const untouched = "# Untitled\n\n";
 
-      s.pipe(withLists)
-        .loaded("pages", [])
-        .loaded("threads", [])
-        .loaded("page", page(untouched, { title: "Untitled" }))
-        .expectMount(
-          AttachMarkdownEditor({
-            ...editorArgs(untouched),
-            opening: "TitleSelected",
-            highlights: [],
-          }),
-        )
-        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() }));
-    }),
+        s.pipe(withLists)
+          .loaded("pages", [])
+          .loaded("threads", [])
+          .loaded("page", page(untouched, { title: "Untitled" }))
+          .expectMount(
+            AttachMarkdownEditor({
+              ...editorArgs(untouched),
+              opening: "TitleSelected",
+              highlights: [],
+            }),
+          )
+          .expectMount(LeavePage({ pageId, leave: PageLeave.Discard({ expected: untouched }) }));
+      }),
   );
 
   it.effect("a Page that does not exist says so, with no editor", () =>
@@ -335,7 +341,7 @@ describe("the comments beside a Page", () => {
         .loadFailed("threads", unavailable)
         .loaded("page", page("Find a GPU."))
         .expectMount(editorMount("Find a GPU."))
-        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() }))
+        .expectMount(LeavePage({ pageId, leave: PageLeave.Keep() }))
         .pipe(openComments)
         .expect(HtmlLocator.role("alert"))
         .toHaveText(/The comments did not load/)

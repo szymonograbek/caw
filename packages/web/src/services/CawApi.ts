@@ -1,5 +1,13 @@
 import { DashboardView } from "@caw/plugin-web/dashboard-node";
-import { NewPage, Page, PageEdit, PageEntry, WorkspaceEvent } from "@caw/plugin-web/page";
+import {
+  DiscardOutcome,
+  NewPage,
+  Page,
+  PageDiscard,
+  PageEdit,
+  PageEntry,
+  WorkspaceEvent,
+} from "@caw/plugin-web/page";
 import type { PageId } from "@caw/plugin-web/page";
 import { CommentThread, NewReply, NewThread } from "@caw/plugin-web/page-comment";
 import type { ThreadId } from "@caw/plugin-web/page-comment";
@@ -62,6 +70,8 @@ const withJsonBody = <S extends Schema.Constraint>(
   request: HttpClientRequest.HttpClientRequest,
 ) => HttpClientRequest.schemaBodyJson(schema)(request, body).pipe(Effect.mapError(unreadable));
 
+const encodeDiscard = Schema.encodeSync(Schema.fromJsonString(PageDiscard));
+
 const decodeChatEvents = Sse.decodeDataSchema(WebStreamEvent);
 
 const decodeWorkspaceEvents = Sse.decodeDataSchema(WorkspaceEvent);
@@ -88,6 +98,17 @@ export class CawApi extends Context.Service<
     readonly createPage: (page: NewPage) => Effect.Effect<Page, ApiError>;
     readonly page: (pageId: PageId) => Effect.Effect<Page, ApiError>;
     readonly savePage: (pageId: PageId, edit: PageEdit) => Effect.Effect<Page, ApiError>;
+    /** Removes the Page if its content is still `expected` and nothing hangs off it. */
+    readonly discardPage: (
+      pageId: PageId,
+      discard: PageDiscard,
+    ) => Effect.Effect<DiscardOutcome, ApiError>;
+    /**
+     * `discardPage` for a tab that is closing: the browser sends the request after the page
+     * is gone, and nobody reads the answer. It runs synchronously, so a `pagehide` handler
+     * can call it.
+     */
+    readonly discardPageOnExit: (pageId: PageId, discard: PageDiscard) => Effect.Effect<void>;
     readonly threads: (pageId: PageId) => Effect.Effect<ReadonlyArray<CommentThread>, ApiError>;
     readonly startThread: (
       pageId: PageId,
@@ -229,6 +250,23 @@ export class CawApi extends Context.Service<
 
           return yield* read(Page, request);
         }),
+        discardPage: Effect.fn("CawApi.discardPage")(function* (
+          pageId: PageId,
+          discard: PageDiscard,
+        ) {
+          const request = yield* withJsonBody(
+            PageDiscard,
+            discard,
+            HttpClientRequest.post(`${pagePath(pageId)}/discard`),
+          );
+
+          return yield* read(DiscardOutcome, request);
+        }),
+        discardPageOnExit: (pageId, discard) =>
+          Effect.sync(() => {
+            // A beacon outlives the tab, where an HttpClient request is cancelled with it.
+            navigator.sendBeacon(`${pagePath(pageId)}/discard`, encodeDiscard(discard));
+          }),
         threads: Effect.fn("CawApi.threads")(function* (pageId: PageId) {
           return yield* read(
             Schema.Array(CommentThread),

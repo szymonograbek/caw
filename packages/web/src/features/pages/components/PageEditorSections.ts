@@ -23,11 +23,13 @@ import type { Locale } from "../../../i18n/locales.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { AppRoute } from "../../../routes.ts";
 import { agentCrowGround } from "../../agents/domain/agentCrow.ts";
-import { DraftSave, PageDraft, unsavedEdit } from "../domain/pageDraft.ts";
+import { untitled } from "../domain/newPage.ts";
+import { DraftSave, PageDraft } from "../domain/pageDraft.ts";
+import { leaveOf } from "../domain/pageLeave.ts";
 import { ancestorsOf, subpagesOf } from "../domain/pageTree.ts";
 import { agentAvatar } from "./agentAvatar.ts";
 import type { CommentsButton } from "./CommentsPanel.ts";
-import { KeepDraftOnLeave } from "./keepDraftOnLeave.ts";
+import { LeavePage } from "./leavePage.ts";
 import { NewPageButton } from "./NewPageButton.ts";
 import { PageEditorMessage } from "./pageEditorMessage.ts";
 import { workLabel } from "./workLabel.ts";
@@ -80,13 +82,14 @@ const saveStatusCopy = (draft: PageDraft) =>
 
 /**
  * Says how the person's edits are doing, and nothing once they are saved. The element stays
- * while it is empty: it keeps the draft when the person leaves the Page.
+ * while it is empty: when the person leaves the Page, it saves the draft or discards a Page
+ * nobody wrote on.
  */
-const SaveStatus = (h: H, draft: PageDraft, pageId: PageId, i18n: I18n) =>
+const SaveStatus = (h: H, draft: PageDraft, page: Page, i18n: I18n) =>
   Option.match(saveStatusCopy(draft), {
     onNone: () => StatusText(h, { text: "", tone: "Quiet" }),
     onSome: (status) => StatusText(h, { text: i18n._(status.text), tone: status.tone }),
-  }).onMount(KeepDraftOnLeave({ pageId, maybeEdit: unsavedEdit(draft) }));
+  }).onMount(LeavePage({ pageId: page.id, leave: leaveOf(page.content, draft, i18n._(untitled)) }));
 
 export const SaveProblem = (h: H, draft: PageDraft, i18n: I18n) =>
   PageDraft.match(draft, {
@@ -200,7 +203,7 @@ export const PageBar = (
   ColumnBar(h, {
     start: PathView(h, context),
     end: [
-      SaveStatus(h, options.draft, options.page.id, context.i18n),
+      SaveStatus(h, options.draft, options.page, context.i18n),
       PresenceView(h, options.page.present, context.i18n),
       options.commentsButton,
     ],

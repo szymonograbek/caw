@@ -1,4 +1,4 @@
-import { Page, PageEntry, PageWork, WorkspaceEvent } from "@caw/plugin-web/page";
+import { DiscardOutcome, Page, PageEntry, PageWork, WorkspaceEvent } from "@caw/plugin-web/page";
 import { WebStreamEvent } from "@caw/plugin-web/web-message";
 import { it } from "@effect/vitest";
 import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
@@ -123,6 +123,20 @@ describe("CawApi", () => {
       expect(answer).toEqual(merged);
       expect(requests).toEqual([`PUT /api/pages/${pageId} {"base":"","text":"Find a GPU."}`]);
     }).pipe(Effect.provide(fakeApi(200, encodePage(merged), requests)));
+  });
+
+  it.effect("asks to discard a Page with the content it must still have", () => {
+    const requests: Array<string> = [];
+
+    return Effect.gen(function* () {
+      const api = yield* CawApi;
+      const answer = yield* api.discardPage(pageId, { expected: "# Untitled\n\n" });
+
+      expect(answer).toEqual(DiscardOutcome.cases.Kept.make({}));
+      expect(requests).toEqual([
+        `POST /api/pages/${pageId}/discard {"expected":"# Untitled\\n\\n"}`,
+      ]);
+    }).pipe(Effect.provide(fakeApi(200, `{"_tag":"Kept"}`, requests)));
   });
 
   it.effect("lists Pages with a missing parent as none", () => {
