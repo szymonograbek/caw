@@ -1,7 +1,6 @@
-import type { PageEntry } from "@caw/plugin-web/page";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Array, Data, Option } from "effect";
-import type { CrewMember } from "./crew.ts";
+import type { AgentWork, CrewMember } from "./crew.ts";
 
 export type AgentMenuChoice = Data.TaggedEnum<{
   Agent: { readonly agentId: AgentId };
@@ -42,21 +41,21 @@ export const shownMemberOf = (
 
 export interface CrewWork {
   readonly member: CrewMember;
-  readonly page: PageEntry;
-  /** How many other Agents are working on a Page too. */
+  readonly work: AgentWork;
+  /** How many other Agents are at work on a Page too. */
   readonly others: number;
 }
 
 /** The first Agent at work on a Page, in crew order, and how many more are. */
 export const crewWorkOf = (crew: ReadonlyArray<CrewMember>): Option.Option<CrewWork> => {
   const working = crew.flatMap((member) =>
-    Option.match(member.maybeWorkingOn, {
+    Option.match(member.maybeWork, {
       onNone: () => [],
-      onSome: (page) => [{ member, page }],
+      onSome: (work) => [{ member, work }],
     }),
   );
 
   return Array.head(working).pipe(
-    Option.map(({ member, page }) => ({ member, page, others: working.length - 1 })),
+    Option.map(({ member, work }) => ({ member, work, others: working.length - 1 })),
   );
 };

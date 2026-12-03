@@ -159,6 +159,22 @@ describe("the agent menu", () => {
     }),
   );
 
+  it.effect(
+    "while the Main Agent reads a Page, the link and its row say reading, not working",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loadedMenu();
+        const inbox = entry("inbox", "Inbox", Option.none(), PageWork.cases.Reading.make({}));
+
+        s.loaded("pages", [inbox])
+          .expect(HtmlLocator.role("link", { name: "Caw is reading Inbox" }))
+          .toHaveText("reading Inbox")
+          .childEmit(Menu, MenuEvents.RequestedOpen({ reason: "trigger-press", triggerId: null }))
+          .expect(row(/^Caw/))
+          .toHaveText("CawReading Inbox");
+      }),
+  );
+
   it.effect("shows nothing until Caw names the Main Agent", () =>
     Effect.gen(function* () {
       const s = yield* menuOf();

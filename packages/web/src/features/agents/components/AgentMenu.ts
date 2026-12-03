@@ -31,22 +31,33 @@ import {
   shownMemberOf,
 } from "../domain/agentMenu.ts";
 import type { CrewMember } from "../domain/crew.ts";
-import { crewOf } from "../domain/crew.ts";
+import { AgentWork, crewOf } from "../domain/crew.ts";
 
 const copy = {
   chatWith: msg({ message: "Chat with {name}" }),
   heading: msg`Chat with`,
-  workingOn: msg({ message: "Working on {page}" }),
   newAgent: msg`New agent`,
   retry: msg({ message: "Your agents did not load. {reason} Try again" }),
-  work: msg({ message: "working on {page}" }),
-  workLabel: msg({ message: "{name} is working on {page}" }),
   moreWork: msg({ message: "+{count}" }),
   moreWorkLabel: msg({
     message:
-      "{name} is working on {page}. {count, plural, one {# more agent is working} other {# more agents are working}}",
+      "{work}. {count, plural, one {# more agent is working} other {# more agents are working}}",
   }),
 };
+
+/** How each kind of work reads: on the Agent's menu row, in the link beside the button, and as that link's full label. */
+const workCopy = AgentWork.$match({
+  Reading: () => ({
+    row: msg({ message: "Reading {page}" }),
+    link: msg({ message: "reading {page}" }),
+    label: msg({ message: "{name} is reading {page}" }),
+  }),
+  Working: () => ({
+    row: msg({ message: "Working on {page}" }),
+    link: msg({ message: "working on {page}" }),
+    label: msg({ message: "{name} is working on {page}" }),
+  }),
+});
 
 export const AgentMenuState = UiSchema.TaggedEnum({
   Closed: {},
@@ -104,10 +115,10 @@ const choiceFor = (
   value: agentValue(member.agent.id),
   title: member.agent.name,
   ground: member.ground,
-  maybeDetail: Option.match(member.maybeWorkingOn, {
-    onSome: (page) =>
+  maybeDetail: Option.match(member.maybeWork, {
+    onSome: (work) =>
       Option.some({
-        text: translateWith(i18n, copy.workingOn, { page: page.title }),
+        text: translateWith(i18n, workCopy(work).row, { page: work.page.title }),
         tone: "Live" as const,
       }),
     onNone: () =>
@@ -116,21 +127,28 @@ const choiceFor = (
   isChosen: Option.contains(maybeOpenAgentId, member.agent.id),
 });
 
-const workView = <M>(h: Html.H<M>, work: CrewWork, i18n: I18n) => {
-  const values = { name: work.member.agent.name, page: work.page.title };
+const workView = <M>(h: Html.H<M>, crewWork: CrewWork, i18n: I18n) => {
+  const { member, work, others } = crewWork;
+
+  const wording = workCopy(work);
+
+  const label = translateWith(i18n, wording.label, {
+    name: member.agent.name,
+    page: work.page.title,
+  });
 
   return WorkLink(h, {
     href: AppRoute.Page.href({ params: { pageId: work.page.id } }),
     label:
-      work.others === 0
-        ? translateWith(i18n, copy.workLabel, values)
-        : i18n._({ ...copy.moreWorkLabel, values: { ...values, count: work.others } }),
-    text: translateWith(i18n, copy.work, { page: work.page.title }),
-    ground: work.member.ground,
+      others === 0
+        ? label
+        : i18n._({ ...copy.moreWorkLabel, values: { work: label, count: others } }),
+    text: translateWith(i18n, wording.link, { page: work.page.title }),
+    ground: member.ground,
     maybeMore:
-      work.others === 0
+      others === 0
         ? Option.none()
-        : Option.some(translateWith(i18n, copy.moreWork, { count: i18n.number(work.others) })),
+        : Option.some(translateWith(i18n, copy.moreWork, { count: i18n.number(others) })),
   });
 };
 

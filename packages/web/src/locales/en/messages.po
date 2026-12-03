@@ -31,6 +31,10 @@ msgstr "{name} is on this page"
 msgid "{name} is reading"
 msgstr "{name} is reading"
 
+#: src/features/agents/components/AgentMenu.ts
+msgid "{name} is reading {page}"
+msgstr "{name} is reading {page}"
+
 #: src/features/pages/components/CommentsPanel.ts
 msgid "{name} is replying…"
 msgstr "{name} is replying…"
@@ -44,13 +48,13 @@ msgstr "{name} is working"
 msgid "{name} is working on {page}"
 msgstr "{name} is working on {page}"
 
-#: src/features/agents/components/AgentMenu.ts
-msgid "{name} is working on {page}. {count, plural, one {# more agent is working} other {# more agents are working}}"
-msgstr "{name} is working on {page}. {count, plural, one {# more agent is working} other {# more agents are working}}"
-
 #: src/features/dashboard/components/Dashboard.ts
 msgid "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 msgstr "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
+
+#: src/features/agents/components/AgentMenu.ts
+msgid "{work}. {count, plural, one {# more agent is working} other {# more agents are working}}"
+msgstr "{work}. {count, plural, one {# more agent is working} other {# more agents are working}}"
 
 #: src/features/agents/components/AgentMenu.ts
 #: src/features/pages/components/PageEditorSections.ts
@@ -292,6 +296,14 @@ msgstr "Pages"
 #: src/features/agents/components/NewAgentDialog.ts
 msgid "Purpose"
 msgstr "Purpose"
+
+#: src/features/agents/components/AgentMenu.ts
+msgid "reading {page}"
+msgstr "reading {page}"
+
+#: src/features/agents/components/AgentMenu.ts
+msgid "Reading {page}"
+msgstr "Reading {page}"
 
 #: src/features/chat/components/ChatView.ts
 msgid "Reconnecting…"
