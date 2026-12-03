@@ -3,13 +3,25 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Language: en\n"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
+msgstr "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
+
 #: src/features/dashboard/components/Dashboard.ts
 msgid "{count, plural, one {# part did not show} other {# parts did not show}}"
 msgstr "{count, plural, one {# part did not show} other {# parts did not show}}"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "{name} is on this page"
+msgstr "{name} is on this page"
+
 #: src/features/pages/components/workLabel.ts
 msgid "{name} is reading"
 msgstr "{name} is reading"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "{name} is replying…"
+msgstr "{name} is replying…"
 
 #: src/features/chat/components/ChatView.ts
 #: src/features/pages/components/workLabel.ts
@@ -24,13 +36,29 @@ msgstr "{name} writes this page for you. Say what you want to keep an eye on, an
 msgid "{name}, working on {page}"
 msgstr "{name}, working on {page}"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "+{count}"
+msgstr "+{count}"
+
 #: src/pages/pages/PagesPage.ts
 msgid "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
 msgstr "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
 
+#: src/features/pages/components/CommentsRail.ts
+msgid "Add a comment"
+msgstr "Add a comment"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Add subpage"
+msgstr "Add subpage"
+
 #: src/App.ts
 msgid "Agent"
 msgstr "Agent"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Agents on this page"
+msgstr "Agents on this page"
 
 #: src/features/agents/components/NewAgentDialog.ts
 msgid "An agent has its own memory and keeps one continuous chat with you."
@@ -57,6 +85,7 @@ msgid "Build my dashboard: what my agents are working on, and the pages I am wri
 msgstr "Build my dashboard: what my agents are working on, and the pages I am writing."
 
 #: src/features/agents/components/NewAgentDialog.ts
+#: src/features/pages/components/CommentsRail.ts
 #: src/features/pages/components/NewPageDialog.ts
 msgid "Cancel"
 msgstr "Cancel"
@@ -85,6 +114,27 @@ msgstr "Chat with {name}"
 #: src/features/chat/components/ChatView.ts
 msgid "Close chat"
 msgstr "Close chat"
+
+#: src/features/pages/components/CommentsRail.ts
+#: src/features/pages/components/PageEditor.ts
+msgid "Comment"
+msgstr "Comment"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Comment on “{quote}”"
+msgstr "Comment on “{quote}”"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Comment on the selected text"
+msgstr "Comment on the selected text"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Comments"
+msgstr "Comments"
+
+#: src/features/pages/components/PageEditor.ts
+msgid "Comments on this page"
+msgstr "Comments on this page"
 
 #: src/features/agents/components/NewAgentDialog.ts
 msgid "Create agent"
@@ -150,10 +200,6 @@ msgstr "How can I help?"
 msgid "Inside"
 msgstr "Inside"
 
-#: src/pages/pages/PagePage.ts
-msgid "Loading"
-msgstr "Loading"
-
 #: src/features/chat/components/ChatView.ts
 msgid "Loading messages"
 msgstr "Loading messages"
@@ -165,6 +211,10 @@ msgstr "Loading pages"
 #: src/features/dashboard/components/Dashboard.ts
 msgid "Loading the dashboard"
 msgstr "Loading the dashboard"
+
+#: src/features/pages/components/PageEditor.ts
+msgid "Loading the page"
+msgstr "Loading the page"
 
 #: src/features/chat/components/ChatView.ts
 msgid "Message {name}"
@@ -179,6 +229,10 @@ msgstr "Name"
 msgid "New agent"
 msgstr "New agent"
 
+#: src/features/pages/components/CommentsRail.ts
+msgid "New comment"
+msgstr "New comment"
+
 #: src/features/pages/components/NewPageDialog.ts
 #: src/pages/pages/PagesPage.ts
 msgid "New page"
@@ -187,6 +241,10 @@ msgstr "New page"
 #: src/features/chat/components/ChatView.ts
 msgid "New session"
 msgstr "New session"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Not saved"
+msgstr "Not saved"
 
 #: src/features/pages/components/NewPageDialog.ts
 msgid "Nothing, a top-level page"
@@ -204,9 +262,14 @@ msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every sess
 msgid "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
 msgstr "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
 
+#: src/features/pages/components/PageEditorSections.ts
 #: src/pages/pages/PagePage.ts
 msgid "Page"
 msgstr "Page"
+
+#: src/features/pages/components/PageEditor.ts
+msgid "Page content"
+msgstr "Page content"
 
 #: src/features/agents/components/CrewBar.ts
 #: src/pages/pages/PagesPage.ts
@@ -221,17 +284,81 @@ msgstr "Purpose"
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
+#: src/features/pages/components/CommentsRail.ts
+msgid "Reopen"
+msgstr "Reopen"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Reopening…"
+msgstr "Reopening…"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Reply"
+msgstr "Reply"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Resolve"
+msgstr "Resolve"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Resolved ({count})"
+msgstr "Resolved ({count})"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Resolving…"
+msgstr "Resolving…"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Save again"
+msgstr "Save again"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Saved"
+msgstr "Saved"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Saving…"
+msgstr "Saving…"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Select text in the page and choose Comment to ask an agent about it."
+msgstr "Select text in the page and choose Comment to ask an agent about it."
+
 #: src/features/chat/components/ChatView.ts
 msgid "Send"
 msgstr "Send"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Send again"
+msgstr "Send again"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Send reply"
+msgstr "Send reply"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Sending…"
+msgstr "Sending…"
 
 #: src/features/chat/components/ChatView.ts
 msgid "Stop"
 msgstr "Stop"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Subpages"
+msgstr "Subpages"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "That did not go through. {reason}"
+msgstr "That did not go through. {reason}"
+
 #: src/features/chat/components/ChatView.ts
 msgid "That did not work. {reason}"
 msgstr "That did not work. {reason}"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "The comments did not load. {reason}"
+msgstr "The comments did not load. {reason}"
 
 #: src/features/dashboard/components/Dashboard.ts
 msgid "The dashboard did not come out right"
@@ -249,6 +376,10 @@ msgstr "The link may be old, or what it pointed to was removed."
 msgid "The pages did not load"
 msgstr "The pages did not load"
 
+#: src/features/pages/components/CommentsRail.ts
+msgid "The text this comment was on is gone."
+msgstr "The text this comment was on is gone."
+
 #: src/domain/apiProblem.ts
 msgid "This agent does not exist."
 msgstr "This agent does not exist."
@@ -257,9 +388,17 @@ msgstr "This agent does not exist."
 msgid "This chat did not open"
 msgstr "This chat did not open"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "This page did not open"
+msgstr "This page did not open"
+
 #: src/pages/NotFoundPage.ts
 msgid "This page does not exist"
 msgstr "This page does not exist"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "This page does not exist. It may have been moved or removed."
+msgstr "This page does not exist. It may have been moved or removed."
 
 #: src/features/pages/components/NewPageDialog.ts
 msgid "Title"
@@ -271,13 +410,23 @@ msgstr "Tools used in this turn"
 
 #: src/features/chat/components/ChatView.ts
 #: src/features/dashboard/components/Dashboard.ts
+#: src/features/pages/components/CommentsRail.ts
+#: src/features/pages/components/PageEditorSections.ts
 #: src/pages/pages/PagesPage.ts
 msgid "Try again"
 msgstr "Try again"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
+
 #: src/features/dashboard/components/Dashboard.ts
 msgid "What went wrong"
 msgstr "What went wrong"
+
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Where this page sits"
+msgstr "Where this page sits"
 
 #: src/features/agents/components/CrewBar.ts
 msgid "Workspace"
@@ -291,7 +440,12 @@ msgstr "Write down what you need"
 msgid "Write what you need on it. An agent picks it up when you pause."
 msgstr "Write what you need on it. An agent picks it up when you pause."
 
+#: src/features/pages/components/PageEditor.ts
+msgid "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
+msgstr "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
+
 #: src/features/chat/components/ChatView.ts
+#: src/features/pages/components/CommentsRail.ts
 msgid "You"
 msgstr "You"
 
@@ -303,6 +457,18 @@ msgstr "Your agents"
 msgid "Your agents did not load. {reason} Try again"
 msgstr "Your agents did not load. {reason} Try again"
 
+#: src/features/pages/components/PageEditorSections.ts
+msgid "Your changes are not saved yet. {reason}"
+msgstr "Your changes are not saved yet. {reason}"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Your comment was not sent. {reason}"
+msgstr "Your comment was not sent. {reason}"
+
 #: src/features/chat/components/ChatView.ts
 msgid "Your message was not sent. {reason}"
 msgstr "Your message was not sent. {reason}"
+
+#: src/features/pages/components/CommentsRail.ts
+msgid "Your reply was not sent. {reason}"
+msgstr "Your reply was not sent. {reason}"

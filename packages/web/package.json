@@ -17,6 +17,8 @@
     "@fontsource-variable/hanken-grotesk": "5.3.0",
     "@gloaming/caw-plugin-sdk": "workspace:*",
     "@lingui/core": "6.12.0",
+    "@milkdown/crepe": "7.23.1",
+    "@milkdown/kit": "7.23.1",
     "@stylexjs/stylex": "0.19.2",
     "effect": "4.2.0",
     "marked": "18.4.0"
@@ -29,6 +31,7 @@
     "@lingui/format-po": "6.12.0",
     "@lingui/vite-plugin": "6.12.0",
     "@stylexjs/unplugin": "0.19.2",
+    "happy-dom": "21.0.4",
     "vite": "8.4.1"
   }
 }

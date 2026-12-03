@@ -278,7 +278,14 @@ export const AppNoDeps = Html.component({
           props: { locale, mainAgentName },
           onEmit: { RequestedNewPage: () => AppMessage.RequestedNewPage() },
         }),
-      Page: ({ params }) => PagePage(h, { key, props: { locale, pageId: params.pageId } }),
+      Page: ({ params }) =>
+        PagePage(h, {
+          key,
+          props: { locale, pageId: params.pageId, mainAgentName },
+          onEmit: {
+            RequestedSubpage: ({ parentId }) => AppMessage.RequestedSubpage({ parentId }),
+          },
+        }),
       Agent: ({ params }) =>
         AgentPage(h, {
           key,
