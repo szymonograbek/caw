@@ -4,28 +4,28 @@ import { dashboardExample, dashboardLibrary } from "./dashboard/dashboard-librar
 export const webGuide: GuidePage = {
   topic: "web",
   summary: "The web Channel: one continuous chat per Agent over a local HTTP API",
-  body: `The web Channel serves a JSON API on 127.0.0.1 for a custom UI. Each Agent has exactly one web chat: an inline Conversation whose external id is the Agent's id, so it never opens threads. Write Markdown there.
+  body: `The web Channel serves a JSON API on 127.0.0.1 for a custom UI, every endpoint under /api. Each Agent has exactly one web chat: an inline Conversation whose external id is the Agent's id, so it never opens threads. Write Markdown there.
 
 \`caw web\` prints the API's URL and its bearer token. Every request needs \`Authorization: Bearer <token>\`; without it the answer is 401. The token is generated on first start and kept by the plugin. The port comes from the plugin's \`port\` setting (\`caw plugin set web port=8787\`); 0, the default, picks a free port at each start.
 
 Endpoints:
-- GET /agents lists Agents as [{id, name, description}]; description is one line, or null when the Agent has none.
-- POST /agents {name, purpose?, description?} adds an Agent, as \`caw agent add\` does, and opens its web chat. It answers with the Agent as {id, name, description}.
-- GET /agents/<id>/messages?after=<seq>&limit=<n> reads stored messages after seq, oldest first. Each has id, agentId, seq, role (person or agent), text and at.
-- POST /agents/<id>/messages {text} posts as the person (the plugin's \`person\` setting, default "you").
-- POST /agents/<id>/new starts a new Session; POST /agents/<id>/stop interrupts the Turn. Both answer {text}.
-- GET /agents/<id>/stream is a Server-Sent Events stream of Message, Typing ({active}) and ToolCall ({id, name, input}) events.
+- GET /api/agents lists Agents as [{id, name, description}]; description is one line, or null when the Agent has none.
+- POST /api/agents {name, purpose?, description?} adds an Agent, as \`caw agent add\` does, and opens its web chat. It answers with the Agent as {id, name, description}.
+- GET /api/agents/<id>/messages?after=<seq>&limit=<n> reads stored messages after seq, oldest first. Each has id, agentId, seq, role (person or agent), text and at.
+- POST /api/agents/<id>/messages {text} posts as the person (the plugin's \`person\` setting, default "you").
+- POST /api/agents/<id>/new starts a new Session; POST /api/agents/<id>/stop interrupts the Turn. Both answer {text}.
+- GET /api/agents/<id>/stream is a Server-Sent Events stream of Message, Typing ({active}) and ToolCall ({id, name, input}) events.
 
 The workspace (\`caw guide pages\`, \`caw guide dashboard\`):
-- GET /main is the Main Agent as {id, name, description}, created on first use. Its web chat is the Home page's chat.
-- GET /dashboard is the Dashboard as a tree: {_tag: "Empty"}, {_tag: "Ready", dashboard, problems} or {_tag: "Invalid", problems}.
-- GET /pages lists Pages as [{id, title, parentId, work}], parents before their subpages. work is Idle, Reading (the Main Agent is reviewing it) or Working ({agentId, agentName}).
-- POST /pages {title, parentId} adds a Page and answers it with its content.
-- GET /pages/<id> reads one Page, with present: the Agents on it now as [{agentId, agentName}], in arrival order; PUT /pages/<id> {base, text} saves the person's edit, where base is the content the edit started from. When an Agent changed the Page since, the edit is applied on top of the Agent's text, and the answer is the merged Page. Each PUT restarts the Page's review timer.
-- GET /pages/<id>/comments lists the Page's comment threads, oldest first: {id, pageId, anchor {quote, prefix, suffix}, comments [{id, author, text, at}], status (Open or Resolved {at}), work (Idle or Replying {agentId, agentName})}.
-- POST /pages/<id>/comments {anchor, text} opens a thread as the person (201); an Agent answers it in the background (\`caw guide pages\`).
-- POST /comments/<thread-id>/replies {text} replies as the person and reopens a resolved thread. POST /comments/<thread-id>/resolve and /reopen set its status.
-- GET /workspace/stream is a Server-Sent Events stream of ChangedPages, ChangedPage ({pageId}), ChangedWork ({pageId, work}), ChangedComments ({pageId}), ChangedPresence ({pageId, present}), ChangedDashboard and ChangedAgents events.`,
+- GET /api/main is the Main Agent as {id, name, description}, created on first use. Its web chat is the Home page's chat.
+- GET /api/dashboard is the Dashboard as a tree: {_tag: "Empty"}, {_tag: "Ready", dashboard, problems} or {_tag: "Invalid", problems}.
+- GET /api/pages lists Pages as [{id, title, parentId, work}], parents before their subpages. work is Idle, Reading (the Main Agent is reviewing it) or Working ({agentId, agentName}).
+- POST /api/pages {title, parentId} adds a Page and answers it with its content.
+- GET /api/pages/<id> reads one Page, with present: the Agents on it now as [{agentId, agentName}], in arrival order; PUT /api/pages/<id> {base, text} saves the person's edit, where base is the content the edit started from. When an Agent changed the Page since, the edit is applied on top of the Agent's text, and the answer is the merged Page. Each PUT restarts the Page's review timer.
+- GET /api/pages/<id>/comments lists the Page's comment threads, oldest first: {id, pageId, anchor {quote, prefix, suffix}, comments [{id, author, text, at}], status (Open or Resolved {at}), work (Idle or Replying {agentId, agentName})}.
+- POST /api/pages/<id>/comments {anchor, text} opens a thread as the person (201); an Agent answers it in the background (\`caw guide pages\`).
+- POST /api/comments/<thread-id>/replies {text} replies as the person and reopens a resolved thread. POST /api/comments/<thread-id>/resolve and /reopen set its status.
+- GET /api/workspace/stream is a Server-Sent Events stream of ChangedPages, ChangedPage ({pageId}), ChangedWork ({pageId, work}), ChangedComments ({pageId}), ChangedPresence ({pageId, present}), ChangedDashboard and ChangedAgents events.`,
 };
 
 export const pagesGuide: GuidePage = {

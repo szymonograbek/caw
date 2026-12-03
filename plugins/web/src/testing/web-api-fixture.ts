@@ -46,9 +46,13 @@ export const setupWebApi = Effect.gen(function* () {
   const { url, token } = yield* connection;
   const http = yield* HttpClient.HttpClient;
 
+  /** Sends `request`, whose path is relative to the API's `/api` root. */
   const call = (request: HttpClientRequest.HttpClientRequest, bearer = token) =>
     http.execute(
-      request.pipe(HttpClientRequest.prependUrl(url), HttpClientRequest.bearerToken(bearer)),
+      request.pipe(
+        HttpClientRequest.prependUrl(`${url}/api`),
+        HttpClientRequest.bearerToken(bearer),
+      ),
     );
 
   const json = <A, I>(schema: Schema.Codec<A, I>, request: HttpClientRequest.HttpClientRequest) =>

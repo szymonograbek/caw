@@ -128,6 +128,17 @@ const routes = HttpRouter.addAll(
   }),
 );
 
-/** The web Channel's JSON API, behind the bearer token. */
+/** The API's routes live under this path, so the web client's own routes, such as `/pages/:id`, never meet them. */
+const apiPrefix = "/api";
+
+const underApiPrefix = Layer.effect(
+  HttpRouter.HttpRouter,
+  HttpRouter.HttpRouter.useSync((router) => router.prefixed(apiPrefix)),
+);
+
+/** The web Channel's JSON API under `/api`, behind the bearer token. */
 export const webApi = (token: Redacted.Redacted) =>
-  Layer.mergeAll(routes, workspaceRoutes, requireToken(token));
+  Layer.mergeAll(
+    Layer.mergeAll(routes, workspaceRoutes).pipe(Layer.provide(underApiPrefix)),
+    requireToken(token),
+  );
