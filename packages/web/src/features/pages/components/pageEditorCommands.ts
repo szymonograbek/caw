@@ -1,6 +1,6 @@
 import { CommentAnchor, CommentThread, ThreadId } from "@caw/plugin-web/page-comment";
 import { Page, PageId } from "@caw/plugin-web/page";
-import { Duration, Effect, Layer, Schema } from "effect";
+import { Duration, Effect, Layer, Option, Schema } from "effect";
 import { Command } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { GetPage } from "#queries/GetPage";
@@ -50,7 +50,7 @@ export class CreatePage extends Command.Service<CreatePage>()("pages/CreatePage"
       const api = yield* CawApi;
 
       return ({ title, parentId, content }) =>
-        api.createPage({ title, parentId }).pipe(
+        api.createPage({ title, parentId, content: Option.none(), draft: Option.none() }).pipe(
           Effect.filterOrElse(
             (created) => created.content === content,
             (created) =>

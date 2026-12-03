@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 import { PageId, reservedPageId } from "./page.ts";
-import { freshId } from "./page-tree.ts";
+import { freshId, newPageOf } from "./page-tree.ts";
 
 describe("a new Page's id", () => {
   it("is the title's slug, numbered when another Page has it", () => {
@@ -30,4 +30,20 @@ describe("a new Page's id", () => {
       return Schema.is(PageId)(id) && !taken.includes(id);
     },
   );
+});
+
+describe("a new Page made from text", () => {
+  it("takes its title from the text's first heading", () => {
+    expect(newPageOf("Untitled", "# Homelab\n\nFind a GPU.")).toEqual({
+      title: "Homelab",
+      content: "# Homelab\n\nFind a GPU.",
+    });
+  });
+
+  it("gets the given title as its heading when the text has none", () => {
+    expect(newPageOf("Untitled", "Find a GPU.")).toEqual({
+      title: "Untitled",
+      content: "# Untitled\n\nFind a GPU.",
+    });
+  });
 });

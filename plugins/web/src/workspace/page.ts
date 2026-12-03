@@ -66,14 +66,6 @@ export class Page extends Schema.Class<Page, { readonly brand: unique symbol }>(
  */
 export const newPageContent = (title: string): string => `# ${title}\n\n`;
 
-/** What `POST /pages` takes: the title, and the Page it goes under. */
-export const NewPage = Schema.Struct({
-  title: Schema.NonEmptyString,
-  parentId: Schema.OptionFromNullOr(PageId),
-});
-
-export type NewPage = typeof NewPage.Type;
-
 /**
  * What `PUT /pages/:id` takes: the person's text, and `base`, the content that
  * text was edited from. When an Agent changed the Page since `base`, the server
@@ -82,6 +74,35 @@ export type NewPage = typeof NewPage.Type;
 export const PageEdit = Schema.Struct({ base: Schema.String, text: Schema.String });
 
 export type PageEdit = typeof PageEdit.Type;
+
+/**
+ * Names a new Page's draft in the web app, from the moment the person starts it. The client
+ * makes it up and sends it with every request that creates the draft, so the server creates
+ * one Page however many of those arrive.
+ */
+export const DraftKey = Schema.String.check(Schema.isPattern(/^[a-z0-9]{8,64}$/)).pipe(
+  Schema.brand("DraftKey"),
+);
+
+export type DraftKey = typeof DraftKey.Type;
+
+/**
+ * What `POST /pages` takes: the title, the Page it goes under, and optionally its first
+ * content and the draft it comes from.
+ *
+ * `content.text` is the Page's Markdown; its first `# ` heading is the title, and `title`
+ * becomes the heading when it has none. A request whose `draft` already became a Page creates
+ * nothing: it saves `content` on that Page as an edit from `content.base`, the text an earlier
+ * request for the draft carried, and answers it. Every other request ignores `base`.
+ */
+export const NewPage = Schema.Struct({
+  title: Schema.NonEmptyString,
+  parentId: Schema.OptionFromNullOr(PageId),
+  content: Schema.OptionFromOptionalKey(PageEdit),
+  draft: Schema.OptionFromOptionalKey(DraftKey),
+});
+
+export type NewPage = typeof NewPage.Type;
 
 /** What `GET /workspace/stream` pushes, one Server-Sent Event each, named by `_tag`. */
 export const WorkspaceEvent = Schema.TaggedUnion({

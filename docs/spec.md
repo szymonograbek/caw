@@ -287,7 +287,8 @@ The Claude Agent SDK Harness (see above).
   | `GET /api/main` | the Main Agent as `{ id, name, description }`, created on first use with a description |
   | `GET /api/dashboard` | the Dashboard: `Empty`, `Ready { dashboard, problems }` or `Invalid { problems }` |
   | `GET /api/pages` | `[{ id, title, parentId, work }]`, parents before their subpages |
-  | `POST /api/pages {title, parentId}` | adds a Page; answers it with its content (201) |
+  | `POST /api/pages {title, parentId, content?, draft?}` | adds a Page; answers it with its content (201). `content` is `{base, text}`: `text` is its first Markdown, titled by its first `# ` heading, or by `title` written as that heading when it has none. `draft` is the web app's key for the draft: a request for a draft that already became a Page saves `text` on it as an edit from `base` instead, so one draft makes one Page however many requests arrive, in any order |
+  | `GET /api/drafts/:key` | the Page the draft `key` became; 404 when none exists |
   | `GET /api/pages/:id` | one Page with its content, `work` and `present` (the Agents on it, in arrival order); 404 when unknown |
   | `PUT /api/pages/:id {base, text}` | saves the person's edit on top of the newest file and restarts the Page's review timer; answers the merged Page |
   | `GET /api/pages/:id/comments` | the Page's comment threads, open and resolved, oldest first; 404 when the Page is unknown |
