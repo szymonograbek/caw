@@ -7,6 +7,14 @@ msgstr ""
 msgid "{count, plural, =0 {Comments} one {# comment} other {# comments}}"
 msgstr "{count, plural, =0 {Comments} one {# comment} other {# comments}}"
 
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "{count, plural, one {# character left.} other {# characters left.}}"
+msgstr "{count, plural, one {# character left.} other {# characters left.}}"
+
+#: src/features/agents/components/NewAgentDialog.ts
+msgid "{count, plural, one {# character too many.} other {# characters too many.}}"
+msgstr "{count, plural, one {# character too many.} other {# characters too many.}}"
+
 #: src/features/pages/components/PageEditorSections.ts
 msgid "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
 msgstr "{count, plural, one {# more agent is on this page} other {# more agents are on this page}}"
@@ -173,12 +181,12 @@ msgid "e.g. Atlas"
 msgstr "e.g. Atlas"
 
 #: src/features/agents/components/NewAgentDialog.ts
-msgid "e.g. Plans my week"
-msgstr "e.g. Plans my week"
+msgid "e.g. Check my calendar before planning anything. Keep notes short."
+msgstr "e.g. Check my calendar before planning anything. Keep notes short."
 
 #: src/features/agents/components/NewAgentDialog.ts
-msgid "e.g. Plans my week and keeps my notes in order"
-msgstr "e.g. Plans my week and keeps my notes in order"
+msgid "e.g. Plans my week and keeps my notes tidy"
+msgstr "e.g. Plans my week and keeps my notes tidy"
 
 #: src/pages/NotFoundPage.ts
 msgid "Go home"
@@ -247,12 +255,12 @@ msgid "Open full chat"
 msgstr "Open full chat"
 
 #: src/features/agents/components/NewAgentDialog.ts
-msgid "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
-msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
+msgid "Optional. A short summary shown next to the agent and used to pick the right agent for work on a Page."
+msgstr "Optional. A short summary shown next to the agent and used to pick the right agent for work on a Page."
 
 #: src/features/agents/components/NewAgentDialog.ts
-msgid "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
-msgstr "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages."
+msgid "Optional. Instructions the agent always follows, such as how to work and what to know about you."
+msgstr "Optional. Instructions the agent always follows, such as how to work and what to know about you."
 
 #: src/pages/pages/PagePage.ts
 msgid "Page"

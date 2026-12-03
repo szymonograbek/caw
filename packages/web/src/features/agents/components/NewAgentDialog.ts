@@ -1,5 +1,6 @@
 import { ListAgents } from "#queries/ListAgents";
 import { AgentSummary, NewAgentBody } from "@caw/plugin-web/web-agent";
+import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Effect, Layer, Option, Schema } from "effect";
 import { Command, Component, UiSchema } from "effect/ui";
@@ -8,14 +9,14 @@ import { DialogDismissReason } from "effect/ui/kit";
 import { Button, SubmitButton } from "#components/Button";
 import { DialogPanel } from "#components/DialogPanel";
 import { Form } from "#components/Form";
-import { TextAreaField, TextField } from "#components/FormField";
+import { TextAreaField, TextField, WrappingTextField } from "#components/FormField";
 import { Notice } from "#components/Notice";
 import { ApiProblem, problemCopy } from "#domain/apiProblem";
 import { Submission } from "#domain/submission";
 import { i18nFor } from "../../../i18n/i18n.ts";
 import { LocaleSchema } from "../../../i18n/localePrefix.ts";
 import { CawApi } from "../../../services/CawApi.ts";
-import { newAgentOf } from "../domain/newAgent.ts";
+import { DescriptionRoom, descriptionRoom, newAgentOf, oneLine } from "../domain/newAgent.ts";
 
 const copy = {
   title: msg`New agent`,
@@ -23,11 +24,17 @@ const copy = {
   name: msg`Name`,
   namePlaceholder: msg`e.g. Atlas`,
   purpose: msg`Purpose`,
-  purposePlaceholder: msg`e.g. Plans my week and keeps my notes in order`,
-  purposeHint: msg`Optional. It becomes the agent's CLAUDE.md, which it reads in every session.`,
+  purposePlaceholder: msg`e.g. Check my calendar before planning anything. Keep notes short.`,
+  purposeHint: msg`Optional. Instructions the agent always follows, such as how to work and what to know about you.`,
   agentDescription: msg`Description`,
-  agentDescriptionPlaceholder: msg`e.g. Plans my week`,
-  agentDescriptionHint: msg`Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages.`,
+  agentDescriptionPlaceholder: msg`e.g. Plans my week and keeps my notes tidy`,
+  agentDescriptionHint: msg`Optional. A short summary shown next to the agent and used to pick the right agent for work on a Page.`,
+  descriptionLeft: msg({
+    message: "{count, plural, one {# character left.} other {# characters left.}}",
+  }),
+  descriptionOver: msg({
+    message: "{count, plural, one {# character too many.} other {# characters too many.}}",
+  }),
   create: msg`Create agent`,
   creating: msg`Creating…`,
   cancel: msg`Cancel`,
@@ -84,6 +91,16 @@ const NewAgentDialogDef = Html.component({
   events: NewAgentDialogEvents,
 });
 
+const descriptionHint = (i18n: I18n, description: string) => {
+  const hint = i18n._(copy.agentDescriptionHint);
+
+  return DescriptionRoom.match(descriptionRoom(description), {
+    Plenty: () => hint,
+    Near: ({ left }) => `${hint} ${i18n._({ ...copy.descriptionLeft, values: { count: left } })}`,
+    Over: ({ by }) => `${hint} ${i18n._({ ...copy.descriptionOver, values: { count: by } })}`,
+  });
+};
+
 const requestClose = NewAgentDialogDef.update(($) =>
   Submission.guards.Submitting($.model.submission)
     ? $.model
@@ -107,7 +124,7 @@ export const NewAgentDialogNoDeps = NewAgentDialogDef.make({
   update: {
     UpdatedName: ($, { value }) => $.evolve({ name: value }),
     UpdatedPurpose: ($, { value }) => $.evolve({ purpose: value }),
-    UpdatedDescription: ($, { value }) => $.evolve({ description: value }),
+    UpdatedDescription: ($, { value }) => $.evolve({ description: oneLine(value) }),
     SubmittedForm: submit,
     ClickedCancel: requestClose,
     RequestedCloseDialog: requestClose,
@@ -147,13 +164,14 @@ export const NewAgentDialogNoDeps = NewAgentDialogDef.make({
               maybeDescription: Option.none(),
               onInput: (value) => NewAgentDialogMessage.UpdatedName({ value }),
             }),
-            TextField(h, {
+            WrappingTextField(h, {
               key: "description",
               label: i18n._(copy.agentDescription),
               value: model.description,
               placeholder: i18n._(copy.agentDescriptionPlaceholder),
-              maybeDescription: Option.some(i18n._(copy.agentDescriptionHint)),
+              maybeDescription: Option.some(descriptionHint(i18n, model.description)),
               onInput: (value) => NewAgentDialogMessage.UpdatedDescription({ value }),
+              onEnter: NewAgentDialogMessage.SubmittedForm(),
             }),
             TextAreaField(h, {
               key: "purpose",

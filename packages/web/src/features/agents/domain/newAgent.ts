@@ -1,6 +1,7 @@
 import type { NewAgentBody } from "@caw/plugin-web/web-agent";
-import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
+import { AgentDescription, agentDescriptionMaxLength } from "@gloaming/caw-plugin-sdk/agent";
 import { Option, Schema, String } from "effect";
+import { UiSchema } from "effect/ui";
 
 export interface NewAgentForm {
   readonly name: string;
@@ -8,7 +9,35 @@ export interface NewAgentForm {
   readonly description: string;
 }
 
+/** How close the description is to its character limit. */
+export const DescriptionRoom = UiSchema.TaggedEnum({
+  Plenty: {},
+  Near: { left: Schema.Int },
+  Over: { by: Schema.Int },
+});
+
+export type DescriptionRoom = typeof DescriptionRoom.Type;
+
+const nearLimit = 20;
+
 const decodeDescription = Schema.decodeOption(AgentDescription);
+
+/** A description is one line, so a typed or pasted line break becomes a space. */
+export const oneLine = (value: string) => value.replaceAll(/\r\n|\r|\n/g, " ");
+
+export const descriptionRoom = (description: string): DescriptionRoom => {
+  const left = agentDescriptionMaxLength - String.trim(description).length;
+
+  if (left < 0) {
+    return DescriptionRoom.Over({ by: -left });
+  }
+
+  if (left <= nearLimit) {
+    return DescriptionRoom.Near({ left });
+  }
+
+  return DescriptionRoom.Plenty();
+};
 
 export const newAgentOf = (form: NewAgentForm): Option.Option<NewAgentBody> => {
   const name = String.trim(form.name);

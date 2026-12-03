@@ -1,4 +1,5 @@
 import { describe, it } from "@effect/vitest";
+import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { Effect, Option } from "effect";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
@@ -17,6 +18,9 @@ const description = HtmlLocator.role("textbox", { name: "Description" });
 const purpose = HtmlLocator.role("textbox", { name: "Purpose" });
 const create = HtmlLocator.role("button", { name: "Create agent" });
 
+const descriptionHint =
+  "Optional. A short summary shown next to the agent and used to pick the right agent for work on a Page.";
+
 const newAgentDialog = () => HtmlScene.make(NewAgentDialogNoDeps, { locale: "en" });
 
 describe("New agent dialog", () => {
@@ -29,23 +33,64 @@ describe("New agent dialog", () => {
         .expect(name)
         .toHaveAttribute("placeholder", "e.g. Atlas")
         .expect(description)
-        .toExist()
-        .expect(
-          Locator.text(
-            "Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages.",
-          ),
-        )
+        .toHaveAttributes({
+          placeholder: "e.g. Plans my week and keeps my notes tidy",
+          rows: "2",
+        })
+        .expect(Locator.text(descriptionHint))
         .toExist()
         .expect(purpose)
-        .toHaveAttribute("rows", "3")
+        .toHaveAttribute(
+          "placeholder",
+          "e.g. Check my calendar before planning anything. Keep notes short.",
+        )
         .expect(
           Locator.text(
-            "Optional. It becomes the agent's CLAUDE.md, which it reads in every session.",
+            "Optional. Instructions the agent always follows, such as how to work and what to know about you.",
           ),
         )
         .toExist()
         .expect(create)
         .toHaveAttribute("aria-disabled", "true");
+    }),
+  );
+
+  it.effect("Enter in the description creates the agent instead of starting a new line", () =>
+    Effect.gen(function* () {
+      const s = yield* newAgentDialog();
+
+      s.type(name, "Atlas")
+        .type(description, "Plans my week")
+        .keydown(description, "Enter")
+        .expectExact(
+          CreateAgent.make({
+            agent: {
+              name: "Atlas",
+              purpose: Option.none(),
+              description: Option.some(AgentDescription.make("Plans my week")),
+            },
+          }),
+        )
+        .expect(description)
+        .toHaveValue("Plans my week")
+        .resolve(CreateAgent, NewAgentDialogMessage.SucceededCreateAgent({ agent: atlas }))
+        .emitted(NewAgentDialogEvents.CreatedAgent({ agent: atlas }));
+    }),
+  );
+
+  it.effect("the hint counts the characters left only near the limit, and those over it", () =>
+    Effect.gen(function* () {
+      const s = yield* newAgentDialog();
+
+      s.type(description, "x".repeat(179))
+        .expect(Locator.text(descriptionHint))
+        .toExist()
+        .type(description, "x".repeat(199))
+        .expect(Locator.text(`${descriptionHint} 1 character left.`))
+        .toExist()
+        .type(description, "x".repeat(203))
+        .expect(Locator.text(`${descriptionHint} 3 characters too many.`))
+        .toExist();
     }),
   );
 

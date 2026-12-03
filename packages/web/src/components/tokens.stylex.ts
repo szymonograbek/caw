@@ -76,6 +76,8 @@ export const size = stylex.defineVars({
   composerMaxHeight: "40vh",
   composerMinHeight: "24px",
   compactComposerMaxHeight: "200px",
+  // Two lines of text plus a form control's block padding (2 × 8px) and border (2 × 1px).
+  wrappingFieldMinHeight: "calc(2lh + 18px)",
   dot: "6px",
   hairline: "1px",
   focusRing: "2px",
