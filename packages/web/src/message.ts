@@ -4,6 +4,7 @@ import { defineMessageUnion } from "foldkit/message";
 import { UrlRequest } from "foldkit/navigation";
 import { Url } from "foldkit/url";
 import { AgentSummary } from "@caw/plugin-web/web-agent";
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import * as Chat from "./features/chat/message.ts";
 import * as Dashboard from "./features/dashboard/message.ts";
 import * as NewAgent from "./features/new-agent/message.ts";
@@ -23,10 +24,7 @@ export const Message = defineMessageUnion({
   FailedLoadMainAgent: { problem: ApiProblem },
   ClickedRetryAgents: {},
   ClickedNewAgent: {},
-  ClickedMenu: {},
-  ClickedDismissSidebar: {},
-  ClickedCollapseSidebar: {},
-  ClickedExpandSidebar: {},
+  ClickedCrewMate: { agentId: AgentId },
   ConnectedWorkspaceFeed: {},
   LostWorkspaceFeed: {},
   ReceivedWorkspaceEvent: { event: WorkspaceEvent },

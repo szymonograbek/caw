@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Option } from "effect";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { className } from "./class-name.ts";
-import { breakpoint, color, font, radius, size, space } from "./tokens.stylex.ts";
+import { color, font, radius, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   bar: {
@@ -12,9 +12,6 @@ const styles = stylex.create({
     display: "flex",
     flexShrink: 0,
     minHeight: space.huge,
-  },
-  narrowOnly: {
-    display: { default: "none", [breakpoint.narrow]: "flex" },
   },
   title: {
     margin: space.none,
@@ -42,10 +39,9 @@ const styles = stylex.create({
   },
 });
 
-/** The bar above a page: a narrow-screen menu action, the page title, a status, then actions. */
+/** The bar above a page: the page title, a status, then actions. */
 export const topBar = <Message>(
   config: Readonly<{
-    narrowAction: Html;
     title: string;
     maybeStatus: Option.Option<string>;
     actions: ReadonlyArray<Html>;
@@ -55,7 +51,6 @@ export const topBar = <Message>(
   h.header(
     [h.Class(className(styles.bar))],
     [
-      h.div([h.Class(className(styles.narrowOnly))], [config.narrowAction]),
       h.h1([h.Title(config.title), h.Class(className(styles.title))], [config.title]),
       ...Option.match(config.maybeStatus, {
         onNone: () => [],

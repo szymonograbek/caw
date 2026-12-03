@@ -6,10 +6,8 @@ import { UrlRequest } from "foldkit/navigation";
 import { modifyFields } from "foldkit/struct";
 import { toString as urlToString } from "foldkit/url";
 import type { AgentSummary } from "@caw/plugin-web/web-agent";
-import { Page as ChatPage } from "./features/chat/model.ts";
 import * as Chat from "./features/chat/update.ts";
 import { OutMessage as ChatOutMessage } from "./features/chat/message.ts";
-import type { Message as ChatMessage } from "./features/chat/message.ts";
 import * as Dashboard from "./features/dashboard/update.ts";
 import * as NewAgent from "./features/new-agent/update.ts";
 import { OutMessage as NewAgentOutMessage } from "./features/new-agent/message.ts";
@@ -22,9 +20,16 @@ import type { CawApi } from "./runtime/caw-api.ts";
 import { LoadAgents, LoadExternal, LoadMainAgent, PushUrl } from "./command.ts";
 import { Message } from "./message.ts";
 import type { Model } from "./model.ts";
-import { AgentList, MainAgent, mainAgentOf, WorkspaceFeed } from "./model.ts";
+import { AgentList, ChatSheet, MainAgent, sheetAgentOf, WorkspaceFeed } from "./model.ts";
 import {
-  expandSidebar,
+  closeSheet,
+  openSheet,
+  settleChat,
+  syncChat,
+  takesSheet,
+  toGotChatMessage,
+} from "./chat-update.ts";
+import {
   foldDashboard,
   foldEditor,
   foldNewPage,
@@ -39,66 +44,10 @@ import {
 
 type UpdateReturn = Update.Return<Model, Message, CawApi>;
 
-const toGotChatMessage = (message: ChatMessage) => Message.GotChatMessage({ message });
-
 const toGotNewAgentMessage = (message: NewAgentMessage) => Message.GotNewAgentMessage({ message });
 
-const agentHref = (model: Model, agent: AgentSummary) =>
-  agentRouter({ locale: routeLocale(model.route), agentId: agent.id });
-
-const openChat =
-  (agentId: AgentId): Step =>
-  (model) => {
-    if (Option.exists(model.maybeChat, (chat) => chat.agentId === agentId)) {
-      return { model };
-    }
-
-    // A chat still opening has nothing of its own on screen, so the one before it stays.
-    const leaving = Option.filter(
-      model.maybeChat,
-      (chat) => !ChatPage.guards.Opening(chat.page),
-    ).pipe(Option.orElse(() => model.maybeLeavingChat));
-
-    return Update.foldChildInit(Chat.init(agentId), {
-      toParentModel: (chat) =>
-        modifyFields(model, {
-          maybeChat: () => Option.some(chat),
-          maybeLeavingChat: () => leaving,
-        }),
-      toParentMessage: toGotChatMessage,
-    });
-  };
-
-const closeChat: Step = (model) => ({
-  model: modifyFields(model, {
-    maybeChat: () => Option.none(),
-    maybeLeavingChat: () => Option.none(),
-  }),
-});
-
-/** Once the open chat shows something of its own, the leaving one goes. */
-const settleChat: Step = (model) => ({
-  model: Option.exists(model.maybeChat, (chat) => ChatPage.guards.Opening(chat.page))
-    ? model
-    : modifyFields(model, { maybeLeavingChat: () => Option.none() }),
-});
-
-/** Home has the Main Agent's chat beside the Dashboard, once Caw has named the Main Agent. */
-const openMainChat: Step = (model) =>
-  Option.match(mainAgentOf(model), {
-    onNone: () => closeChat(model),
-    onSome: (agent) => openChat(agent.id)(model),
-  });
-
-/** Opens the chat the route shows, keeps it when it is the same, and drops it elsewhere. */
-const syncChat: Step = (model) =>
-  AppRoute.match(model.route, {
-    Home: () => openMainChat(model),
-    Pages: () => closeChat(model),
-    Page: () => closeChat(model),
-    Agent: ({ agentId }) => openChat(agentId)(model),
-    NotFound: () => closeChat(model),
-  });
+const agentHref = (model: Model, agentId: AgentId) =>
+  agentRouter({ locale: routeLocale(model.route), agentId });
 
 /** Leaving a Page sends what the person typed and has not saved yet. */
 const leavePage: Step = (model) => ({
@@ -132,11 +81,15 @@ const syncPage: Step = (model) =>
     NotFound: () => leavePage(model),
   });
 
+/** Home and an Agent's own page take no sheet, so reaching one closes it; any other page keeps it. */
 const goTo =
   (route: AppRoute): Step =>
   (model) =>
     Update.combine(
-      modifyFields(model, { route: () => route, sidebar: () => "Collapsed" as const }),
+      modifyFields(model, {
+        route: () => route,
+        chatSheet: (chatSheet) => (takesSheet(route) ? chatSheet : ChatSheet.Closed()),
+      }),
       [syncChat, syncPage],
     );
 
@@ -150,8 +103,7 @@ export const init: Runtime.RoutingApplicationInit<Model, Message, void, CawApi> 
       route,
       agentList: AgentList.Loading(),
       mainAgent: MainAgent.Loading(),
-      sidebar: "Collapsed",
-      sidebarLayout: "Full",
+      chatSheet: ChatSheet.Closed(),
       workspaceFeed: WorkspaceFeed.Connecting(),
       dashboard: dashboard.model,
       pageList: pageList.model,
@@ -182,7 +134,7 @@ const foldChat = Update.foldChild({
   write: (model, chat) => modifyFields(model, { maybeChat: () => Option.some(chat) }),
   toParentMessage: toGotChatMessage,
   foldOutMessage: ChatOutMessage.match<Step>({
-    RequestedNavigation: () => expandSidebar,
+    RequestedClose: () => closeSheet,
   }),
 });
 
@@ -200,7 +152,7 @@ const addAgent =
           }),
         }),
     }),
-    commands: [PushUrl({ url: agentHref(model, agent) })],
+    commands: [PushUrl({ url: agentHref(model, agent.id) })],
   });
 
 const newAgentFold = {
@@ -219,6 +171,23 @@ const foldNewAgent = Update.foldChild({
 });
 
 const openNewAgent = Update.foldChildStep({ update: NewAgent.open, ...newAgentFold });
+
+/**
+ * On a page with no room for the sheet (Home, an Agent's own), a crew mate's
+ * crow goes to their page. Anywhere else it opens their chat in the sheet, or
+ * closes the sheet when it is theirs already.
+ */
+const tapCrewMate =
+  (agentId: AgentId): Step =>
+  (model) => {
+    if (!takesSheet(model.route)) {
+      return { model, commands: [PushUrl({ url: agentHref(model, agentId) })] };
+    }
+
+    return Option.contains(sheetAgentOf(model), agentId)
+      ? closeSheet(model)
+      : openSheet(agentId)(model);
+  };
 
 /** Loads again whatever failed: the Agent list, and the Main Agent if Caw did not name it. */
 const retryAgents: Step = (model) => {
@@ -260,16 +229,7 @@ export const update = (model: Model, message: Message): UpdateReturn =>
     }),
     ClickedRetryAgents: () => retryAgents(model),
     ClickedNewAgent: () => openNewAgent(model),
-    ClickedMenu: () => expandSidebar(model),
-    ClickedDismissSidebar: () => ({
-      model: modifyFields(model, { sidebar: () => "Collapsed" as const }),
-    }),
-    ClickedCollapseSidebar: () => ({
-      model: modifyFields(model, { sidebarLayout: () => "Rail" as const }),
-    }),
-    ClickedExpandSidebar: () => ({
-      model: modifyFields(model, { sidebarLayout: () => "Full" as const }),
-    }),
+    ClickedCrewMate: ({ agentId }) => tapCrewMate(agentId)(model),
     ConnectedWorkspaceFeed: () => {
       const live = modifyFields(model, { workspaceFeed: () => WorkspaceFeed.Live() });
 

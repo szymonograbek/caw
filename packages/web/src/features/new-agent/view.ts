@@ -27,7 +27,7 @@ const copy = {
   purposeHint: msg`Optional. It becomes the agent's CLAUDE.md, which it reads in every session.`,
   agentDescription: msg`Description`,
   agentDescriptionPlaceholder: msg`e.g. Plans my week`,
-  agentDescriptionHint: msg`Optional. One line, up to 200 characters, shown in the sidebar and used to hand it work from your Pages.`,
+  agentDescriptionHint: msg`Optional. One line, up to 200 characters, shown on its crow and used to hand it work from your Pages.`,
   create: msg`Create agent`,
   creating: msg`Creating…`,
   cancel: msg`Cancel`,

@@ -13,7 +13,7 @@ const styles = stylex.create({
     paddingBlock: space.sm,
     paddingInline: space.md,
     alignItems: "center",
-    backgroundColor: color.sidebar,
+    backgroundColor: color.sheet,
     color: color.text,
     display: "flex",
     fontSize: font.sizeSm,

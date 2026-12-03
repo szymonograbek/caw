@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { Option } from "effect";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { className } from "./class-name.ts";
 import { space, size } from "./tokens.stylex.ts";
@@ -74,12 +75,15 @@ export const dockedChat = <Message>(
     ],
   );
 
-/** A page with nothing to scroll: the header, then `content` in the middle. */
+/** A page with nothing to scroll: its header, if it has one, then `content` in the middle. */
 export const centeredPage = <Message>(
-  config: Readonly<{ header: Html; content: Html }>,
+  config: Readonly<{ maybeHeader: Option.Option<Html>; content: Html }>,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.div(
     [h.Class(className(styles.page))],
-    [config.header, h.div([h.Class(className(styles.centered))], [config.content])],
+    [
+      ...Option.toArray(config.maybeHeader),
+      h.div([h.Class(className(styles.centered))], [config.content]),
+    ],
   );

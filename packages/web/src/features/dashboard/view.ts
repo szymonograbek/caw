@@ -59,7 +59,7 @@ const blockView = (block: Block, path: string, context: Context, h: HtmlBuilder<
   return Match.value(block).pipe(
     Match.tagsExhaustive({
       Section: ({ title, children: blocks }) =>
-        boardSection({ title, children: children(blocks) }, h),
+        boardSection({ title, children: children(blocks), emphasis: "Lead" }, h),
       Row: ({ children: blocks }) => boardRow(children(blocks), h),
       Metric: ({ label, value, hint }) => metricTile({ label, value, maybeHint: hint }, h),
       Text: ({ markdown }) => contentTile(markdownView(parseMarkdown(markdown), h), h),

@@ -34,9 +34,10 @@ const styles = stylex.create({
     backgroundColor: color.raised,
     height: size.progressTrack,
   },
+  // Ink, not crimson: crimson means an Agent at work, and a bar is only how far something got.
   indicator: {
     borderRadius: radius.full,
-    backgroundColor: color.accent,
+    backgroundColor: color.text,
     height: size.full,
   },
 });

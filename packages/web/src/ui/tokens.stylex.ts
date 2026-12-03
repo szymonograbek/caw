@@ -3,7 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 export const color = stylex.defineVars({
   // Greys lean toward the crow's crimson (hue 30) so the neutrals and the brand read as one.
   page: "light-dark(oklch(0.99 0.003 30), oklch(0.185 0.006 30))",
-  sidebar: "light-dark(oklch(0.965 0.005 30), oklch(0.155 0.006 30))",
+  /** A deeper ground for what sits beside or over the page: the chat sheet, an activity line. */
+  sheet: "light-dark(oklch(0.965 0.005 30), oklch(0.155 0.006 30))",
   surface: "light-dark(oklch(1 0 0), oklch(0.24 0.008 30))",
   raised: "light-dark(oklch(0.94 0.006 30), oklch(0.24 0.008 30))",
   hover: "light-dark(oklch(0.945 0.006 30), oklch(0.21 0.007 30))",
@@ -59,14 +60,9 @@ export const space = stylex.defineVars({
 export const size = stylex.defineVars({
   readingColumn: "768px",
   bubble: "85%",
-  sidebar: "264px",
-  /** The sidebar collapsed to icons and crows. */
-  rail: "68px",
-  /** The Main Agent's chat beside the Dashboard. */
+  /** The chat sheet beside the page. */
   chatPanel: "440px",
-  /** The Main Agent's chat when it stacks under the Dashboard. */
-  stackedChat: "85dvh",
-  /** The narrowest a Dashboard tile gets before the row wraps. */
+  /** The narrowest a placeholder tile or a menu gets. */
   tileMin: "168px",
   tileMinHeight: "88px",
   progressTrack: "8px",
@@ -114,21 +110,30 @@ export const font = stylex.defineVars({
   sizeLg: "18px",
   sizeXl: "24px",
   sizeXxl: "30px",
+  /** The title of a page with no bar, such as Home. */
+  sizeDisplay: "36px",
+  lineDisplay: "1.1",
   lineTight: "1.3",
   lineBody: "1.6",
   weightRegular: "400",
   weightMedium: "500",
   weightSemibold: "600",
+  weightBold: "700",
+  trackingDisplay: "-0.02em",
 });
 
 export const shadow = stylex.defineVars({
   composer: "light-dark(0 2px 16px rgb(0 0 0 / 0.06), 0 8px 32px rgb(0 0 0 / 0.5))",
   dialog: "light-dark(0 12px 48px rgb(0 0 0 / 0.16), 0 16px 64px rgb(0 0 0 / 0.7))",
+  /** The chat sheet, lifted off the page beside it. */
+  sheet: "light-dark(-8px 0 32px rgb(0 0 0 / 0.08), -12px 0 40px rgb(0 0 0 / 0.45))",
   none: "none",
 });
 
 export const motion = stylex.defineVars({
   fast: "120ms",
+  /** The chat sheet sliding in beside the page. */
+  sheet: "200ms",
   /** How long a load may take before its placeholder shows; a local load is usually done well within it. */
   grace: "300ms",
   call: "1.6s",
@@ -138,7 +143,7 @@ export const motion = stylex.defineVars({
 });
 
 export const layer = stylex.defineConsts({
-  sidebar: 20,
+  sheet: 20,
   /** Suggestions that open over the text being written, such as the editor's mentions. */
   popover: 30,
   dialog: 40,

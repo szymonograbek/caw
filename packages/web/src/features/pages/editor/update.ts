@@ -284,7 +284,6 @@ export const update = (model: Model, message: Message): UpdateReturn =>
       model,
       outMessage: OutMessage.RequestedSubpage({ parentId: model.pageId }),
     }),
-    ClickedMenu: () => ({ model, outMessage: OutMessage.RequestedNavigation() }),
     ChangedPage: () => changedPage(model),
     ChangedWork: ({ work }) => changedWork(work)(model),
     ChangedPresence: ({ present }) => changedPresence(present)(model),

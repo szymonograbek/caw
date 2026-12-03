@@ -3,7 +3,6 @@ import { PageEntry, WorkspaceEvent } from "@caw/plugin-web/page";
 import { Option } from "effect";
 import { Update } from "foldkit";
 import { modifyFields } from "foldkit/struct";
-import * as Chat from "./features/chat/update.ts";
 import { OutMessage as DashboardOutMessage } from "./features/dashboard/message.ts";
 import type { Message as DashboardMessage } from "./features/dashboard/message.ts";
 import * as Dashboard from "./features/dashboard/update.ts";
@@ -19,9 +18,9 @@ import * as NewPage from "./features/pages/new-page/update.ts";
 import { pageRouter, routeLocale } from "./route.ts";
 import type { CawApi } from "./runtime/caw-api.ts";
 import { LoadAgents, PushUrl } from "./command.ts";
+import { askMainAgent } from "./chat-update.ts";
 import { Message } from "./message.ts";
 import type { Model } from "./model.ts";
-import { mainAgentOf } from "./model.ts";
 
 /** One edit to the app's Model with the Commands it starts. */
 export type Step = Update.Step<Model, Message, CawApi>;
@@ -36,26 +35,6 @@ export const toGotEditorMessage = (message: EditorMessage) => Message.GotEditorM
 
 const toGotNewPageMessage = (message: NewPageMessage) => Message.GotNewPageMessage({ message });
 
-/** Shows the navigation on a narrow screen, where it slides in over the page. */
-export const expandSidebar: Step = (model) => ({
-  model: modifyFields(model, { sidebar: () => "Expanded" as const }),
-});
-
-/** Fills the Main Agent's composer, when its chat is the open one. */
-const prefillMainChat =
-  (text: string): Step =>
-  (model) =>
-    Update.foldChildStep({
-      update: Chat.prefillDraft(text),
-      read: (current: Model) =>
-        Option.filter(current.maybeChat, (chat) =>
-          Option.exists(mainAgentOf(current), (agent) => agent.id === chat.agentId),
-        ),
-      write: (current: Model, chat: NonNullable<Option.Option.Value<Model["maybeChat"]>>) =>
-        modifyFields(current, { maybeChat: () => Option.some(chat) }),
-      toParentMessage: (message) => Message.GotChatMessage({ message }),
-    })(model);
-
 const dashboardFold = {
   read: (model: Model) => Option.some(model.dashboard),
   write: (model: Model, dashboard: Model["dashboard"]) =>
@@ -67,7 +46,7 @@ export const foldDashboard = Update.foldChild({
   update: Dashboard.update,
   ...dashboardFold,
   foldOutMessage: DashboardOutMessage.match<Step>({
-    ChoseSuggestion: ({ text }) => prefillMainChat(text),
+    ChoseSuggestion: ({ text }) => askMainAgent(text),
   }),
 });
 
@@ -116,7 +95,6 @@ export const foldPageList = Update.foldChild({
   ...pageListFold,
   foldOutMessage: PageListOutMessage.match<Step>({
     RequestedNewPage: () => openNewPage(Option.none()),
-    RequestedNavigation: () => expandSidebar,
   }),
 });
 
@@ -138,7 +116,6 @@ export const foldEditor = Update.foldChild({
   ...editorFold(Option.none()),
   foldOutMessage: EditorOutMessage.match<Step>({
     RequestedSubpage: ({ parentId }) => openNewPage(Option.some(parentId)),
-    RequestedNavigation: () => expandSidebar,
   }),
 });
 

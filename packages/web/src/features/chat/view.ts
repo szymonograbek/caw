@@ -1,7 +1,8 @@
 import type { WebMessage } from "@caw/plugin-web/web-message";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { Array, Option, String } from "effect";
+import { Array, Option, Schema, String } from "effect";
+import { defineTaggedUnion } from "foldkit/schema";
 import { Submodel } from "foldkit";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { createKeyedLazy } from "foldkit/html";
@@ -13,7 +14,8 @@ import { activity } from "../../ui/activity.ts";
 import { agentReply } from "../../ui/agent-reply.ts";
 import { crow } from "../../ui/crow.ts";
 import type { CrowGround } from "../../ui/crow.ts";
-import { button, iconButton } from "../../ui/button.ts";
+import { button, iconButton, iconLink } from "../../ui/button.ts";
+import { sheetHeader } from "../../ui/sheet-header.ts";
 import { centeredPage, dockedChat } from "../../ui/chat-layout.ts";
 import { composer } from "../../ui/composer.ts";
 import { hero } from "../../ui/hero.ts";
@@ -34,7 +36,8 @@ const copy = {
   send: msg`Send`,
   stop: msg`Stop`,
   newSession: msg`New session`,
-  menu: msg`Show navigation`,
+  close: msg`Close chat`,
+  openFull: msg`Open full chat`,
   working: msg({ message: "{name} is working" }),
   tools: msg`Tools used in this turn`,
   you: msg`You`,
@@ -47,8 +50,20 @@ const copy = {
   commandFailed: msg({ message: "That did not work. {reason}" }),
 };
 
+/**
+ * Where the chat shows: as the whole page, or as a sheet over another page,
+ * with a link to the whole-page chat at `fullHref`.
+ */
+export const Placement = defineTaggedUnion({
+  Full: {},
+  Sheet: { fullHref: Schema.String },
+});
+
+export type Placement = typeof Placement.Type;
+
 /** View inputs reach the runtime as data, so the view looks up its `I18n` from the locale itself. */
 export type ViewInputs = Readonly<{
+  placement: Placement;
   locale: Locale;
   agentName: string;
   /** Replaces the generic invitation under the greeting. */
@@ -57,6 +72,7 @@ export type ViewInputs = Readonly<{
 }>;
 
 type Context = Readonly<{
+  placement: Placement;
   i18n: I18n;
   agentName: string;
   maybeAgentDescription: Option.Option<string>;
@@ -79,40 +95,60 @@ const header = (model: Model, inputs: Context, h: HtmlBuilder<Message>) => {
     SessionRequest.guards.Running(conversation.sessionRequest),
   );
 
-  return topBar(
+  const maybeStatus = Option.flatMap(maybeConversation, (conversation) =>
+    Connection.guards.Lost(conversation.connection)
+      ? Option.some(i18n._(copy.reconnecting))
+      : Option.none(),
+  );
+
+  const newSession = button(
     {
-      narrowAction: iconButton(
-        {
-          label: i18n._(copy.menu),
-          icon: "menu",
-          onClick: Message.ClickedMenu(),
-          isDisabled: false,
-          variant: "Ghost",
-        },
-        h,
-      ),
-      title: agentName,
-      maybeStatus: Option.flatMap(maybeConversation, (conversation) =>
-        Connection.guards.Lost(conversation.connection)
-          ? Option.some(i18n._(copy.reconnecting))
-          : Option.none(),
-      ),
-      actions: [
-        button(
-          {
-            label: i18n._(copy.newSession),
-            variant: "Ghost",
-            onClick: Message.ClickedNewSession(),
-            isDisabled: Option.isNone(maybeConversation) || isRunningCommand,
-            maybeIcon: Option.some("newSession"),
-            isWide: false,
-          },
-          h,
-        ),
-      ],
+      label: i18n._(copy.newSession),
+      variant: "Ghost",
+      onClick: Message.ClickedNewSession(),
+      isDisabled: Option.isNone(maybeConversation) || isRunningCommand,
+      maybeIcon: Option.some("newSession"),
+      isWide: false,
     },
     h,
   );
+
+  return Placement.match(inputs.placement, {
+    Full: () => topBar({ title: agentName, maybeStatus, actions: [newSession] }, h),
+    Sheet: ({ fullHref }) =>
+      sheetHeader(
+        {
+          face: crow({ ground: inputs.ground, size: "Small", isCalling: false }, h),
+          title: agentName,
+          maybeSubtitle: inputs.maybeAgentDescription,
+          maybeStatus,
+          actions: [
+            iconButton(
+              {
+                label: i18n._(copy.newSession),
+                icon: "newSession",
+                onClick: Message.ClickedNewSession(),
+                isDisabled: Option.isNone(maybeConversation) || isRunningCommand,
+                variant: "Ghost",
+              },
+              h,
+            ),
+            iconLink({ label: i18n._(copy.openFull), icon: "expand", href: fullHref }, h),
+            iconButton(
+              {
+                label: i18n._(copy.close),
+                icon: "close",
+                onClick: Message.ClickedClose(),
+                isDisabled: false,
+                variant: "Ghost",
+              },
+              h,
+            ),
+          ],
+        },
+        h,
+      ),
+  });
 };
 
 const noticeText = (i18n: I18n, shown: Notice) =>
@@ -203,7 +239,7 @@ const conversationView = (
   if (isBlank(conversation)) {
     return centeredPage(
       {
-        header: header(model, inputs, h),
+        maybeHeader: Option.some(header(model, inputs, h)),
         content: hero(
           {
             art: crow({ ground: inputs.ground, size: "Large", isCalling: false }, h),
@@ -241,6 +277,7 @@ const conversationView = (
 
 export const view = Submodel.defineView<Model, Message, ViewInputs>((model, viewInputs, h) => {
   const inputs: Context = {
+    placement: viewInputs.placement,
     i18n: i18nFor(viewInputs.locale),
     agentName: viewInputs.agentName,
     maybeAgentDescription: viewInputs.maybeAgentDescription,
@@ -266,7 +303,7 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
     Failed: ({ problem }) =>
       centeredPage(
         {
-          header: header(model, inputs, h),
+          maybeHeader: Option.some(header(model, inputs, h)),
           content: hero(
             {
               art: crow({ ground: inputs.ground, size: "Large", isCalling: false }, h),

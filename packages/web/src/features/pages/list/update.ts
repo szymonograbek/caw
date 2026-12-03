@@ -90,5 +90,4 @@ export const update = (model: Model, message: Message): UpdateReturn =>
         requestRefresh(model.refresh),
       ),
     ClickedNewPage: () => ({ model, outMessage: OutMessage.RequestedNewPage() }),
-    ClickedMenu: () => ({ model, outMessage: OutMessage.RequestedNavigation() }),
   });

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { className } from "./class-name.ts";
-import { breakpoint, color, size, space } from "./tokens.stylex.ts";
+import { breakpoint, color, font, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   page: {
@@ -54,33 +54,18 @@ const styles = stylex.create({
     overflowY: { default: "auto", [breakpoint.stacked]: "visible" },
     top: space.sm,
   },
-  split: {
-    display: {
-      default: "grid",
-      [breakpoint.stacked]: "block",
-    },
-    flexGrow: 1,
-    gridTemplateColumns: `minmax(0, 1fr) ${size.chatPanel}`,
-    minHeight: space.none,
-    overflowY: { default: "hidden", [breakpoint.stacked]: "auto" },
+  open: {
+    paddingBlock: `${space.xxxl} ${space.huge}`,
   },
-  main: {
-    display: "flex",
-    flexDirection: "column",
-    minHeight: space.none,
-    minWidth: space.none,
-  },
-  side: {
-    borderColor: color.border,
-    borderStyle: "solid",
-    borderWidth: space.none,
-    borderInlineStartWidth: { default: size.hairline, [breakpoint.stacked]: space.none },
-    display: "flex",
-    flexDirection: "column",
-    borderTopWidth: { default: space.none, [breakpoint.stacked]: size.hairline },
-    height: { default: null, [breakpoint.stacked]: size.stackedChat },
-    minHeight: space.none,
-    minWidth: space.none,
+  title: {
+    margin: space.none,
+    color: color.text,
+    fontSize: { default: font.sizeDisplay, [breakpoint.narrow]: font.sizeXxl },
+    fontWeight: font.weightBold,
+    letterSpacing: font.trackingDisplay,
+    lineHeight: font.lineDisplay,
+    overflowWrap: "anywhere",
+    textWrap: "balance",
   },
 });
 
@@ -137,17 +122,24 @@ export const scrollingPageWithRail = <Message>(
   );
 
 /**
- * The main page beside a panel such as a chat, each scrolling on its own. On a
- * smaller screen the panel stacks under the page and the whole column scrolls.
+ * A page with no bar of its own, such as Home: its title set large at the top
+ * of the reading column, then its content, all scrolling together.
  */
-export const splitPage = <Message>(
-  config: Readonly<{ main: Html; side: Html; sideLabel: string }>,
+export const openPage = <Message>(
+  config: Readonly<{ title: string; content: ReadonlyArray<Html> }>,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.div(
-    [h.Class(className(styles.split))],
+    [h.Class(className(styles.page))],
     [
-      h.div([h.Class(className(styles.main))], [config.main]),
-      h.aside([h.AriaLabel(config.sideLabel), h.Class(className(styles.side))], [config.side]),
+      h.div(
+        [h.Class(className(styles.scroller))],
+        [
+          h.div(
+            [h.Class(className(styles.column, styles.open))],
+            [h.h1([h.Class(className(styles.title))], [config.title]), ...config.content],
+          ),
+        ],
+      ),
     ],
   );

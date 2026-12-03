@@ -46,7 +46,7 @@ import { Refresh } from "./shared/refresh.ts";
 import { LoadAgents, LoadMainAgent, PushUrl } from "./command.ts";
 import { Message } from "./message.ts";
 import type { Model } from "./model.ts";
-import { AgentList, MainAgent, WorkspaceFeed } from "./model.ts";
+import { AgentList, ChatSheet, MainAgent, WorkspaceFeed } from "./model.ts";
 import { AppRoute } from "./route.ts";
 import { init, update } from "./update.ts";
 
@@ -120,20 +120,17 @@ const emptyDashboard = DashboardView.cases.Empty.make({});
 const received = (event: WorkspaceEvent) => Message.ReceivedWorkspaceEvent({ event });
 
 describe("Home", () => {
-  test("Home opens the Main Agent's chat once Caw names it, and goes nowhere else", () => {
+  test("Home opens no chat once Caw names the Main Agent: the Dashboard has the page to itself", () => {
     story(
       update,
       given(home(AgentList.Loading())),
       message(Message.SucceededLoadAgents({ agents: [caw, atlas] })),
       Command.expectNone(),
       message(Message.SucceededLoadMainAgent({ agent: caw })),
-      Command.expectExact(LoadHistory({ agentId: caw.id }), WaitForLoadingGrace()),
-      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
-      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
-      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      Command.expectNone(),
       model((app) => {
         expect(app.route).toEqual(AppRoute.Home({ locale: "en" }));
-        expect(Option.map(app.maybeChat, (chat) => chat.agentId)).toEqual(Option.some(caw.id));
+        expect(Option.isNone(app.maybeChat)).toBe(true);
       }),
     );
   });
@@ -154,15 +151,137 @@ describe("Home", () => {
   });
 });
 
-describe("the sidebar", () => {
-  test("a wide sidebar collapses to a rail and expands again", () => {
+/** The Pages list, with Atlas in the crew. */
+const onPages = (): Model => ({
+  ...home(AgentList.Loaded({ agents: [atlas] })),
+  route: AppRoute.Pages({ locale: "en" }),
+});
+
+describe("the crew and the chat sheet", () => {
+  test("a crow opens its Agent's chat in the sheet, and pressing it again closes it", () => {
     story(
       update,
-      given(home(AgentList.Loaded({ agents: [] }))),
-      message(Message.ClickedCollapseSidebar()),
-      model((app) => expect(app.sidebarLayout).toBe("Rail")),
-      message(Message.ClickedExpandSidebar()),
-      model((app) => expect(app.sidebarLayout).toBe("Full")),
+      given(onPages()),
+      message(Message.ClickedCrewMate({ agentId: atlas.id })),
+      Command.expectExact(LoadHistory({ agentId: atlas.id }), WaitForLoadingGrace()),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      model((app) => {
+        expect(app.chatSheet).toEqual(ChatSheet.Open({ agentId: atlas.id }));
+        expect(Option.map(app.maybeChat, (chat) => chat.agentId)).toEqual(Option.some(atlas.id));
+      }),
+      message(Message.ClickedCrewMate({ agentId: atlas.id })),
+      model((app) => {
+        expect(app.chatSheet).toEqual(ChatSheet.Closed());
+        expect(Option.isNone(app.maybeChat)).toBe(true);
+      }),
+    );
+  });
+
+  test("the chat's own close button closes the sheet", () => {
+    story(
+      update,
+      given(onPages()),
+      message(Message.ClickedCrewMate({ agentId: atlas.id })),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      message(Message.GotChatMessage({ message: ChatMessage.ClickedClose() })),
+      model((app) => expect(app.chatSheet).toEqual(ChatSheet.Closed())),
+    );
+  });
+
+  test("going Home closes the sheet: Home keeps the Dashboard to itself", () => {
+    story(
+      update,
+      given(onPages()),
+      message(Message.ClickedCrewMate({ agentId: atlas.id })),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      message(Message.ChangedUrl({ url: urlOf("/") })),
+      Command.expectNone(),
+      model((app) => {
+        expect(app.chatSheet).toEqual(ChatSheet.Closed());
+        expect(Option.isNone(app.maybeChat)).toBe(true);
+      }),
+    );
+  });
+
+  test("opening the full chat closes the sheet and keeps the conversation as it was", () => {
+    story(
+      update,
+      given(onPages()),
+      message(Message.ClickedCrewMate({ agentId: atlas.id })),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      message(Message.ChangedUrl({ url: urlOf(`/agents/${atlas.id}`) })),
+      Command.expectNone(),
+      model((app) => {
+        expect(app.chatSheet).toEqual(ChatSheet.Closed());
+        expect(Option.map(app.maybeChat, (chat) => chat.agentId)).toEqual(Option.some(atlas.id));
+      }),
+    );
+  });
+
+  test("the empty Dashboard's suggestion goes to the Main Agent's page with it in the composer", () => {
+    story(
+      update,
+      given({
+        ...home(AgentList.Loaded({ agents: [caw, atlas] })),
+        mainAgent: MainAgent.Loaded({ agent: caw }),
+      }),
+      message(
+        Message.GotDashboardMessage({
+          message: DashboardMessage.ClickedSuggestion({ text: "Build my dashboard" }),
+        }),
+      ),
+      Command.expectExact(
+        LoadHistory({ agentId: caw.id }),
+        WaitForLoadingGrace(),
+        PushUrl({ url: `/agents/${caw.id}` }),
+      ),
+      Command.resolve(PushUrl, Message.CompletedNavigate()),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      message(Message.ChangedUrl({ url: urlOf(`/agents/${caw.id}`) })),
+      Command.expectNone(),
+      model((app) => {
+        expect(app.chatSheet).toEqual(ChatSheet.Closed());
+
+        const draft = Option.flatMap(app.maybeChat, (chat) =>
+          ChatPage.guards.Open(chat.page)
+            ? Option.some(chat.page.conversation.draft)
+            : Option.none(),
+        );
+
+        expect(draft).toEqual(Option.some("Build my dashboard"));
+      }),
+    );
+  });
+
+  test("on Home, a crow goes to that Agent's page instead of opening a sheet", () => {
+    story(
+      update,
+      given(home(AgentList.Loaded({ agents: [atlas] }))),
+      message(Message.ClickedCrewMate({ agentId: atlas.id })),
+      Command.expectExact(PushUrl({ url: `/agents/${atlas.id}` })),
+      Command.resolve(PushUrl, Message.CompletedNavigate()),
+      model((app) => expect(app.chatSheet).toEqual(ChatSheet.Closed())),
+    );
+  });
+
+  test("on an Agent's own page, a crow goes to that Agent's page instead", () => {
+    story(
+      update,
+      given({ ...onPages(), route: AppRoute.Agent({ locale: "en", agentId: caw.id }) }),
+      message(Message.ClickedCrewMate({ agentId: atlas.id })),
+      Command.expectExact(PushUrl({ url: `/agents/${atlas.id}` })),
+      Command.resolve(PushUrl, Message.CompletedNavigate()),
+      model((app) => expect(app.chatSheet).toEqual(ChatSheet.Closed())),
     );
   });
 });
@@ -402,16 +521,15 @@ describe("agents", () => {
     );
   });
 
-  test("reaching an agent's path opens its chat and closes the sidebar", () => {
+  test("reaching an agent's path opens its chat", () => {
     story(
       update,
-      given({ ...home(AgentList.Loaded({ agents: [atlas] })), sidebar: "Expanded" }),
+      given(home(AgentList.Loaded({ agents: [atlas] }))),
       message(Message.ChangedUrl({ url: urlOf(`/agents/${atlas.id}`) })),
       Command.expectExact(LoadHistory({ agentId: atlas.id }), WaitForLoadingGrace()),
       Command.resolve(LoadHistory, ChatMessage.FailedLoadHistory({ problem: "NotFound" })),
       Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
       model((app) => {
-        expect(app.sidebar).toBe("Collapsed");
         expect(Option.map(app.maybeChat, (chat) => chat.agentId)).toEqual(Option.some(atlas.id));
       }),
     );

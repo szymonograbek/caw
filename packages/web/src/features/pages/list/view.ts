@@ -7,7 +7,7 @@ import { i18nFor } from "../../../i18n/i18n.ts";
 import type { Locale } from "../../../i18n/locales.ts";
 import { pageRouter } from "../../../route.ts";
 import { problemCopy } from "../../../runtime/api-problem.ts";
-import { button, iconButton } from "../../../ui/button.ts";
+import { button } from "../../../ui/button.ts";
 import { crow } from "../../../ui/crow.ts";
 import { hero } from "../../../ui/hero.ts";
 import { scrollingPage } from "../../../ui/page-layout.ts";
@@ -24,7 +24,6 @@ import { PageList } from "./model.ts";
 
 const copy = {
   title: msg`Pages`,
-  menu: msg`Show navigation`,
   newPage: msg`New page`,
   loading: msg`Loading pages`,
   loadFailed: msg`The pages did not load`,
@@ -123,16 +122,6 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
     {
       header: topBar(
         {
-          narrowAction: iconButton(
-            {
-              label: context.i18n._(copy.menu),
-              icon: "menu",
-              onClick: Message.ClickedMenu(),
-              isDisabled: false,
-              variant: "Ghost",
-            },
-            h,
-          ),
           title: context.i18n._(copy.title),
           maybeStatus: Option.none(),
           actions: [newPageButton(context.i18n, "Secondary", h)],

@@ -4,9 +4,10 @@ import { describe, test } from "vitest";
 import { chatMessage, openChat } from "./chat-fixture.ts";
 import { Notice, Turn } from "./model.ts";
 import { update } from "./update.ts";
-import { view } from "./view.ts";
+import { Placement, view } from "./view.ts";
 
 const chatView = withViewInputs(view, {
+  placement: Placement.Full(),
   locale: "en",
   agentName: "Atlas",
   maybeAgentDescription: Option.none(),
@@ -14,6 +15,7 @@ const chatView = withViewInputs(view, {
 });
 
 const describedChatView = withViewInputs(view, {
+  placement: Placement.Full(),
   locale: "en",
   agentName: "Atlas",
   maybeAgentDescription: Option.some("Plans my week and keeps my notes in order"),

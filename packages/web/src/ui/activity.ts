@@ -24,7 +24,7 @@ const styles = stylex.create({
     overflow: "hidden",
     paddingBlock: space.xxs,
     paddingInline: space.md,
-    backgroundColor: color.sidebar,
+    backgroundColor: color.sheet,
     color: color.muted,
     fontSize: font.sizeXs,
     lineHeight: font.lineBody,
