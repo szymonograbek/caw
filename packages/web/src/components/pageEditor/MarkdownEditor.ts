@@ -93,7 +93,7 @@ export const AttachMarkdownEditor = Mount.makeStream(
                 Queue.offerUnsafe(queue, EditorReport.PlacedHighlights({ missing })),
             }),
           ),
-          (session) => Effect.sync(() => session.destroy()),
+          (opening) => Effect.sync(() => opening.destroy()),
         );
 
         const follow = <A>(
@@ -137,33 +137,18 @@ export const AttachMarkdownEditor = Mount.makeStream(
     ),
 );
 
-interface MarkdownEditorOptions<M> {
-  readonly markdown: string;
-  readonly agents: ReadonlyArray<MentionAgent>;
-  readonly label: string;
-  readonly placeholder: string;
-  readonly highlights: ReadonlyArray<Highlight>;
-  readonly commentLabel: string;
-  readonly onChange: (markdown: string) => M;
-  readonly onRequestComment: (anchor: TextAnchor) => M;
-  readonly onSelectHighlight: (id: string) => M;
-  readonly onPlaceHighlights: (missing: ReadonlyArray<string>) => M;
-}
-
-const messageOf = <M>(report: EditorReport, options: MarkdownEditorOptions<M>): M => {
-  switch (report._tag) {
-    case "ChangedMarkdown":
-      return options.onChange(report.markdown);
-    case "RequestedComment":
-      return options.onRequestComment(report.anchor);
-    case "SelectedHighlight":
-      return options.onSelectHighlight(report.id);
-    case "PlacedHighlights":
-      return options.onPlaceHighlights(report.missing);
-  }
-};
-
-export const MarkdownEditor = <M>(h: Html.H<M>, options: MarkdownEditorOptions<M>) =>
+export const MarkdownEditor = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly markdown: string;
+    readonly agents: ReadonlyArray<MentionAgent>;
+    readonly label: string;
+    readonly placeholder: string;
+    readonly highlights: ReadonlyArray<Highlight>;
+    readonly commentLabel: string;
+    readonly onReport: (report: EditorReport) => M;
+  },
+) =>
   h.div.class(className(styles.host)).onMount(
     AttachMarkdownEditor({
       markdown: options.markdown,
@@ -172,5 +157,5 @@ export const MarkdownEditor = <M>(h: Html.H<M>, options: MarkdownEditorOptions<M
       placeholder: options.placeholder,
       highlights: options.highlights,
       commentLabel: options.commentLabel,
-    }).pipe(Mount.map((report) => messageOf(report, options))),
+    }).pipe(Mount.map(options.onReport)),
   );
