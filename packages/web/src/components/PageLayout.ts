@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { className } from "./className.ts";
-import { breakpoint, color, font, layer, size, space } from "./tokens.stylex.ts";
+import { color, font, layer, mainArea, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   page: {
@@ -31,7 +31,7 @@ const styles = stylex.create({
     paddingInline: space.lg,
     boxSizing: "border-box",
     columnGap: space.xl,
-    display: { default: "grid", [breakpoint.stacked]: "block" },
+    display: { default: "grid", [mainArea.stacked]: "block" },
     gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${size.readingColumn}) minmax(${size.commentRail}, 1fr)`,
     width: size.full,
   },
@@ -51,19 +51,21 @@ const styles = stylex.create({
     width: size.commentRail,
   },
   railHiddenWhenStacked: {
-    display: { default: null, [breakpoint.stacked]: "none" },
+    display: { default: null, [mainArea.stacked]: "none" },
   },
   railSheetWhenStacked: {
-    insetInline: { default: null, [breakpoint.stacked]: space.sm },
-    position: { default: "sticky", [breakpoint.stacked]: "fixed" },
-    zIndex: { default: null, [breakpoint.stacked]: layer.sheet },
-    bottom: { default: null, [breakpoint.stacked]: space.sm },
+    insetInline: { default: null, [mainArea.stacked]: space.sm },
+    // `absolute` against `<main>`, not `fixed`, so the sheet floats over the main area and never
+    // over the chat sheet beside it. The scroller does not clip it: its containing block is `<main>`.
+    position: { default: "sticky", [mainArea.stacked]: "absolute" },
+    zIndex: { default: null, [mainArea.stacked]: layer.sheet },
+    bottom: { default: null, [mainArea.stacked]: space.sm },
     maxHeight: {
       default: `calc(${size.viewportHeight} - ${space.huge} - ${space.lg})`,
-      [breakpoint.stacked]: size.bottomSheet,
+      [mainArea.stacked]: size.bottomSheet,
     },
-    top: { default: space.sm, [breakpoint.stacked]: "auto" },
-    width: { default: size.commentRail, [breakpoint.stacked]: "auto" },
+    top: { default: space.sm, [mainArea.stacked]: "auto" },
+    width: { default: size.commentRail, [mainArea.stacked]: "auto" },
   },
   open: {
     paddingBlock: `${space.xxxl} ${space.huge}`,
@@ -79,7 +81,7 @@ const styles = stylex.create({
   title: {
     margin: space.none,
     color: color.text,
-    fontSize: { default: font.sizeDisplay, [breakpoint.narrow]: font.sizeXxl },
+    fontSize: { default: font.sizeDisplay, [mainArea.narrow]: font.sizeXxl },
     fontWeight: font.weightBold,
     letterSpacing: font.trackingDisplay,
     lineHeight: font.lineDisplay,
@@ -107,14 +109,15 @@ const styles = stylex.create({
 });
 
 /**
- * How the rail shows below the stacked breakpoint, where there is no room beside the text:
- * `Hidden` leaves it out, and `Sheet` floats it over the bottom of the page.
+ * How the rail shows when the main area is too narrow for it beside the text, as with the chat
+ * sheet open: `Hidden` leaves it out, and `Sheet` floats it over the bottom of the main area.
  */
 export type RailWhenStacked = "Hidden" | "Sheet";
 
 /**
- * A reading column with a side rail for notes about it, such as comments. The rail's column
- * is always reserved, so the text never moves when the rail fills or empties.
+ * A reading column with a side rail for notes about it, such as comments. Wherever the main area
+ * fits both, the rail's column is always reserved, so the text never moves when the rail fills
+ * or empties. Narrower, the column stays centered and the rail takes its `railWhenStacked` form.
  */
 export const ScrollingPageWithRail = <
   M,

@@ -147,7 +147,24 @@ export const opacity = stylex.defineVars({
   full: "1",
 });
 
+/** Viewport queries, for what depends on the window: the top nav and how the chat sheet opens. */
 export const breakpoint = stylex.defineConsts({
   narrow: "@media (max-width: 860px)",
-  stacked: "@media (max-width: 1180px)",
+});
+
+/**
+ * The narrowest main area that fits a reading column beside the comment rail:
+ * readingColumn 768 + commentRail 320 + two column gaps (space.xl) 2 × 24 + inline padding
+ * (space.lg) 2 × 16 = 1168px. Keep it in step with those tokens and `ScrollingPageWithRail`.
+ */
+const railLayoutMinWidth = 768 + 320 + 2 * 24 + 2 * 16;
+
+/**
+ * Queries on the width of `<main>`, the area beside the chat sheet, for layouts that must fit
+ * what is left of the window when the sheet is open. `AppFrame` names the container.
+ */
+export const mainArea = stylex.defineConsts({
+  container: "main",
+  narrow: "@container main (max-width: 860px)",
+  stacked: `@container main (width < ${railLayoutMinWidth}px)`,
 });

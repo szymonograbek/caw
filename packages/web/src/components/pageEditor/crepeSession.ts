@@ -18,7 +18,7 @@ import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { Option } from "effect";
 import { className } from "../className.ts";
-import { breakpoint, color, font, size, space } from "../tokens.stylex.ts";
+import { color, font, mainArea, size, space } from "../tokens.stylex.ts";
 import type { EditorMarkdown } from "./editorMarkdown.ts";
 import { editorMarkdown } from "./editorMarkdown.ts";
 import type { MarkdownSource } from "./markdownSource.ts";
@@ -49,7 +49,7 @@ const styles = stylex.create({
   },
   title: {
     color: color.text,
-    fontSize: { default: font.sizeDisplay, [breakpoint.narrow]: font.sizeXxl },
+    fontSize: { default: font.sizeDisplay, [mainArea.narrow]: font.sizeXxl },
     fontWeight: font.weightBold,
     letterSpacing: font.trackingDisplay,
     lineHeight: font.lineDisplay,
