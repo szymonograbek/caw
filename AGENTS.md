@@ -11,10 +11,10 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | Package                                           | Version    | Where                                                                              |
 | ------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------- |
 | Bun (runtime, package manager)                    | 1.4.4      | `packageManager`, `engines`                                                        |
-| `effect`                                          | 4.1.4      | every package                                                                      |
-| `@effect/platform-bun`                            | 4.1.4      | core, cli                                                                          |
-| `@effect/sql-sqlite-bun`                          | 4.1.4      | core                                                                               |
-| `@effect/vitest`                                  | 4.1.4      | core, web (dev)                                                                    |
+| `effect`                                          | 4.2.0      | every package                                                                      |
+| `@effect/platform-bun`                            | 4.2.0      | core, cli                                                                          |
+| `@effect/sql-sqlite-bun`                          | 4.2.0      | core                                                                               |
+| `@effect/vitest`                                  | 4.2.0      | core, web (dev)                                                                    |
 | `drizzle-orm` (`drizzle-orm/effect-sqlite-bun`)   | 1.0.0-rc.5 | core                                                                               |
 | `@typeonce/effect-machine`                        | 0.46.0     | core                                                                               |
 | `@anthropic-ai/claude-agent-sdk`                  | 0.3.329    | plugins/claude                                                                     |
@@ -22,7 +22,7 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | `foldkit`, `@foldkit/ui`, `@foldkit/devtools`     | 0.171.1    | packages/web                                                                       |
 | `@foldkit/vite-plugin`                            | 0.29.1     | packages/web (dev)                                                                 |
 | `@foldkit/oxlint-plugin`                          | 0.15.4     | root (dev)                                                                         |
-| `@effect/platform-browser`                        | 4.1.4      | packages/web; a peer of `foldkit`                                                  |
+| `@effect/platform-browser`                        | 4.2.0      | packages/web; a peer of `foldkit`                                                  |
 | `@stylexjs/stylex`, `@stylexjs/unplugin`          | 0.19.2     | packages/web; `@stylexjs/eslint-plugin` 0.19.2 at root (dev)                       |
 | `@lingui/core`, `cli`, `format-po`, `vite-plugin` | 6.12.0     | packages/web; `eslint-plugin-lingui` 0.16.0 at root (dev)                          |
 | `marked`                                          | 18.4.0     | packages/web; its lexer only, for agent replies                                    |

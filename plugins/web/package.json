@@ -13,17 +13,17 @@
     "./dashboard-node": "./src/dashboard/dashboard-node.ts"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.4",
-    "@effect/sql-sqlite-bun": "4.1.4",
+    "@effect/platform-bun": "4.2.0",
+    "@effect/sql-sqlite-bun": "4.2.0",
     "@gloaming/caw-plugin-sdk": "workspace:*",
     "@openuidev/lang-core": "1.2.0",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.1.4",
+    "effect": "4.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@caw/core": "workspace:*",
-    "@effect/vitest": "4.1.4"
+    "@effect/vitest": "4.2.0"
   },
   "caw": {
     "name": "web",
