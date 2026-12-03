@@ -19,6 +19,7 @@ import { pageCommand } from "./workspace/page-command.ts";
 import { CommentReplies } from "./workspace/comment-replies.ts";
 import { PageAgents } from "./workspace/page-agents.ts";
 import { PageComments } from "./workspace/page-comments.ts";
+import { PagePresence } from "./workspace/page-presence.ts";
 import { PageReview } from "./workspace/page-review.ts";
 import { PageStore } from "./workspace/page-store.ts";
 
@@ -60,14 +61,16 @@ const services = (settings: WebSettings) => {
   const chat = WebChat.layer(settings.person).pipe(Layer.provide(WebMessageStore.layer));
   const mainAgent = MainAgent.layer.pipe(Layer.provide(chat));
 
+  const presence = PagePresence.layer.pipe(Layer.provide(PageStore.layer));
+
   const review = PageReview.layer(Duration.seconds(settings.reviewDelaySeconds)).pipe(
-    Layer.provide([PageStore.layer, PageAgents.layer, mainAgent, chat]),
+    Layer.provide([PageStore.layer, PageAgents.layer, presence, mainAgent, chat]),
   );
 
   const comments = PageComments.layer.pipe(Layer.provide(PageStore.layer));
 
   const replies = CommentReplies.layer.pipe(
-    Layer.provide([comments, PageStore.layer, PageAgents.layer, mainAgent, chat]),
+    Layer.provide([comments, PageStore.layer, PageAgents.layer, presence, mainAgent, chat]),
   );
 
   return Layer.mergeAll(
@@ -75,6 +78,7 @@ const services = (settings: WebSettings) => {
     mainAgent,
     PageStore.layer,
     PageAgents.layer,
+    presence,
     review,
     comments,
     replies,

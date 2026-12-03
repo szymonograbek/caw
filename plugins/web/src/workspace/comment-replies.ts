@@ -14,6 +14,7 @@ import { CommentAuthor } from "./page-comment.ts";
 import type { StoredThread, ThreadNotFound } from "./page-comments.ts";
 import { PageComments } from "./page-comments.ts";
 import { PageAgents } from "./page-agents.ts";
+import { PagePresence } from "./page-presence.ts";
 import { handleOf } from "./page-mentions.ts";
 import { turnText } from "./page-turn.ts";
 import type { PageNotFound } from "./page-store.ts";
@@ -52,6 +53,7 @@ export class CommentReplies extends Context.Service<
       const pageAgents = yield* PageAgents;
       const mainAgent = yield* MainAgent;
       const chat = yield* WebChat;
+      const presence = yield* PagePresence;
       const desk = yield* Ref.make<ReadonlyMap<ThreadId, Replying>>(new Map());
       const jobs = yield* FiberSet.make<void>();
 
@@ -115,7 +117,7 @@ export class CommentReplies extends Context.Service<
             ),
           ),
           { pageId: thread.pageId, threadId: thread.id, agentId: agent.id },
-        );
+        ).pipe(presence.during(thread.pageId, agent));
       });
 
       /** Runs the Agent's Turn, posts its answer, then the Turn owed after it. */

@@ -35,6 +35,7 @@ import {
   workOf,
 } from "./page-desk.ts";
 import { PageAgents } from "./page-agents.ts";
+import { PagePresence } from "./page-presence.ts";
 import { handleOf } from "./page-mentions.ts";
 import { turnText } from "./page-turn.ts";
 import type { PageInTurn } from "./page-prompts.ts";
@@ -96,6 +97,7 @@ export class PageReview extends Context.Service<
         const mainAgent = yield* MainAgent;
         const pageAgents = yield* PageAgents;
         const chat = yield* WebChat;
+        const presence = yield* PagePresence;
         const desk = yield* Ref.make<ReadonlyMap<PageId, DeskEntry>>(new Map());
         const feed = yield* PubSub.unbounded<WorkspaceEvent>();
         const timers = yield* FiberMap.make<PageId>();
@@ -170,7 +172,7 @@ export class PageReview extends Context.Service<
                   ),
                 ),
               { pageId: page.id, agentId: agent.id },
-            );
+            ).pipe(presence.during(page.id, agent));
 
             if (!succeeded) {
               break;
@@ -229,7 +231,7 @@ export class PageReview extends Context.Service<
           const succeeded = yield* settle(
             caw.runBackgroundTurn(main.id, triagePrompt(page, candidates)),
             { pageId: page.id, agentId: main.id },
-          );
+          ).pipe(presence.during(page.id, main));
 
           // When the Main Agent assigned the Page, the Agent's work ends the busy period.
           yield* finish(page.id, (busy) => Predicate.isTagged(busy, "Reading"), succeeded);

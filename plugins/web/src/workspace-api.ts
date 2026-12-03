@@ -12,6 +12,7 @@ import { CommentReplies } from "./workspace/comment-replies.ts";
 import { CommentThread, NewReply, NewThread, ThreadId } from "./workspace/page-comment.ts";
 import type { StoredThread, ThreadNotFound } from "./workspace/page-comments.ts";
 import { PageComments } from "./workspace/page-comments.ts";
+import { PagePresence } from "./workspace/page-presence.ts";
 import { PageReview } from "./workspace/page-review.ts";
 import type { StoredPage } from "./workspace/page-store.ts";
 import { PageStore } from "./workspace/page-store.ts";
@@ -29,6 +30,7 @@ export const workspaceRoutes = HttpRouter.addAll(
     const review = yield* PageReview;
     const comments = yield* PageComments;
     const replies = yield* CommentReplies;
+    const presence = yield* PagePresence;
     const caw = yield* Caw;
 
     // An Agent added anywhere, such as by the Main Agent during Page review, belongs in the sidebar.
@@ -38,7 +40,12 @@ export const workspaceRoutes = HttpRouter.addAll(
     );
 
     const withWork = (page: StoredPage) =>
-      Effect.map(review.workOf(page.id), (work) => new Page({ ...page, work, present: [] }));
+      Effect.gen(function* () {
+        const work = yield* review.workOf(page.id);
+        const present = yield* presence.of(page.id);
+
+        return new Page({ ...page, work, present });
+      });
 
     const pageAnswer = (page: StoredPage, status = 200) =>
       Effect.flatMap(withWork(page), (full) =>
@@ -196,7 +203,14 @@ export const workspaceRoutes = HttpRouter.addAll(
           eventStream(
             WorkspaceEvent,
             Stream.mergeAll(
-              [store.changes, review.changes, comments.changes, dashboard.changes, agentChanges],
+              [
+                store.changes,
+                review.changes,
+                comments.changes,
+                presence.changes,
+                dashboard.changes,
+                agentChanges,
+              ],
               { concurrency: "unbounded" },
             ),
           ),
