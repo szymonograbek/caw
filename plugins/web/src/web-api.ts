@@ -1,9 +1,10 @@
 import type { ChannelCommandName } from "@gloaming/caw-plugin-sdk/channel";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Caw } from "@gloaming/caw-plugin-sdk/plugin";
-import { Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Effect, Layer, Redacted, Schema } from "effect";
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { answer, eventStream, failure } from "./http-answers.ts";
+import { apiAccess, hostAccess, RequestAccess } from "./request-access.ts";
 import { AgentSummary, agentSummary, NewAgentBody } from "./web-agent.ts";
 import { WebChat } from "./web-chat.ts";
 import { WebMessage, WebStreamEvent } from "./web-message.ts";
@@ -25,21 +26,41 @@ const MessagesQuery = Schema.Struct({
 
 const CommandAnswer = Schema.Struct({ text: Schema.String });
 
-/** Every request must carry `Authorization: Bearer <token>`. */
-const requireToken = (token: Redacted.Redacted) =>
-  HttpRouter.middleware(
-    (httpEffect) =>
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const given = Headers.get(request.headers, "authorization");
+/** Answers a refused request; a granted one goes on to `granted`. */
+const answerAccess = <E, R>(
+  access: RequestAccess,
+  granted: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
+  RequestAccess.$match(access, {
+    Granted: () => granted,
+    ForeignHost: () => Effect.succeed(failure(403, "Forbidden")),
+    Unauthenticated: () => Effect.succeed(failure(401, "Unauthorized")),
+  });
 
-        if (Option.getOrUndefined(given) !== `Bearer ${Redacted.value(token)}`) {
-          return failure(401, "Unauthorized");
-        }
+/** Every request, whatever it asks for, must name this server by a loopback name. */
+const requireLoopbackHost = HttpRouter.middleware(
+  (httpEffect) =>
+    Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+      answerAccess(hostAccess(Headers.get(request.headers, "host")), httpEffect),
+    ),
+  { global: true },
+);
 
-        return yield* httpEffect;
-      }),
-    { global: true },
+/** API routes need the bearer token or a same-origin page. */
+const requireApiCredentials = (token: Redacted.Redacted) =>
+  HttpRouter.middleware((httpEffect) =>
+    Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+      answerAccess(
+        apiAccess(
+          {
+            authorization: Headers.get(request.headers, "authorization"),
+            secFetchSite: Headers.get(request.headers, "sec-fetch-site"),
+          },
+          Redacted.value(token),
+        ),
+        httpEffect,
+      ),
+    ),
   );
 
 const routes = HttpRouter.addAll(
@@ -136,9 +157,14 @@ const underApiPrefix = Layer.effect(
   HttpRouter.HttpRouter.useSync((router) => router.prefixed(apiPrefix)),
 );
 
-/** The web Channel's JSON API under `/api`, behind the bearer token. */
+/**
+ * The web Channel's JSON API under `/api`, for the bearer token or a page this
+ * server served, and only for requests that name it by a loopback name.
+ */
 export const webApi = (token: Redacted.Redacted) =>
   Layer.mergeAll(
-    Layer.mergeAll(routes, workspaceRoutes).pipe(Layer.provide(underApiPrefix)),
-    requireToken(token),
+    Layer.mergeAll(routes, workspaceRoutes).pipe(
+      Layer.provide([underApiPrefix, requireApiCredentials(token).layer]),
+    ),
+    requireLoopbackHost,
   );

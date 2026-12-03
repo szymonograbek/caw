@@ -38,6 +38,44 @@ describe("web Channel", () => {
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 
+  it.effect("serves a same-origin page without the token, and no other site", () =>
+    Effect.gen(function* () {
+      const { call } = yield* setup;
+
+      const agents = HttpClientRequest.get("/agents");
+
+      const sameOrigin = yield* call(
+        agents.pipe(HttpClientRequest.setHeader("sec-fetch-site", "same-origin")),
+        "",
+      );
+
+      const crossSite = yield* call(
+        agents.pipe(HttpClientRequest.setHeader("sec-fetch-site", "cross-site")),
+        "",
+      );
+
+      expect([sameOrigin.status, crossSite.status]).toEqual([200, 401]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("refuses a request that names another host, even with the token", () =>
+    Effect.gen(function* () {
+      const { call } = yield* setup;
+
+      const named = (host: string) =>
+        Effect.map(
+          call(HttpClientRequest.get("/agents").pipe(HttpClientRequest.setHeader("host", host))),
+          (response) => response.status,
+        );
+
+      expect([
+        yield* named("evil.example"),
+        yield* named("caw.localhost:2290"),
+        yield* named("LOCALHOST"),
+      ]).toEqual([403, 200, 200]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
   it.effect("/new closes the Session and keeps the stored messages", () =>
     Effect.gen(function* () {
       const { harness, createAgent, post, messages, messageCount, json } = yield* setup;

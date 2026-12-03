@@ -271,7 +271,7 @@ The Claude Agent SDK Harness (see above).
 
 - A Channel for a custom UI: a JSON API served on `127.0.0.1`, every route under `/api`. Port from the plugin's `port` setting; `0` (default) picks a free port at each start.
 - Each Agent has one web chat: a `Direct` place with `externalId = agentId`, so it is always `inline` and never opens threads.
-- Auth: a bearer token, generated on first start and kept in the plugin's key-value store. A request without it gets 401. `caw web` prints the URL and the token.
+- Auth: every request must name the server as `caw.localhost`, `localhost` or `127.0.0.1` in its `Host` header (any port, any case), or it gets 403; this blocks DNS rebinding. An `/api` request also needs the bearer token, generated on first start and kept in the plugin's key-value store, or `Sec-Fetch-Site: same-origin`, which browsers send from a page the server served and a page's scripts cannot set. Otherwise it gets 401. `caw web` prints the URL and the token.
 - Messages live in `plugin_web_messages` (`agent_id`, `seq` per Agent, `role` `person | agent`, `text`, `at`, `channel_message_id`); `history()` reads them, so lost-Session recovery works.
 - Markup is Markdown. Reactions are not kept.
 
