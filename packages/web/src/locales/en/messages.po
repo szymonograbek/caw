@@ -40,14 +40,19 @@ msgstr "{name} is replying…"
 msgid "{name} is working"
 msgstr "{name} is working"
 
+#: src/features/agents/components/AgentMenu.ts
+msgid "{name} is working on {page}"
+msgstr "{name} is working on {page}"
+
+#: src/features/agents/components/AgentMenu.ts
+msgid "{name} is working on {page}. {count, plural, one {# more agent is working} other {# more agents are working}}"
+msgstr "{name} is working on {page}. {count, plural, one {# more agent is working} other {# more agents are working}}"
+
 #: src/features/dashboard/components/Dashboard.ts
 msgid "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 msgstr "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
 
-#: src/features/agents/components/CrewBar.ts
-msgid "{name}, working on {page}"
-msgstr "{name}, working on {page}"
-
+#: src/features/agents/components/AgentMenu.ts
 #: src/features/pages/components/PageEditorSections.ts
 msgid "+{count}"
 msgstr "+{count}"
@@ -121,7 +126,12 @@ msgstr "Caw is not reachable. Check that the daemon is running."
 msgid "Caw refused the request."
 msgstr "Caw refused the request."
 
+#: src/features/agents/components/AgentMenu.ts
+msgid "Chat with"
+msgstr "Chat with"
+
 #: src/App.ts
+#: src/features/agents/components/AgentMenu.ts
 msgid "Chat with {name}"
 msgstr "Chat with {name}"
 
@@ -229,7 +239,7 @@ msgstr "Message {name}"
 msgid "Name"
 msgstr "Name"
 
-#: src/features/agents/components/CrewBar.ts
+#: src/features/agents/components/AgentMenu.ts
 #: src/features/agents/components/NewAgentDialog.ts
 msgid "New agent"
 msgstr "New agent"
@@ -428,6 +438,14 @@ msgstr "What went wrong"
 msgid "Where this page sits"
 msgstr "Where this page sits"
 
+#: src/features/agents/components/AgentMenu.ts
+msgid "working on {page}"
+msgstr "working on {page}"
+
+#: src/features/agents/components/AgentMenu.ts
+msgid "Working on {page}"
+msgstr "Working on {page}"
+
 #: src/features/agents/components/CrewBar.ts
 msgid "Workspace"
 msgstr "Workspace"
@@ -445,11 +463,7 @@ msgstr "Write what you need. Mention an agent with @name, or leave it and {name}
 msgid "You"
 msgstr "You"
 
-#: src/features/agents/components/CrewBar.ts
-msgid "Your agents"
-msgstr "Your agents"
-
-#: src/features/agents/components/CrewBar.ts
+#: src/features/agents/components/AgentMenu.ts
 msgid "Your agents did not load. {reason} Try again"
 msgstr "Your agents did not load. {reason} Try again"
 

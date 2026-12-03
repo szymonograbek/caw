@@ -1,11 +1,11 @@
 import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import { Router } from "effect/ui";
+import { Component, Router } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { ApiError } from "#domain/apiProblem";
-import { AppMessage, AppNoDeps } from "./App.ts";
+import { AppMessage, AppNoDeps, ReloadAgents } from "./App.ts";
+import { AgentMenu, AgentMenuEvents } from "./features/agents/components/AgentMenu.ts";
 import {
   NewAgentDialog,
   NewAgentDialogEvents,
@@ -38,8 +38,8 @@ const loadedOn = (route: AppRoute) =>
     ),
   );
 
-describe("the crew bar", () => {
-  it.effect("it links Home and Pages, marks where the person is, then shows the crew", () =>
+describe("the top bar", () => {
+  it.effect("it links Home and Pages, marks where the person is, and holds the agent menu", () =>
     Effect.gen(function* () {
       const s = yield* loadedOn(AppRoute.Pages());
 
@@ -49,83 +49,47 @@ describe("the crew bar", () => {
         .toHaveAttribute("href", "/")
         .expect(HtmlLocator.role("link", { name: "Pages" }))
         .toHaveAttribute("aria-current", "page")
-        .expect(HtmlLocator.role("button", { name: "Atlas" }))
-        .toHaveAttribute("aria-pressed", "false")
-        .expect(HtmlLocator.role("button", { name: longName }))
-        .toHaveAttribute("title", longName)
-        .expect(HtmlLocator.role("button", { name: "New agent" }))
+        .childEmit(AgentMenu, "agent-menu", AgentMenuEvents.ChoseAgent({ agentId: atlas.id }))
+        .expect(HtmlLocator.role("complementary", { name: "Chat with Atlas" }))
         .toExist();
     }),
   );
 
-  it.effect("an Agent's description shows under its name in its crow's tooltip", () =>
-    Effect.gen(function* () {
-      const s = yield* loadedOn(AppRoute.Pages());
+  it.effect(
+    "choosing an Agent opens its chat beside the page, and choosing it again closes it",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loadedOn(AppRoute.Pages());
 
-      s.expect(HtmlLocator.role("button", { name: "Planner" }))
-        .toHaveAttribute("title", "Planner\nPlans my week and keeps my notes in order")
-        .expect(HtmlLocator.role("button", { name: "Atlas" }))
-        .toHaveAttribute("title", "Atlas");
-    }),
-  );
-
-  it.effect("a crow opens that Agent's chat beside the page, and pressing it again closes it", () =>
-    Effect.gen(function* () {
-      const s = yield* loadedOn(AppRoute.Pages());
-
-      s.click(HtmlLocator.role("button", { name: "Atlas" }))
-        .expect(HtmlLocator.role("complementary", { name: "Chat with Atlas" }))
-        .toExist()
-        .expect(HtmlLocator.role("button", { name: "Atlas" }))
-        .toHaveAttribute("aria-pressed", "true")
-        .click(HtmlLocator.role("button", { name: "Atlas" }))
-        .expect(HtmlLocator.role("complementary"))
-        .toBeAbsent();
-    }),
+        s.childEmit(AgentMenu, "agent-menu", AgentMenuEvents.ChoseAgent({ agentId: atlas.id }))
+          .expect(HtmlLocator.role("complementary", { name: "Chat with Atlas" }))
+          .toExist()
+          .childEmit(AgentMenu, "agent-menu", AgentMenuEvents.ChoseAgent({ agentId: atlas.id }))
+          .expect(HtmlLocator.role("complementary"))
+          .toBeAbsent();
+      }),
   );
 
   it.effect("the chat's own close button puts the page back alone", () =>
     Effect.gen(function* () {
       const s = yield* loadedOn(AppRoute.Pages());
 
-      s.click(HtmlLocator.role("button", { name: "Atlas" }))
+      s.childEmit(AgentMenu, "agent-menu", AgentMenuEvents.ChoseAgent({ agentId: atlas.id }))
         .expect(HtmlLocator.role("complementary", { name: "Chat with Atlas" }))
         .toExist()
         .childEmit(Chat, "chat", ChatEvents.RequestedClose())
         .expect(HtmlLocator.role("complementary"))
-        .toBeAbsent()
-        .expect(HtmlLocator.role("button", { name: "Atlas" }))
-        .toHaveAttribute("aria-pressed", "false");
+        .toBeAbsent();
     }),
   );
 
-  it.effect("the crew waits for Caw to name the Main Agent before it shows", () =>
+  it.effect("the menu's retry reloads the Agents", () =>
     Effect.gen(function* () {
-      const s = yield* appOn(AppRoute.Pages());
+      const s = yield* loadedOn(AppRoute.Pages());
 
-      s.keepPending("mainAgent")
-        .loaded("agents", [caw, atlas])
-        .loaded("pages", [])
-        .expect(HtmlLocator.role("button", { name: "Atlas" }))
-        .toBeAbsent()
-        .expect(HtmlLocator.role("button", { name: "New agent" }))
-        .toExist();
-    }),
-  );
-
-  it.effect("Agents that did not load say why, with a way to try again", () =>
-    Effect.gen(function* () {
-      const s = yield* appOn(AppRoute.Pages());
-
-      s.loadFailed("agents", new ApiError({ problem: "Unavailable", cause: undefined }))
-        .loaded("mainAgent", caw)
-        .loaded("pages", [])
-        .expect(
-          HtmlLocator.role("button", {
-            name: "Your agents did not load. Caw is not reachable. Check that the daemon is running. Try again",
-          }),
-        )
-        .toExist();
+      s.childEmit(AgentMenu, "agent-menu", AgentMenuEvents.RequestedRetry())
+        .expectExact(ReloadAgents)
+        .resolve(ReloadAgents, Component.noop);
     }),
   );
 });
@@ -176,11 +140,11 @@ describe("an Agent's page", () => {
 });
 
 describe("the New agent dialog", () => {
-  it.effect("the crew bar's New agent opens it, and the Agent it creates opens", () =>
+  it.effect("the agent menu's New agent opens it, and the Agent it creates opens", () =>
     Effect.gen(function* () {
       const s = yield* loadedOn(AppRoute.Pages());
 
-      s.click(HtmlLocator.role("button", { name: "New agent" }))
+      s.childEmit(AgentMenu, "agent-menu", AgentMenuEvents.ChoseNewAgent())
         .childEmit(NewAgentDialog, "new-agent", NewAgentDialogEvents.CreatedAgent({ agent: atlas }))
         .expectExact(Router.Push)
         .resolve(Router.Push, "navigated");

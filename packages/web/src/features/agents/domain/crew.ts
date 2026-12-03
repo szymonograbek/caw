@@ -9,7 +9,7 @@ import { agentCrowGround } from "./agentCrow.ts";
 export type CrewMember = Readonly<{
   agent: AgentSummary;
   ground: CrowGround;
-  maybeWorkingOn: Option.Option<string>;
+  maybeWorkingOn: Option.Option<PageEntry>;
 }>;
 
 const workerOf = (work: PageWork, maybeMainId: Option.Option<AgentId>) =>
@@ -32,6 +32,6 @@ export const crewOf = (
     ground: agentCrowGround(agent.id),
     maybeWorkingOn: Array.findFirst(entries, (entry) =>
       Option.contains(workerOf(entry.work, maybeMainId), agent.id),
-    ).pipe(Option.map((entry) => entry.title)),
+    ),
   }));
 };

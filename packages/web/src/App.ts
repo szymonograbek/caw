@@ -311,13 +311,11 @@ export const AppNoDeps = Html.component({
     const frame = AppFrame(h, {
       nav: CrewBar(h, {
         i18n,
+        locale,
         section: sectionOf(model.route),
-        agents,
-        mainAgent,
-        entries: Option.getOrElse(loadedValue(loadStateOf(h.queries.pages)), () => []),
         maybeOpenAgentId: openAgentIdOf(model.route, model.chatSheet),
-        onCrewMate: (agentId) => AppMessage.ClickedCrewMate({ agentId }),
-        onNewAgent: AppMessage.ClickedNewAgent(),
+        onChoseAgent: (agentId) => AppMessage.ClickedCrewMate({ agentId }),
+        onChoseNewAgent: AppMessage.ClickedNewAgent(),
         onRetry: AppMessage.ClickedRetryAgents(),
       }),
       main,

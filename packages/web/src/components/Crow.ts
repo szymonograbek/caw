@@ -77,6 +77,7 @@ const styles = stylex.create({
     display: "block",
     flexShrink: 0,
   },
+  Tiny: { height: size.crowTiny, width: size.crowTiny },
   Small: { height: size.crowSmall, width: size.crowSmall },
   Large: { height: size.crowLarge, width: size.crowLarge },
   K: { fill: crowColor.body },
@@ -111,7 +112,7 @@ export type CrowGround = typeof CrowGround.Type;
 
 export const crowGrounds: ReadonlyArray<CrowGround> = CrowGround.literals;
 
-export type CrowSize = "Small" | "Large";
+export type CrowSize = "Tiny" | "Small" | "Large";
 
 export const Crow = <M>(
   h: Html.H<M>,

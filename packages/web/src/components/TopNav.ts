@@ -10,6 +10,9 @@ const styles = stylex.create({
     gap: space.xs,
     paddingInline: space.lg,
     alignItems: "center",
+    borderBlockEndColor: color.border,
+    borderBlockEndStyle: "solid",
+    borderBlockEndWidth: size.hairline,
     display: "flex",
     minHeight: space.huge,
     minWidth: space.none,
@@ -60,6 +63,12 @@ const styles = stylex.create({
   },
   wideOnly: {
     display: { default: "flex", [breakpoint.narrow]: "none" },
+  },
+  group: {
+    gap: space.xs,
+    alignItems: "center",
+    display: "flex",
+    minWidth: space.none,
   },
   end: {
     gap: space.xs,
@@ -117,3 +126,7 @@ export const TopNav = <M, E extends View.Children<M>>(
       ),
     h.div.class(className(styles.end)).children(options.end),
   );
+
+/** Lays out a component's controls at the bar's end, side by side as the bar's own are. */
+export const TopNavGroup = <M, C extends View.Children<M>>(h: Html.H<M>, children: C) =>
+  h.div.class(className(styles.group)).children(children);
