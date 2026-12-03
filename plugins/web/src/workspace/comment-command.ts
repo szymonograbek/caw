@@ -105,7 +105,7 @@ export const commentCommand = Effect.gen(function* () {
             () =>
               new CliCommandError({
                 message:
-                  "Run this inside an Agent's Session: the comment is the Agent's of CAW_AGENT_ID, and there is none here.",
+                  "Run this inside an Agent's Session: the comment is posted as the Agent in CAW_AGENT_ID, and there is none here.",
               }),
           ),
         );

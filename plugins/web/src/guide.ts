@@ -31,7 +31,7 @@ The workspace (\`caw guide pages\`, \`caw guide dashboard\`):
 export const pagesGuide: GuidePage = {
   topic: "pages",
   summary:
-    "Pages: Markdown documents the person and Agents write together; creating them for results the person comes back to; comments; Page review",
+    "Pages: where results the person comes back to live, such as tracked offers, comparisons and logs; creating, writing and commenting on them; Page review",
   body: `A Page is a Markdown file the person writes in the web app and Agents write on with their own file tools. Each Page has an id, its slug, unique across all Pages. Its title is its first \`# \` heading.
 
 On disk, under the web plugin's data directory, \`pages/<id>.md\` is a top-level Page, and a subpage lives in the folder named after its parent's id, next to the parent's file: \`pages/homelab.md\`, \`pages/homelab/gpu.md\`.
