@@ -4,7 +4,9 @@ import { Effect, Option, Predicate } from "effect";
 import { Component, Router } from "effect/ui";
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
-import { AppMessage, AppNoDeps, ReloadAgents, ShowCreatedPage, StartDraft } from "./App.ts";
+import { AppNoDeps } from "./App.ts";
+import { ReloadAgents, ShowCreatedPage, StartDraft } from "./appCommands.ts";
+import { AppMessage } from "./appModel.ts";
 import { AgentMenu, AgentMenuEvents } from "./features/agents/components/AgentMenu.ts";
 import {
   NewAgentDialog,

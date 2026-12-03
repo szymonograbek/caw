@@ -4,14 +4,9 @@ import { Effect, Option } from "effect";
 import { Component, Router } from "effect/ui";
 import { Story } from "effect/ui/testing";
 import { RefreshWorkspaceData, WorkspaceChange } from "#queries/workspaceChanges";
-import {
-  AppMessage,
-  AppNoDeps,
-  ChatSheetState,
-  DialogState,
-  ReloadAgents,
-  WorkspaceFeedState,
-} from "./App.ts";
+import { AppNoDeps } from "./App.ts";
+import { ReloadAgents } from "./appCommands.ts";
+import { AppMessage, ChatSheetState, DialogState, WorkspaceFeedState } from "./appModel.ts";
 import { AppRoute } from "./routes.ts";
 import { agent, pageId } from "./testing/fixtures.ts";
 
