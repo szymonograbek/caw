@@ -98,11 +98,15 @@ const startPlugin = (core: Core) =>
     return { stop: Scope.close(scope, Exit.void) };
   });
 
-const inRoom: CliContext = { conversationId: Option.some(room), cwd: "/" };
+const inRoom: CliContext = { conversationId: Option.some(room), agentId: Option.none(), cwd: "/" };
 
 const thread = ConversationId.make("room-1-thread");
 
-const inThread: CliContext = { conversationId: Option.some(thread), cwd: "/" };
+const inThread: CliContext = {
+  conversationId: Option.some(thread),
+  agentId: Option.none(),
+  cwd: "/",
+};
 
 /** Adds a thread of `room` to the fake core. */
 const openThread = (core: Core) => {
@@ -110,7 +114,7 @@ const openThread = (core: Core) => {
   core.threads.set(thread, room);
 };
 
-const outside: CliContext = { conversationId: Option.none(), cwd: "/" };
+const outside: CliContext = { conversationId: Option.none(), agentId: Option.none(), cwd: "/" };
 
 const schedule = (core: Core, args: ReadonlyArray<string>, context: CliContext = inRoom) =>
   Array.head(core.commands).pipe(

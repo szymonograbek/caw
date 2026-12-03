@@ -37,6 +37,8 @@ export interface Migration {
 export interface CliContext {
   /** From `CAW_CONVERSATION_ID` when the agent runs the CLI inside a Session. */
   readonly conversationId: Option.Option<ConversationId>;
+  /** From `CAW_AGENT_ID` when an Agent runs the CLI inside any of its Sessions, Background Turns too. */
+  readonly agentId: Option.Option<AgentId>;
   /** The invoking shell's working directory; resolve relative paths against it. */
   readonly cwd: string;
 }

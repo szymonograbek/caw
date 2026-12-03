@@ -57,7 +57,11 @@ describe("PluginInstaller", () => {
       const output = yield* Option.match(command, {
         onNone: () => Effect.succeed("missing"),
         onSome: (found) =>
-          found.run(["hello", "there"], { conversationId: Option.none(), cwd: "/" }),
+          found.run(["hello", "there"], {
+            conversationId: Option.none(),
+            agentId: Option.none(),
+            cwd: "/",
+          }),
       });
 
       expect(name).toBe("echo");

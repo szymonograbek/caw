@@ -58,10 +58,15 @@ export const said = (agent: Agent, text: string) =>
     },
   });
 
-export const outside: CliContext = { conversationId: Option.none(), cwd: "/" };
+export const outside: CliContext = {
+  conversationId: Option.none(),
+  agentId: Option.none(),
+  cwd: "/",
+};
 
 export const inRoomOf = (agent: Agent): CliContext => ({
   conversationId: Option.some(roomOf(agent).id),
+  agentId: Option.some(agent.id),
   cwd: "/",
 });
 

@@ -121,6 +121,10 @@ export const exportMemories = (registered: Registered, args: ReadonlyArray<strin
     Effect.fromOption,
     Effect.orDie,
     Effect.flatMap((command) =>
-      command.run(["export", ...args], { conversationId: Option.none(), cwd: "/" }),
+      command.run(["export", ...args], {
+        conversationId: Option.none(),
+        agentId: Option.none(),
+        cwd: "/",
+      }),
     ),
   );

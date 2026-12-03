@@ -1,7 +1,7 @@
 import type { DaemonStatus } from "@caw/core/caw-rpcs";
 import { CawHome } from "@caw/core/caw-home";
 import { CawClient } from "@caw/core/rpc-client";
-import type { ConversationId } from "@gloaming/caw-plugin-sdk/ids";
+import type { AgentId, ConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import type { CliCommandError } from "@gloaming/caw-plugin-sdk/plugin";
 import { Cause, Context, Effect, Layer, Option, Schedule, Schema } from "effect";
 import type { RpcClientError } from "effect/rpc";
@@ -39,6 +39,7 @@ export class Daemon extends Context.Service<
     readonly run: (request: {
       readonly argv: ReadonlyArray<string>;
       readonly conversationId: Option.Option<ConversationId>;
+      readonly agentId: Option.Option<AgentId>;
       readonly cwd: string;
     }) => Effect.Effect<string, CliCommandError | DaemonNotRunning>;
   }

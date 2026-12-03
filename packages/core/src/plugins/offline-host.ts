@@ -128,7 +128,11 @@ export class OfflineHost extends Context.Service<
               });
             }
 
-            return yield* command.value.run(args, { conversationId: Option.none(), cwd: "/" });
+            return yield* command.value.run(args, {
+              conversationId: Option.none(),
+              agentId: Option.none(),
+              cwd: "/",
+            });
           }),
         );
 

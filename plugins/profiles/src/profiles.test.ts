@@ -57,7 +57,7 @@ const startPlugin = Effect.gen(function* () {
 
 const sqlite = SqliteClient.layer({ filename: ":memory:" });
 
-const outside: CliContext = { conversationId: Option.none(), cwd: "/" };
+const outside: CliContext = { conversationId: Option.none(), agentId: Option.none(), cwd: "/" };
 
 const run = (registered: Registered, line: ReadonlyArray<string>) =>
   Array.findFirst(registered.commands, (command) => command.name === "profile").pipe(
