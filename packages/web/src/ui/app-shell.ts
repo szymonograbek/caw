@@ -18,6 +18,12 @@ const styles = stylex.create({
     // The shell covers the viewport itself, so the body's default margin and background never show.
     position: "fixed",
   },
+  shellRail: {
+    gridTemplateColumns: {
+      default: `${size.rail} minmax(0, 1fr)`,
+      [breakpoint.narrow]: "minmax(0, 1fr)",
+    },
+  },
   sidebar: {
     padding: space.md,
     gap: space.lg,
@@ -39,6 +45,10 @@ const styles = stylex.create({
   sidebarOpen: {
     transform: "none",
   },
+  sidebarRail: {
+    paddingInline: { default: space.sm, [breakpoint.narrow]: space.md },
+    alignItems: { default: "center", [breakpoint.narrow]: "stretch" },
+  },
   scrim: {
     inset: space.none,
     backgroundColor: color.overlay,
@@ -57,19 +67,26 @@ const styles = stylex.create({
 /** Narrow screens slide the sidebar in over the page; wide ones always show it. */
 export type SidebarVisibility = "Collapsed" | "Expanded";
 
+/**
+ * How wide screens show the sidebar: in `Full`, or as a `Rail` of icons.
+ * Narrow screens always slide in the full sidebar.
+ */
+export type SidebarLayout = "Full" | "Rail";
+
 /** The page frame: the sidebar beside the main column. */
 export const appShell = <Message>(
   config: Readonly<{
     sidebarLabel: string;
     sidebar: ReadonlyArray<Html>;
     sidebarVisibility: SidebarVisibility;
+    sidebarLayout: SidebarLayout;
     onDismissSidebar: Message;
     main: Html;
   }>,
   h: HtmlBuilder<Message>,
 ): Html =>
   h.div(
-    [h.Class(className(styles.shell))],
+    [h.Class(className(styles.shell, config.sidebarLayout === "Rail" && styles.shellRail))],
     [
       ...(config.sidebarVisibility === "Expanded"
         ? [h.div([h.OnClick(config.onDismissSidebar), h.Class(className(styles.scrim))])]
@@ -80,6 +97,7 @@ export const appShell = <Message>(
           h.Class(
             className(
               styles.sidebar,
+              config.sidebarLayout === "Rail" && styles.sidebarRail,
               config.sidebarVisibility === "Expanded" && styles.sidebarOpen,
             ),
           ),

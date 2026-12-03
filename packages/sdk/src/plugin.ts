@@ -2,7 +2,7 @@ import type { Effect, Layer, Option, PubSub, Scope, Stream } from "effect";
 import { Context, Schema } from "effect";
 import type { SqliteClient } from "@effect/sql-sqlite-bun";
 import type { SqlClient, SqlError } from "effect/sql";
-import type { Agent } from "./agent.ts";
+import type { Agent, AgentDescription } from "./agent.ts";
 import type { Channel } from "./channel.ts";
 import type { Conversation } from "./conversation.ts";
 import type { CawEvent } from "./events.ts";
@@ -83,6 +83,7 @@ export interface NewAgent {
   readonly name: Agent["name"];
   /** Written to the Workspace's `CLAUDE.md`. */
   readonly purpose: Option.Option<string>;
+  readonly description: Option.Option<AgentDescription>;
 }
 
 /**
@@ -147,11 +148,16 @@ export class Caw extends Context.Service<
   }
 >()("@gloaming/caw-plugin-sdk/Caw") {}
 
-/** A Plugin's identity and key-value store, provided to its own layer only. */
+/** A Plugin's identity, files and key-value store, provided to its own layer only. */
 export class PluginContext extends Context.Service<
   PluginContext,
   {
     readonly name: PluginName;
+    /**
+     * The absolute directory for the Plugin's own files, `<CAW_HOME>/data/<name>`.
+     * Core does not create it: the Plugin creates it before its first write.
+     */
+    readonly dataDir: string;
     readonly get: <A, I>(
       key: string,
       schema: Schema.Codec<A, I>,

@@ -2,10 +2,11 @@ import * as stylex from "@stylexjs/stylex";
 import { Button } from "@foldkit/ui";
 import { Option } from "effect";
 import type { Html, HtmlBuilder } from "foldkit/html";
+import type { SidebarLayout } from "./app-shell.ts";
 import { className } from "./class-name.ts";
 import type { IconName } from "./icon.ts";
 import { icon } from "./icon.ts";
-import { color, font, motion, opacity, radius, size, space } from "./tokens.stylex.ts";
+import { breakpoint, color, font, motion, opacity, radius, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   base: {
@@ -76,6 +77,16 @@ const styles = stylex.create({
   stop: {
     backgroundColor: color.inverse,
     color: color.onInverse,
+  },
+  // In a rail the button keeps only its icon, on wide screens; narrow ones slide in the full sidebar.
+  rail: {
+    borderRadius: { default: radius.full, [breakpoint.narrow]: radius.md },
+    paddingInline: { default: space.none, [breakpoint.narrow]: space.md },
+    justifyContent: { default: "center", [breakpoint.narrow]: "flex-start" },
+    width: { default: size.control, [breakpoint.narrow]: size.full },
+  },
+  railHidden: {
+    display: { default: "none", [breakpoint.narrow]: "inline" },
   },
 });
 
@@ -186,3 +197,34 @@ export const iconButton = <Message>(
     },
     h,
   );
+
+/**
+ * The sidebar's full-width action, such as New agent. In a `Rail` only its
+ * icon shows, and the label stays its accessible name and tooltip.
+ */
+export const sidebarButton = <Message>(
+  config: Readonly<{ label: string; icon: IconName; onClick: Message; layout: SidebarLayout }>,
+  h: HtmlBuilder<Message>,
+): Html => {
+  const isRail = config.layout === "Rail";
+
+  return Button.view(
+    {
+      onClick: config.onClick,
+      toView: (attributes) =>
+        h.button(
+          [
+            ...attributes.button,
+            ...(isRail ? [h.AriaLabel(config.label)] : []),
+            h.Title(config.label),
+            h.Class(className(styles.base, styles.secondary, styles.wide, isRail && styles.rail)),
+          ],
+          [
+            icon(config.icon, "Small", h),
+            h.span([h.Class(className(isRail && styles.railHidden))], [config.label]),
+          ],
+        ),
+    },
+    h,
+  );
+};

@@ -1,4 +1,7 @@
+import { DashboardView } from "@caw/plugin-web/dashboard-node";
+import { PageId, PageWork, WorkspaceEvent } from "@caw/plugin-web/page";
 import { Dialog } from "@foldkit/ui";
+import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Option } from "effect";
 import { Command, given, message, model, story } from "foldkit/story";
@@ -13,26 +16,75 @@ import {
   Turn,
 } from "./features/chat/model.ts";
 import { Message as ChatMessage } from "./features/chat/message.ts";
+import { LoadDashboard } from "./features/dashboard/command.ts";
+import { Message as DashboardMessage } from "./features/dashboard/message.ts";
+import { Board } from "./features/dashboard/model.ts";
 import { CreateAgent } from "./features/new-agent/command.ts";
 import { Message as NewAgentMessage } from "./features/new-agent/message.ts";
-import * as NewAgent from "./features/new-agent/update.ts";
-import { LoadAgents, PushUrl, ReplaceUrl } from "./command.ts";
+import { LoadPage, SavePage } from "./features/pages/editor/command.ts";
+import { Message as EditorMessage } from "./features/pages/editor/message.ts";
+import { Draft, PageState } from "./features/pages/editor/model.ts";
+import type { Model as EditorModel } from "./features/pages/editor/model.ts";
+import { LoadPages } from "./features/pages/list/command.ts";
+import { Message as PageListMessage } from "./features/pages/list/message.ts";
+import { entriesOf, PageList } from "./features/pages/list/model.ts";
+import { CreatePage } from "./features/pages/new-page/command.ts";
+import { Message as NewPageMessage } from "./features/pages/new-page/message.ts";
+import {
+  entry,
+  openPage,
+  page,
+  pageId,
+  shopping,
+  syncedPage,
+} from "./features/pages/page-fixture.ts";
+import { Refresh } from "./shared/refresh.ts";
+import { LoadAgents, LoadMainAgent, PushUrl } from "./command.ts";
 import { Message } from "./message.ts";
 import type { Model } from "./model.ts";
-import { AgentList } from "./model.ts";
+import { AgentList, MainAgent, WorkspaceFeed } from "./model.ts";
 import { AppRoute } from "./route.ts";
-import { update } from "./update.ts";
+import { init, update } from "./update.ts";
 
-const atlas = { id: AgentId.make("0b6f1d0e-6a4f-4c8e-9a51-6f0e2c1b7d3a"), name: "Atlas" };
+const atlas = {
+  id: AgentId.make("0b6f1d0e-6a4f-4c8e-9a51-6f0e2c1b7d3a"),
+  name: "Atlas",
+  handle: "atlas",
+  description: Option.none(),
+};
 
-const home = (agentList: AgentList): Model => ({
-  route: AppRoute.Home({ locale: "en" }),
-  agentList,
-  sidebar: "Collapsed",
-  newAgent: NewAgent.init(),
-  maybeChat: Option.none(),
-  maybeLeavingChat: Option.none(),
+const caw = {
+  id: AgentId.make("7d0c4b6e-1f2a-4c3d-8e9f-0a1b2c3d4e5f"),
+  name: "Caw",
+  handle: "caw",
+  description: Option.none(),
+};
+
+const urlOf = (path: string) =>
+  Option.getOrElse(fromString(`http://localhost${path}`), () => expect.fail(path));
+
+/** The app as it starts on `path`, before any of its first loads answered. */
+const startedOn = (path: string): Model => init(urlOf(path)).model;
+
+const home = (agentList: AgentList): Model => ({ ...startedOn("/"), agentList });
+
+const homelab = entry(pageId, "Homelab PC research", Option.none());
+
+/** The open Page at `editor`, listed among the Pages. */
+const onPage = (editor: EditorModel): Model => ({
+  ...startedOn(`/pages/${pageId}`),
+  pageList: { list: PageList.Loaded({ entries: [homelab] }), refresh: Refresh.Idle() },
+  maybePage: Option.some(editor),
 });
+
+const workOf = (app: Model) =>
+  Option.map(app.maybePage, (editor) =>
+    PageState.match(editor.state, {
+      Loading: () => expect.fail("the Page is still loading"),
+      Failed: () => expect.fail("the Page failed to load"),
+      Open: ({ document }) => document.work,
+    }),
+  );
 
 const emptyConversation = {
   messages: [],
@@ -47,8 +99,189 @@ const emptyConversation = {
 const toNewAgent = (newAgentMessage: NewAgentMessage) =>
   Message.GotNewAgentMessage({ message: newAgentMessage });
 
-const urlOf = (path: string) =>
-  Option.getOrElse(fromString(`http://localhost${path}`), () => expect.fail(path));
+const toNewPage = (newPageMessage: NewPageMessage) =>
+  Message.GotNewPageMessage({ message: newPageMessage });
+
+const emptyDashboard = DashboardView.cases.Empty.make({});
+
+const received = (event: WorkspaceEvent) => Message.ReceivedWorkspaceEvent({ event });
+
+describe("Home", () => {
+  test("Home opens the Main Agent's chat once Caw names it, and goes nowhere else", () => {
+    story(
+      update,
+      given(home(AgentList.Loading())),
+      message(Message.SucceededLoadAgents({ agents: [caw, atlas] })),
+      Command.expectNone(),
+      message(Message.SucceededLoadMainAgent({ agent: caw })),
+      Command.expectExact(LoadHistory({ agentId: caw.id }), WaitForLoadingGrace()),
+      Command.resolve(LoadHistory, ChatMessage.SucceededLoadHistory({ messages: [] })),
+      Command.resolve(ScrollToNewest, ChatMessage.CompletedScrollToNewest()),
+      Command.resolve(WaitForLoadingGrace, ChatMessage.ElapsedLoadingGrace()),
+      model((app) => {
+        expect(app.route).toEqual(AppRoute.Home({ locale: "en" }));
+        expect(Option.map(app.maybeChat, (chat) => chat.agentId)).toEqual(Option.some(caw.id));
+      }),
+    );
+  });
+
+  test("a Main Agent Caw did not name is asked for again with the Agents", () => {
+    story(
+      update,
+      given({
+        ...home(AgentList.Loaded({ agents: [] })),
+        mainAgent: MainAgent.Failed({ problem: "Unavailable" }),
+      }),
+      message(Message.ClickedRetryAgents()),
+      Command.expectExact(LoadAgents(), LoadMainAgent()),
+      Command.resolve(LoadAgents, Message.SucceededLoadAgents({ agents: [caw] })),
+      Command.resolve(LoadMainAgent, Message.FailedLoadMainAgent({ problem: "Unavailable" })),
+      model((app) => expect(app.mainAgent).toEqual(MainAgent.Failed({ problem: "Unavailable" }))),
+    );
+  });
+});
+
+describe("the sidebar", () => {
+  test("a wide sidebar collapses to a rail and expands again", () => {
+    story(
+      update,
+      given(home(AgentList.Loaded({ agents: [] }))),
+      message(Message.ClickedCollapseSidebar()),
+      model((app) => expect(app.sidebarLayout).toBe("Rail")),
+      message(Message.ClickedExpandSidebar()),
+      model((app) => expect(app.sidebarLayout).toBe("Full")),
+    );
+  });
+});
+
+describe("the workspace's live stream", () => {
+  test("who works on a Page shows in the list and on the open Page", () => {
+    const working = PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name });
+
+    story(
+      update,
+      given(onPage(syncedPage("Find a GPU."))),
+      message(received(WorkspaceEvent.cases.ChangedWork.make({ pageId, work: working }))),
+      Command.expectNone(),
+      model((app) => {
+        expect(entriesOf(app.pageList).map((listed) => listed.work)).toEqual([working]);
+        expect(workOf(app)).toEqual(Option.some(working));
+      }),
+    );
+  });
+
+  test("an Agent added outside the app is listed without blanking the sidebar", () => {
+    story(
+      update,
+      given({
+        ...onPage(syncedPage("Find a GPU.")),
+        agentList: AgentList.Loaded({ agents: [caw] }),
+      }),
+      message(received(WorkspaceEvent.cases.ChangedAgents.make({}))),
+      Command.expectExact(LoadAgents()),
+      model((app) => expect(AgentList.guards.Loaded(app.agentList)).toBe(true)),
+      Command.resolve(LoadAgents, Message.SucceededLoadAgents({ agents: [caw, shopping] })),
+      model((app) => expect(app.agentList).toEqual(AgentList.Loaded({ agents: [caw, shopping] }))),
+    );
+  });
+
+  test("a change to the open Page reloads it, and a change to another Page does not", () => {
+    story(
+      update,
+      given(onPage(syncedPage("Find a GPU."))),
+      message(received(WorkspaceEvent.cases.ChangedPage.make({ pageId: PageId.make("other") }))),
+      Command.expectNone(),
+      message(received(WorkspaceEvent.cases.ChangedPage.make({ pageId }))),
+      Command.expectExact(LoadPage({ pageId })),
+      Command.resolve(
+        LoadPage,
+        EditorMessage.SucceededLoadPage({ page: page("Find a GPU.\n\n- RTX") }),
+      ),
+      model((app) =>
+        expect(app.maybePage).toEqual(Option.some(syncedPage("Find a GPU.\n\n- RTX"))),
+      ),
+    );
+  });
+
+  test("a connection that comes back after it was lost reads everything again", () => {
+    story(
+      update,
+      given({
+        ...home(AgentList.Loaded({ agents: [] })),
+        workspaceFeed: WorkspaceFeed.Live(),
+        dashboard: { board: Board.Loaded({ view: emptyDashboard }), refresh: Refresh.Idle() },
+        pageList: { list: PageList.Loaded({ entries: [] }), refresh: Refresh.Idle() },
+      }),
+      message(Message.LostWorkspaceFeed()),
+      message(Message.ConnectedWorkspaceFeed()),
+      Command.expectExact(LoadPages(), LoadDashboard()),
+      Command.resolve(LoadPages, PageListMessage.SucceededLoadPages({ entries: [homelab] })),
+      Command.resolve(
+        LoadDashboard,
+        DashboardMessage.FailedLoadDashboard({ problem: "Unavailable" }),
+      ),
+      model((app) => {
+        expect(app.workspaceFeed).toEqual(WorkspaceFeed.Live());
+        expect(entriesOf(app.pageList)).toEqual([homelab]);
+      }),
+    );
+  });
+
+  test("the first connection reads nothing again, since the first loads are still in flight", () => {
+    story(
+      update,
+      given(home(AgentList.Loaded({ agents: [] }))),
+      message(Message.ConnectedWorkspaceFeed()),
+      Command.expectNone(),
+    );
+  });
+});
+
+describe("Pages", () => {
+  test("a Page created from the Pages index joins the list and opens", () => {
+    const created = page("");
+
+    story(
+      update,
+      given({
+        ...startedOn("/pages"),
+        pageList: { list: PageList.Loaded({ entries: [] }), refresh: Refresh.Idle() },
+      }),
+      message(Message.GotPageListMessage({ message: PageListMessage.ClickedNewPage() })),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      message(toNewPage(NewPageMessage.UpdatedTitle({ value: "Homelab PC research" }))),
+      message(toNewPage(NewPageMessage.SubmittedForm())),
+      Command.expectHas(
+        CreatePage({ page: { title: "Homelab PC research", parentId: Option.none() } }),
+      ),
+      Command.resolve(CreatePage, NewPageMessage.SucceededCreatePage({ page: created })),
+      Command.expectHas(PushUrl({ url: `/pages/${pageId}` })),
+      Command.resolve(PushUrl, Message.CompletedNavigate()),
+      Command.resolve(Dialog.CloseDialog, Dialog.Message.CompletedCloseDialog()),
+      model((app) => expect(entriesOf(app.pageList).map((listed) => listed.id)).toEqual([pageId])),
+    );
+  });
+
+  test("leaving a Page with unsaved text saves it on the way out", () => {
+    story(
+      update,
+      given(onPage(openPage(Draft.Unsaved({ base: "", draft: "Find a GPU." })))),
+      message(Message.ChangedUrl({ url: urlOf("/pages") })),
+      Command.expectExact(SavePage({ pageId, base: "", text: "Find a GPU." })),
+      Command.resolve(SavePage, EditorMessage.SucceededSavePage({ page: page("Find a GPU.") })),
+      model((app) => expect(app.maybePage).toEqual(Option.none())),
+    );
+  });
+
+  test("leaving a Page with nothing to save sends nothing", () => {
+    story(
+      update,
+      given(onPage(syncedPage("Find a GPU."))),
+      message(Message.ChangedUrl({ url: urlOf("/pages") })),
+      Command.expectNone(),
+    );
+  });
+});
 
 describe("agents", () => {
   test("creating an agent through the dialog lists it and opens its chat", () => {
@@ -59,7 +292,11 @@ describe("agents", () => {
       Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
       message(toNewAgent(NewAgentMessage.UpdatedName({ value: "  Atlas " }))),
       message(toNewAgent(NewAgentMessage.SubmittedForm())),
-      Command.expectHas(CreateAgent({ agent: { name: "Atlas", purpose: Option.none() } })),
+      Command.expectHas(
+        CreateAgent({
+          agent: { name: "Atlas", purpose: Option.none(), description: Option.none() },
+        }),
+      ),
       Command.resolve(CreateAgent, NewAgentMessage.SucceededCreateAgent({ agent: atlas })),
       Command.expectHas(PushUrl({ url: `/agents/${atlas.id}` })),
       Command.resolve(PushUrl, Message.CompletedNavigate()),
@@ -71,22 +308,28 @@ describe("agents", () => {
     );
   });
 
-  test("home forwards to the first agent once the list loads", () => {
+  test("the dialog sends the trimmed description, and holds back one Caw would refuse", () => {
     story(
       update,
-      given(home(AgentList.Loading())),
-      message(Message.SucceededLoadAgents({ agents: [atlas] })),
-      Command.expectExact(ReplaceUrl({ url: `/agents/${atlas.id}` })),
-      Command.resolve(ReplaceUrl, Message.CompletedNavigate()),
-    );
-  });
-
-  test("home stays put while there is no agent, so it can offer to create one", () => {
-    story(
-      update,
-      given(home(AgentList.Loading())),
-      message(Message.SucceededLoadAgents({ agents: [] })),
+      given(home(AgentList.Loaded({ agents: [] }))),
+      message(Message.ClickedNewAgent()),
+      Command.resolve(Dialog.ShowDialog, Dialog.Message.SucceededShowDialog()),
+      message(toNewAgent(NewAgentMessage.UpdatedName({ value: "Atlas" }))),
+      message(toNewAgent(NewAgentMessage.UpdatedDescription({ value: "x".repeat(201) }))),
+      message(toNewAgent(NewAgentMessage.SubmittedForm())),
       Command.expectNone(),
+      message(toNewAgent(NewAgentMessage.UpdatedDescription({ value: "  Plans my week " }))),
+      message(toNewAgent(NewAgentMessage.SubmittedForm())),
+      Command.expectHas(
+        CreateAgent({
+          agent: {
+            name: "Atlas",
+            purpose: Option.none(),
+            description: Option.some(AgentDescription.make("Plans my week")),
+          },
+        }),
+      ),
+      Command.resolve(CreateAgent, NewAgentMessage.FailedCreateAgent({ problem: "Unavailable" })),
     );
   });
 
@@ -106,7 +349,12 @@ describe("agents", () => {
   });
 
   test("switching agents keeps the last chat on screen until the next one has something to show", () => {
-    const scout = { id: AgentId.make("5c1a2b3d-0000-4000-8000-000000000002"), name: "Scout" };
+    const scout = {
+      id: AgentId.make("5c1a2b3d-0000-4000-8000-000000000002"),
+      name: "Scout",
+      handle: "scout",
+      description: Option.none(),
+    };
 
     const atlasChat = {
       agentId: atlas.id,

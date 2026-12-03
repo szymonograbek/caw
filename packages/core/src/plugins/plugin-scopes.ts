@@ -8,6 +8,7 @@ import type { Scope } from "effect";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { EventBus } from "../events/event-bus.ts";
+import { CawHome } from "../home/caw-home.ts";
 import { Router } from "../routing/router.ts";
 import { BackgroundTurns } from "../sessions/background-turns.ts";
 import { Agents } from "../store/agents.ts";
@@ -17,7 +18,7 @@ import { runPluginMigrations } from "../store/migrations.ts";
 import type { LoadedPlugin } from "./loaded-plugin.ts";
 import { Registration, Registry } from "./registry.ts";
 
-/** The services one Plugin's layer runs with: `Caw` bound to that Plugin, its key-value store, SQL. */
+/** The services one Plugin's layer runs with: `Caw` bound to that Plugin, its data directory and key-value store, SQL. */
 export class PluginScopes extends Context.Service<
   PluginScopes,
   {
@@ -43,6 +44,7 @@ export class PluginScopes extends Context.Service<
       const kv = yield* PluginKv;
       const sql = yield* SqlClient.SqlClient;
       const sqlite = yield* SqliteClient.SqliteClient;
+      const home = yield* CawHome;
 
       const conversation = (conversationId: ConversationId) =>
         conversations.get(conversationId).pipe(
@@ -70,8 +72,10 @@ export class PluginScopes extends Context.Service<
           agents: agents.list,
           agent: control.find,
           // A Channel cannot recover from a Workspace it cannot write, so that fails as a defect.
-          createAgent: ({ name, purpose }) =>
-            control.create({ name, purpose, profile: Option.none() }).pipe(Effect.orDie),
+          createAgent: ({ name, purpose, description }) =>
+            control
+              .create({ name, purpose, description, profile: Option.none() })
+              .pipe(Effect.orDie),
           bindConversation: control.bindDirect,
           send: router.send,
           deliverTask: router.deliverTask,
@@ -80,6 +84,7 @@ export class PluginScopes extends Context.Service<
 
         const context = PluginContext.of({
           name: plugin,
+          dataDir: home.pluginData(plugin),
           get: (key, schema) =>
             Effect.flatMap(kv.get(plugin, key), (stored) =>
               Option.match(stored, {

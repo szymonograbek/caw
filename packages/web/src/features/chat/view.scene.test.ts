@@ -6,7 +6,19 @@ import { Notice, Turn } from "./model.ts";
 import { update } from "./update.ts";
 import { view } from "./view.ts";
 
-const chatView = withViewInputs(view, { locale: "en", agentName: "Atlas", ground: "Crimson" });
+const chatView = withViewInputs(view, {
+  locale: "en",
+  agentName: "Atlas",
+  maybeAgentDescription: Option.none(),
+  ground: "Crimson",
+});
+
+const describedChatView = withViewInputs(view, {
+  locale: "en",
+  agentName: "Atlas",
+  maybeAgentDescription: Option.some("Plans my week and keeps my notes in order"),
+  ground: "Crimson",
+});
 
 describe("chat view", () => {
   test("an empty chat greets the person by the agent's name, with the composer under it", () => {
@@ -14,8 +26,19 @@ describe("chat view", () => {
       { update, view: chatView() },
       given(openChat({ messages: [] })),
       expect(role("heading", { name: "Hi, I'm Atlas." })).toExist(),
+      expect(text(/Ask a question or hand me a task/)).toExist(),
       expect(role("textbox", { name: "Message Atlas" })).toExist(),
       expect(role("button", { name: "Send" })).toExist(),
+    );
+  });
+
+  test("an empty chat says what the agent does under the greeting when it has a description", () => {
+    scene(
+      { update, view: describedChatView() },
+      given(openChat({ messages: [] })),
+      expect(role("heading", { name: "Hi, I'm Atlas." })).toExist(),
+      expect(text("Plans my week and keeps my notes in order")).toExist(),
+      expect(text(/Ask a question or hand me a task/)).not.toExist(),
     );
   });
 

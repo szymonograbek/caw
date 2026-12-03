@@ -1,78 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
-import { fromDefinition } from "@caw/core/loaded-plugin";
-import { makeFakeHarness } from "@caw/core/testing/fake-harness";
-import {
-  eventually,
-  runCliCommand,
-  startHarnessWith,
-  temporaryHome,
-  testCoreLayer,
-} from "@caw/core/testing/test-daemon";
-import { Effect, Layer, Ref, Schema } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import web from "./index.ts";
-
-const daemon = Layer.unwrap(Effect.map(temporaryHome, (home) => testCoreLayer(home)));
-
-const AgentSummary = Schema.Struct({ id: Schema.String, name: Schema.String });
-
-const StoredMessage = Schema.Struct({
-  seq: Schema.Int,
-  role: Schema.String,
-  text: Schema.String,
-});
-
-const Messages = Schema.Array(StoredMessage);
-
-/** `caw web` prints `url <url>` and `token <token>` lines. */
-const Connection = Schema.Struct({ url: Schema.String, token: Schema.String });
-
-const connection = Effect.flatMap(runCliCommand("web"), (printed) =>
-  Schema.decodeUnknownEffect(Connection)(
-    Object.fromEntries(printed.split("\n").map((line) => line.split(/\s+/, 2))),
-  ),
-);
-
-/** Starts core with the fake Harness and the web Plugin, and an HTTP client for its API. */
-const setup = Effect.gen(function* () {
-  const harness = yield* makeFakeHarness;
-
-  yield* startHarnessWith(harness, [fromDefinition(web)]);
-
-  const { url, token } = yield* connection;
-  const http = yield* HttpClient.HttpClient;
-
-  const call = (request: HttpClientRequest.HttpClientRequest, bearer = token) =>
-    http.execute(
-      request.pipe(HttpClientRequest.prependUrl(url), HttpClientRequest.bearerToken(bearer)),
-    );
-
-  const json = <A, I>(schema: Schema.Codec<A, I>, request: HttpClientRequest.HttpClientRequest) =>
-    Effect.flatMap(call(request), (response) =>
-      Effect.flatMap(response.json, Schema.decodeUnknownEffect(schema)),
-    );
-
-  const createAgent = (name: string) =>
-    json(
-      AgentSummary,
-      HttpClientRequest.post("/agents").pipe(HttpClientRequest.bodyJsonUnsafe({ name })),
-    );
-
-  const post = (agentId: string, text: string) =>
-    call(
-      HttpClientRequest.post(`/agents/${agentId}/messages`).pipe(
-        HttpClientRequest.bodyJsonUnsafe({ text }),
-      ),
-    );
-
-  const messages = (agentId: string, after = 0) =>
-    json(Messages, HttpClientRequest.get(`/agents/${agentId}/messages?after=${after}`));
-
-  const messageCount = (agentId: string, count: number) =>
-    eventually(Effect.map(messages(agentId), (all) => all.length >= count));
-
-  return { harness, url, call, json, createAgent, post, messages, messageCount };
-}).pipe(Effect.provide(FetchHttpClient.layer));
+import { Effect, Option, Ref, Schema } from "effect";
+import { HttpClientRequest } from "effect/http";
+import { daemon, setupWebApi as setup } from "./testing/web-api-fixture.ts";
+import { AgentSummary } from "./web-agent.ts";
 
 describe("web Channel", () => {
   it.effect("answers a posted message with the Harness's reply, readable after its seq", () =>
@@ -158,9 +88,58 @@ describe("web Channel", () => {
       expect(yield* texts(first.id)).toEqual(["to first", "reply 1"]);
       expect(yield* texts(second.id)).toEqual(["to second", "reply 1"]);
       expect(yield* json(Schema.Array(AgentSummary), HttpClientRequest.get("/agents"))).toEqual([
-        { id: first.id, name: "First" },
-        { id: second.id, name: "Second" },
+        { id: first.id, name: "First", handle: "first", description: Option.none() },
+        { id: second.id, name: "Second", handle: "second", description: Option.none() },
       ]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("lists each Agent's description, null when it has none", () =>
+    Effect.gen(function* () {
+      const { createAgent, call } = yield* setup;
+
+      const planner = yield* createAgent("Planner", {
+        description: "Plans trips and books hotels",
+      });
+
+      const helper = yield* createAgent("Helper");
+
+      const listed = yield* Effect.flatMap(
+        call(HttpClientRequest.get("/agents")),
+        (response) => response.json,
+      );
+
+      expect(listed).toEqual([
+        { id: helper.id, name: "Helper", handle: "helper", description: null },
+        {
+          id: planner.id,
+          name: "Planner",
+          handle: "planner",
+          description: "Plans trips and books hotels",
+        },
+      ]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("refuses a description that is not one trimmed line of at most 200 characters", () =>
+    Effect.gen(function* () {
+      const { call } = yield* setup;
+
+      const create = (description: string) =>
+        Effect.map(
+          call(
+            HttpClientRequest.post("/agents").pipe(
+              HttpClientRequest.bodyJsonUnsafe({ name: "Planner", description }),
+            ),
+          ),
+          (response) => response.status,
+        );
+
+      expect(yield* create("Plans trips\nand books hotels")).toBe(400);
+      expect(yield* create(" Plans trips")).toBe(400);
+      expect(yield* create("")).toBe(400);
+      expect(yield* create("x".repeat(201))).toBe(400);
+      expect(yield* create("x".repeat(200))).toBe(201);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 

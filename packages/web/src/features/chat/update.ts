@@ -146,6 +146,22 @@ const finishSessionCommand = (notice: Notice) => (conversation: Conversation) =>
   }),
 });
 
+/** Puts `text` in the composer for the person to send or change; before the history loads there is no composer. */
+export const prefillDraft =
+  (text: string): Update.Step<Model, Message, CawApi> =>
+  (model) => ({
+    model: Page.match(model.page, {
+      Opening: () => model,
+      Loading: () => model,
+      Failed: () => model,
+      Open: ({ conversation }) =>
+        modifyFields(model, {
+          page: () =>
+            Page.Open({ conversation: modifyFields(conversation, { draft: () => text }) }),
+        }),
+    }),
+  });
+
 export const update = (model: Model, message: Message): UpdateReturn =>
   Message.match<UpdateReturn>(message, {
     SucceededLoadHistory: ({ messages }) => ({

@@ -5,6 +5,9 @@ import { subscriptions } from "./subscription.ts";
 import { init, update } from "./update.ts";
 import { view } from "./view.ts";
 import { CawApi } from "./runtime/caw-api.ts";
+import { registerPageEditor } from "./ui/page-editor/page-editor-element.ts";
+
+registerPageEditor(customElements);
 
 const application = Runtime.makeApplication({
   Model,

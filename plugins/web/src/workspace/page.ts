@@ -1,0 +1,71 @@
+import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
+import { Schema } from "effect";
+
+/**
+ * A Page's slug: lowercase words joined by `-`, unique across every Page.
+ * It is the file name (`<slug>.md`) and the page's address in the API and the UI.
+ */
+export const PageId = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(
+  Schema.brand("PageId"),
+);
+
+export type PageId = typeof PageId.Type;
+
+/** Who is busy with a Page: nobody, the Main Agent deciding whether it asks for work, or an Agent doing it. */
+export const PageWork = Schema.TaggedUnion({
+  Idle: {},
+  Reading: {},
+  Working: { agentId: AgentId, agentName: Schema.String },
+});
+
+export type PageWork = typeof PageWork.Type;
+
+/** One Page as `GET /pages` lists it, parents before their subpages. */
+export class PageEntry extends Schema.Class<PageEntry, { readonly brand: unique symbol }>(
+  "PageEntry",
+)({
+  id: PageId,
+  title: Schema.String,
+  parentId: Schema.OptionFromNullOr(PageId),
+  work: PageWork,
+}) {}
+
+/** One Page with its Markdown, as `GET /pages/:id` and `PUT /pages/:id` answer. */
+export class Page extends Schema.Class<Page, { readonly brand: unique symbol }>("Page")({
+  id: PageId,
+  title: Schema.String,
+  parentId: Schema.OptionFromNullOr(PageId),
+  content: Schema.String,
+  work: PageWork,
+}) {}
+
+/** What `POST /pages` takes: the title, and the Page it goes under. */
+export const NewPage = Schema.Struct({
+  title: Schema.NonEmptyString,
+  parentId: Schema.OptionFromNullOr(PageId),
+});
+
+export type NewPage = typeof NewPage.Type;
+
+/**
+ * What `PUT /pages/:id` takes: the person's text, and `base`, the content that
+ * text was edited from. When an Agent changed the Page since `base`, the server
+ * applies the person's edit on top of the Agent's instead of overwriting it.
+ */
+export const PageEdit = Schema.Struct({ base: Schema.String, text: Schema.String });
+
+export type PageEdit = typeof PageEdit.Type;
+
+/** What `GET /workspace/stream` pushes, one Server-Sent Event each, named by `_tag`. */
+export const WorkspaceEvent = Schema.TaggedUnion({
+  /** A Page was added, removed, renamed or moved. */
+  ChangedPages: {},
+  /** A Page's content changed, by the person or by an Agent. */
+  ChangedPage: { pageId: PageId },
+  ChangedWork: { pageId: PageId, work: PageWork },
+  ChangedDashboard: {},
+  /** An Agent was added, by the person or by an Agent with `caw agent add`. */
+  ChangedAgents: {},
+});
+
+export type WorkspaceEvent = typeof WorkspaceEvent.Type;

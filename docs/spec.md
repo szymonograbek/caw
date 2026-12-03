@@ -25,6 +25,7 @@ An Agent is a named, long-lived entity with a purpose (ADR 0004). It owns the Wo
 - A top-level Conversation nobody bound creates its own Agent, named after the place, on its first message.
 - A thread binds to its parent's Agent.
 - The purpose is the Workspace's `CLAUDE.md`, written by `caw agent add --purpose` and edited by the agent when asked.
+- The description is one public line saying what the Agent does: trimmed, non-empty, at most 200 characters. It is optional, but every Agent should have one. The web app shows it, and the Main Agent routes Page work by it. It is not a prompt. `caw agent add --description` and `caw agent set --description` write it.
 - Each Conversation keeps its own Session; the Agent's Sessions share the Workspace and Memory.
 - `/new` starts a fresh Session and keeps the Agent's Workspace and Memory. Long Sessions stay continuous because the Harness compacts them.
 
@@ -157,8 +158,9 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
   - registration of `tool`, `channel`, `harness`, `cliCommand`, `guidePage`, and `skillDir`;
   - `send(conversation, message)`;
   - `runBackgroundTurn(agentId, prompt)` (see Background Turns);
-  - `agents`, `agent(id)`, `createAgent({ name, purpose })` (as `caw agent add`) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
+  - `agents`, `agent(id)`, `createAgent({ name, purpose, description })` (as `caw agent add`) and `bindConversation(channel, externalId, agentId)` (finds or creates the inline Conversation at a place and binds it, as `caw conversation set --agent`), so a Channel can create Agents;
   - `store`;
+  - `dataDir`, the absolute directory for the plugin's own files, `~/.caw/data/<plugin name>/` (the plugin creates it);
   - an inter-plugin event bus.
 - **No guard rails** beyond typing; plugins may break things.
 - **Order**: install order by default, changed with `caw plugin order`.
@@ -174,7 +176,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 
 | Table | Contents |
 |---|---|
-| `agents` | id, name, profile |
+| `agents` | id, name, description (nullable), profile |
 | `conversations` | id, channel, external_id, parent_id, agent_id, reply_mode, settings |
 | `sessions` | id, conversation_id or agent_id (the owner: exactly one is set; agent_id for a Background Turn), harness, profile, status (`live \| idle \| lost \| closed`), resume_cursor_json, runtime_payload_json, forked_from_session_id, last_seen_at |
 | `message_map` | channel_message_id → conversation_id, session_id |
@@ -202,7 +204,7 @@ Core keeps no event log, projection, or message table: the Channel is the histor
   - `guide [topic]`
   - `plugin add | remove | enable | disable | order | list | set`
   - `profile add | list | remove`
-  - `agent add | list | set`
+  - `agent add <name> [--purpose] [--description] [--profile] | list | set [--agent <id>] [--name] [--description] [--profile]`. `list` prints each Agent's id, name and profile, then its description and Workspace.
   - `conversation set | show`
   - `schedule add | list | remove`
   - `memory export`
@@ -275,12 +277,25 @@ The Claude Agent SDK Harness (see above).
 
   | Route | Does |
   |---|---|
-  | `GET /agents` | `[{ id, name }]` |
-  | `POST /agents {name, purpose?}` | `createAgent`, then binds its web chat |
+  | `GET /agents` | `[{ id, name, description }]`; `description` is `null` when the Agent has none |
+  | `POST /agents {name, purpose?, description?}` | `createAgent`, then binds its web chat; answers `{ id, name, description }` |
   | `GET /agents/:id/messages?after=<seq>&limit=<n>` | stored messages, oldest first |
   | `POST /agents/:id/messages {text}` | stores the person's message (author from the `person` setting, default `you`) and delivers it |
   | `POST /agents/:id/new`, `/stop` | `/new`, `/stop`; answers `{ text }` |
   | `GET /agents/:id/stream` | Server-Sent Events: `Message`, `Typing`, `ToolCall` |
+  | `GET /main` | the Main Agent as `{ id, name, description }`, created on first use with a description |
+  | `GET /dashboard` | the Dashboard: `Empty`, `Ready { dashboard, problems }` or `Invalid { problems }` |
+  | `GET /pages` | `[{ id, title, parentId, work }]`, parents before their subpages |
+  | `POST /pages {title, parentId}` | adds a Page; answers it with its content (201) |
+  | `GET /pages/:id` | one Page with its content; 404 when unknown |
+  | `PUT /pages/:id {base, text}` | saves the person's edit on top of the newest file and restarts the Page's review timer; answers the merged Page |
+  | `GET /workspace/stream` | Server-Sent Events: `ChangedPages`, `ChangedPage`, `ChangedWork`, `ChangedDashboard`, `ChangedAgents` |
+
+- **Workspace** (ADR 0005, `docs/plans/web-workspace.md`). The plugin's files live in its `dataDir`.
+  - The **Main Agent** is an ordinary Agent named "Caw", created the first time it is needed; its id is in the plugin's key-value store, and it is created again when that Agent no longer exists. Its web chat is the Home page's chat.
+  - The **Dashboard** is `dashboard.oui`, written by the Main Agent in OpenUI Lang against Caw's component library (`Dashboard`, `Section`, `Row`, `Metric`, `Text`, `List`, `Progress`, `PageLink`). The server parses it with `@openuidev/lang-core` and answers a typed tree; a block that does not decode is dropped and named in `problems`. `caw guide dashboard` prints the library's prompt; `caw dashboard path | check`.
+  - **Pages** are Markdown files under `pages/`: `<id>.md`, a subpage in the folder named after its parent's id. The id is the title's slug, unique across all Pages (`-2`, `-3` when taken); the title is the first `# ` heading. Writes go to a temporary file and are renamed into place. A save carries `base`, the content the person edited; the person's edit is the one splice from `base` to `text`, placed in the newest file by its surrounding text, or appended at the end when no single place fits. Changes on disk, by anyone, reach `/workspace/stream`.
+  - **Page review**: each `PUT` restarts the Page's timer (`reviewDelaySeconds`, default 20); Agent edits never start one. When it fires, the new text is what changed since the last reviewed content (the whole Page the first time). New `@handle` mentions (an Agent's name in lowercase, words joined by `-`) hand the Page to those Agents. Otherwise the Main Agent reads the new text in a Background Turn (work `Reading`) and assigns it with `caw page assign <page-id> --agent <id> [--brief <text>]` to the Agent whose description fits, creating an Agent with `--description` first when none fits. Its prompt lists each Agent's id, name, handle and description. The assigned Agent works in a Background Turn (work `Working`); one Agent works on a Page at a time. When the work ends, the Page minus the person's saves made meanwhile is recorded as reviewed, so the Agents' writing is never reviewed and the person's newer words are; a review that came due meanwhile runs then. `caw page list | path | assign`.
 
 ## Workspace
 

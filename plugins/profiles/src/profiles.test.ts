@@ -43,6 +43,8 @@ const startPlugin = Effect.gen(function* () {
 
   const pluginContext = Layer.succeed(PluginContext)({
     name: profiles.name,
+    // The Plugin keeps no files of its own.
+    dataDir: "/nonexistent",
     get: () => unused,
     set: () => unused,
   });

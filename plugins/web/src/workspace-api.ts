@@ -1,0 +1,128 @@
+import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
+import { Caw } from "@gloaming/caw-plugin-sdk/plugin";
+import { Effect, Schema, Stream } from "effect";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { DashboardFile } from "./dashboard/dashboard-file.ts";
+import { DashboardView } from "./dashboard/dashboard-node.ts";
+import { answer, eventStream } from "./http-answers.ts";
+import { MainAgent } from "./main-agent.ts";
+import { AgentSummary, agentSummary } from "./web-agent.ts";
+import { NewPage, Page, PageEdit, PageEntry, PageId, WorkspaceEvent } from "./workspace/page.ts";
+import { PageReview } from "./workspace/page-review.ts";
+import type { StoredPage } from "./workspace/page-store.ts";
+import { PageStore } from "./workspace/page-store.ts";
+
+const PagePath = Schema.Struct({ id: PageId });
+
+/** The web workspace's routes: the Main Agent, the Dashboard and Pages. */
+export const workspaceRoutes = HttpRouter.addAll(
+  Effect.gen(function* () {
+    const mainAgent = yield* MainAgent;
+    const dashboard = yield* DashboardFile;
+    const store = yield* PageStore;
+    const review = yield* PageReview;
+    const caw = yield* Caw;
+
+    // An Agent added anywhere, such as by the Main Agent during Page review, belongs in the sidebar.
+    const agentChanges = caw.events.pipe(
+      Stream.filter(CawEvent.$is("AgentCreated")),
+      Stream.map(() => WorkspaceEvent.cases.ChangedAgents.make({})),
+    );
+
+    const withWork = (page: StoredPage) =>
+      Effect.map(review.workOf(page.id), (work) => new Page({ ...page, work }));
+
+    const pageAnswer = (page: StoredPage, status = 200) =>
+      Effect.flatMap(withWork(page), (full) =>
+        HttpServerResponse.schemaJson(Page)(full, { status }),
+      );
+
+    return [
+      HttpRouter.route(
+        "GET",
+        "/main",
+        answer(
+          Effect.flatMap(mainAgent.get, (agent) =>
+            HttpServerResponse.schemaJson(AgentSummary)(agentSummary(agent)),
+          ),
+        ),
+      ),
+      HttpRouter.route(
+        "GET",
+        "/dashboard",
+        answer(Effect.flatMap(dashboard.view, HttpServerResponse.schemaJson(DashboardView))),
+      ),
+      HttpRouter.route(
+        "GET",
+        "/pages",
+        answer(
+          Effect.gen(function* () {
+            const pages = yield* store.list;
+
+            const entries = yield* Effect.forEach(pages, (page) =>
+              Effect.map(
+                review.workOf(page.id),
+                (work) =>
+                  new PageEntry({ id: page.id, title: page.title, parentId: page.parentId, work }),
+              ),
+            );
+
+            return yield* HttpServerResponse.schemaJson(Schema.Array(PageEntry))(entries);
+          }),
+        ),
+      ),
+      HttpRouter.route(
+        "POST",
+        "/pages",
+        answer(
+          Effect.gen(function* () {
+            const body = yield* HttpServerRequest.schemaBodyJson(NewPage);
+
+            const page = yield* store.create(body);
+
+            return yield* pageAnswer(page, 201);
+          }),
+        ),
+      ),
+      HttpRouter.route(
+        "GET",
+        "/pages/:id",
+        answer(
+          Effect.gen(function* () {
+            const { id } = yield* HttpRouter.schemaPathParams(PagePath);
+
+            const page = yield* store.read(id);
+
+            return yield* pageAnswer(page);
+          }),
+        ),
+      ),
+      HttpRouter.route(
+        "PUT",
+        "/pages/:id",
+        answer(
+          Effect.gen(function* () {
+            const { id } = yield* HttpRouter.schemaPathParams(PagePath);
+            const edit = yield* HttpServerRequest.schemaBodyJson(PageEdit);
+
+            const page = yield* review.save(id, edit);
+
+            return yield* pageAnswer(page);
+          }),
+        ),
+      ),
+      HttpRouter.route(
+        "GET",
+        "/workspace/stream",
+        Effect.succeed(
+          eventStream(
+            WorkspaceEvent,
+            Stream.mergeAll([store.changes, review.changes, dashboard.changes, agentChanges], {
+              concurrency: "unbounded",
+            }),
+          ),
+        ),
+      ),
+    ];
+  }),
+);

@@ -25,6 +25,7 @@ const fake = ChannelName.make("fake");
 const draft = (name: string, purpose: Option.Option<string>) => ({
   name,
   purpose,
+  description: Option.none(),
   profile: Option.none(),
 });
 

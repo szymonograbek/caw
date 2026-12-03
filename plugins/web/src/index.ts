@@ -1,17 +1,23 @@
-import { BunHttpServer } from "@effect/platform-bun";
+import { BunFileSystem, BunHttpServer, BunPath } from "@effect/platform-bun";
 import { PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import type { CliCommand } from "@gloaming/caw-plugin-sdk/plugin";
 import { definePlugin, Caw } from "@gloaming/caw-plugin-sdk/plugin";
-import { Effect, Layer, Option, Redacted } from "effect";
+import { Duration, Effect, Layer, Option, Redacted } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { HttpRouter, HttpServer } from "effect/http";
-import { webGuide } from "./guide.ts";
+import { dashboardCommand } from "./dashboard/dashboard-command.ts";
+import { DashboardFile } from "./dashboard/dashboard-file.ts";
+import { dashboardGuide, pagesGuide, webGuide } from "./guide.ts";
+import { MainAgent } from "./main-agent.ts";
 import { WebSettings } from "./settings.ts";
 import { webApi } from "./web-api.ts";
 import { WebChat } from "./web-chat.ts";
 import { WebMessageStore } from "./web-message-store.ts";
 import { webMigrations } from "./web-messages-table.ts";
 import { webToken } from "./web-token.ts";
+import { pageCommand } from "./workspace/page-command.ts";
+import { PageReview } from "./workspace/page-review.ts";
+import { PageStore } from "./workspace/page-store.ts";
 
 const webCommand = (url: string, token: Redacted.Redacted): CliCommand => ({
   name: "web",
@@ -34,16 +40,50 @@ const announce = (token: Redacted.Redacted) =>
     }),
   );
 
+/** `caw page` and `caw dashboard`. */
+const workspaceCommands = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const caw = yield* Caw;
+    const page = yield* pageCommand;
+    const dashboard = yield* dashboardCommand;
+
+    yield* caw.registerCliCommand(page);
+    yield* caw.registerCliCommand(dashboard);
+  }),
+);
+
+/** The web chats, the Main Agent, Pages with their review, and the Dashboard. */
+const services = (settings: WebSettings) => {
+  const chat = WebChat.layer(settings.person).pipe(Layer.provide(WebMessageStore.layer));
+  const mainAgent = MainAgent.layer.pipe(Layer.provide(chat));
+
+  const review = PageReview.layer(Duration.seconds(settings.reviewDelaySeconds)).pipe(
+    Layer.provide([PageStore.layer, mainAgent]),
+  );
+
+  return Layer.mergeAll(chat, mainAgent, PageStore.layer, review, DashboardFile.layer).pipe(
+    Layer.provide([BunFileSystem.layer, BunPath.layer]),
+  );
+};
+
 /** The server listens on loopback only: whoever reaches it can talk to every Agent. */
 const listening = (port: number) =>
   // Without a listening server the Plugin can do nothing.
-  Layer.orDie(BunHttpServer.layer({ hostname: "127.0.0.1", port }));
+  Layer.orDie(
+    BunHttpServer.layer({
+      hostname: "127.0.0.1",
+      port,
+      // Live streams never finish on their own, so the default 20 s wait would hold up every stop
+      // while a browser tab is open. Other requests are short and finish well within this.
+      gracefulShutdownTimeout: Duration.seconds(1),
+    }),
+  );
 
 export default definePlugin({
   name: PluginName.make("web"),
   settings: WebSettings,
   migrations: webMigrations,
-  guide: [webGuide],
+  guide: [webGuide, pagesGuide, dashboardGuide],
   skillDir: Option.none(),
   layer: (settings) =>
     Layer.unwrap(
@@ -51,13 +91,10 @@ export default definePlugin({
         Layer.mergeAll(
           HttpRouter.serve(webApi(token), { disableListenLog: true }),
           announce(token),
+          workspaceCommands,
         ),
       ),
     ).pipe(
-      Layer.provide([
-        WebChat.layer(settings.person).pipe(Layer.provide(WebMessageStore.layer)),
-        listening(settings.port),
-        SecureRandom.layerWebCrypto,
-      ]),
+      Layer.provide([services(settings), listening(settings.port), SecureRandom.layerWebCrypto]),
     ),
 });

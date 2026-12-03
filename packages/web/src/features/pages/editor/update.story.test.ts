@@ -1,0 +1,226 @@
+import { PageId, PageWork } from "@caw/plugin-web/page";
+import { Interruptible } from "foldkit/command";
+import { Command, expectOutMessage, given, message, model, story } from "foldkit/story";
+import { describe, expect, test } from "vitest";
+import { Refresh } from "../../../shared/refresh.ts";
+import { openPage, page, pageId, shopping, syncedPage } from "../page-fixture.ts";
+import { CancelLoadPage, LoadPage, SavePage } from "./command.ts";
+import { Message, OutMessage } from "./message.ts";
+import { Draft, PageState } from "./model.ts";
+import type { Model } from "./model.ts";
+import { flush, init, update } from "./update.ts";
+
+const draftOf = (editor: Model) =>
+  PageState.match(editor.state, {
+    Loading: () => expect.fail("the Page is still loading"),
+    Failed: () => expect.fail("the Page failed to load"),
+    Open: ({ document }) => document.draft,
+  });
+
+/** The Commands `flush` sends, as their names and arguments. */
+const sent = (editor: Model) =>
+  flush(editor).map((command) => ({ name: command.name, args: command.args }));
+
+const request = "Find me a quiet GPU under 2000 PLN.";
+
+const agentText = "## Candidates\n\n- RTX 4060";
+
+describe("opening a Page", () => {
+  test("a Page opens with its content once it loads", () => {
+    story(
+      update,
+      given(init(pageId).model),
+      message(Message.SucceededLoadPage({ page: page(request) })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Synced({ text: request, reload: Refresh.Idle() })),
+      ),
+    );
+  });
+
+  test("a Page that did not load can be loaded again", () => {
+    story(
+      update,
+      given(init(pageId).model),
+      message(Message.FailedLoadPage({ pageId, problem: "Unavailable" })),
+      model((editor) => expect(editor.state).toEqual(PageState.Failed({ problem: "Unavailable" }))),
+      message(Message.ClickedRetryLoad()),
+      Command.expectExact(LoadPage({ pageId })),
+      Command.resolve(LoadPage, Message.SucceededLoadPage({ page: page(request) })),
+      model((editor) => expect(PageState.guards.Open(editor.state)).toBe(true)),
+    );
+  });
+
+  test("an answer about another Page changes nothing", () => {
+    const other = page("Other text", { id: PageId.make("other-page") });
+
+    story(
+      update,
+      given(init(pageId).model),
+      message(Message.SucceededLoadPage({ page: other })),
+      model((editor) => expect(editor.state).toEqual(PageState.Loading())),
+    );
+  });
+});
+
+describe("autosave", () => {
+  test("typing waits for a pause, then saves the text with the server text it started from", () => {
+    story(
+      update,
+      given(syncedPage("")),
+      message(Message.UpdatedDraft({ value: "Find" })),
+      Command.expectNone(),
+      message(Message.UpdatedDraft({ value: request })),
+      Command.expectNone(),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Unsaved({ base: "", draft: request })),
+      ),
+      message(Message.ElapsedSaveDelay()),
+      Command.expectExact(SavePage({ pageId, base: "", text: request })),
+      Command.resolve(SavePage, Message.SucceededSavePage({ page: page(request) })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Synced({ text: request, reload: Refresh.Idle() })),
+      ),
+    );
+  });
+
+  test("when nothing changed since the save left, the merged Page replaces the draft", () => {
+    const merged = `${request}\n\n${agentText}`;
+
+    story(
+      update,
+      given(openPage(Draft.Unsaved({ base: "", draft: request }))),
+      message(Message.ElapsedSaveDelay()),
+      Command.resolve(SavePage, Message.SucceededSavePage({ page: page(merged) })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Synced({ text: merged, reload: Refresh.Idle() })),
+      ),
+    );
+  });
+
+  test("when the person typed on during the save, their text stays and its base becomes what was sent", () => {
+    const later = `${request} Silent fans.`;
+
+    story(
+      update,
+      given(openPage(Draft.Saving({ base: "", sent: request, draft: request }))),
+      message(Message.UpdatedDraft({ value: later })),
+      message(Message.SucceededSavePage({ page: page(`${request}\n\n${agentText}`) })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Unsaved({ base: request, draft: later })),
+      ),
+      message(Message.ElapsedSaveDelay()),
+      Command.expectExact(SavePage({ pageId, base: request, text: later })),
+      Command.resolve(SavePage, Message.FailedSavePage({ pageId, problem: "Unavailable" })),
+    );
+  });
+
+  test("a failed save keeps the text and saves it again on retry", () => {
+    story(
+      update,
+      given(openPage(Draft.Saving({ base: "", sent: request, draft: request }))),
+      message(Message.FailedSavePage({ pageId, problem: "Unavailable" })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(
+          Draft.SaveFailed({ base: "", draft: request, problem: "Unavailable" }),
+        ),
+      ),
+      message(Message.ClickedRetrySave()),
+      Command.expectExact(SavePage({ pageId, base: "", text: request })),
+      Command.resolve(SavePage, Message.SucceededSavePage({ page: page(request) })),
+    );
+  });
+
+  test("leaving a Page sends the text the person has not saved yet", () => {
+    expect(sent(openPage(Draft.Unsaved({ base: "", draft: request })))).toEqual([
+      { name: "SavePage", args: { pageId, base: "", text: request } },
+    ]);
+    expect(sent(syncedPage(request))).toEqual([]);
+  });
+});
+
+describe("changes from Caw", () => {
+  test("a Page with nothing waiting reloads when Caw changes it", () => {
+    story(
+      update,
+      given(syncedPage(request)),
+      message(Message.ChangedPage()),
+      Command.expectExact(LoadPage({ pageId })),
+      Command.resolve(LoadPage, Message.SucceededLoadPage({ page: page(agentText) })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Synced({ text: agentText, reload: Refresh.Idle() })),
+      ),
+    );
+  });
+
+  test("a change announced during a reload loads once more after it", () => {
+    story(
+      update,
+      given(syncedPage(request)),
+      message(Message.ChangedPage()),
+      message(Message.ChangedPage()),
+      Command.resolve(LoadPage, Message.SucceededLoadPage({ page: page("first") })),
+      Command.expectExact(LoadPage({ pageId })),
+      Command.resolve(LoadPage, Message.SucceededLoadPage({ page: page(agentText) })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Synced({ text: agentText, reload: Refresh.Idle() })),
+      ),
+    );
+  });
+
+  test("a change while the person has unsaved text is left for the next save to merge", () => {
+    story(
+      update,
+      given(openPage(Draft.Unsaved({ base: "", draft: request }))),
+      message(Message.ChangedPage()),
+      Command.expectNone(),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Unsaved({ base: "", draft: request })),
+      ),
+    );
+  });
+
+  test("typing during a reload cancels it, so its answer never lands on the person's text", () => {
+    story(
+      update,
+      given(openPage(Draft.Synced({ text: "", reload: Refresh.Running() }))),
+      message(Message.UpdatedDraft({ value: request })),
+      Command.expectExact(CancelLoadPage(pageId)),
+      Command.resolve(
+        CancelLoadPage(pageId),
+        Message.CompletedCancelLoadPage({ outcome: Interruptible.Outcome.Interrupted() }),
+      ),
+      message(Message.SucceededLoadPage({ page: page(agentText) })),
+      model((editor) =>
+        expect(draftOf(editor)).toEqual(Draft.Unsaved({ base: "", draft: request })),
+      ),
+    );
+  });
+
+  test("who works on the Page shows as Caw announces it", () => {
+    const working = PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name });
+
+    story(
+      update,
+      given(syncedPage(request)),
+      message(Message.ChangedWork({ work: working })),
+      model((editor) =>
+        PageState.match(editor.state, {
+          Loading: () => expect.fail("still loading"),
+          Failed: () => expect.fail("failed"),
+          Open: ({ document }) => expect(document.work).toEqual(working),
+        }),
+      ),
+    );
+  });
+});
+
+describe("around the editor", () => {
+  test("Add subpage asks the parent for a new Page under this one", () => {
+    story(
+      update,
+      given(syncedPage(request)),
+      message(Message.ClickedAddSubpage()),
+      expectOutMessage(OutMessage.RequestedSubpage({ parentId: pageId })),
+    );
+  });
+});

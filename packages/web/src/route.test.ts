@@ -1,8 +1,16 @@
+import { PageId } from "@caw/plugin-web/page";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Option } from "effect";
 import { fromString } from "foldkit/url";
 import { describe, expect, test } from "vitest";
-import { agentRouter, AppRoute, homeRouter, urlToAppRoute } from "./route.ts";
+import {
+  agentRouter,
+  AppRoute,
+  homeRouter,
+  pageRouter,
+  pagesRouter,
+  urlToAppRoute,
+} from "./route.ts";
 
 const routeOf = (path: string) =>
   Option.match(fromString(`http://localhost${path}`), {
@@ -25,7 +33,17 @@ describe("routes", () => {
     expect(routeOf("/")).toEqual(AppRoute.Home({ locale: "en" }));
   });
 
+  test("a Page prints to its slug under /pages and parses back, beside the Pages index", () => {
+    const pageId = PageId.make("homelab-pc-research");
+
+    expect(pageRouter({ locale: "en", pageId })).toBe("/pages/homelab-pc-research");
+    expect(routeOf("/pages/homelab-pc-research")).toEqual(AppRoute.Page({ locale: "en", pageId }));
+    expect(pagesRouter({ locale: "en" })).toBe("/pages");
+    expect(routeOf("/pages")).toEqual(AppRoute.Pages({ locale: "en" }));
+  });
+
   test("a path no page matches is NotFound", () => {
+    expect(routeOf("/pages/Not%20A%20Slug")._tag).toBe("NotFound");
     expect(routeOf("/agents")).toEqual(AppRoute.NotFound({ path: "/agents" }));
     expect(routeOf("/en/agents/a")._tag).toBe("NotFound");
   });

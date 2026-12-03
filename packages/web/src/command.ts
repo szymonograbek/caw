@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { Command } from "foldkit";
-import { load, pushUrl, replaceUrl } from "foldkit/navigation";
+import { load, pushUrl } from "foldkit/navigation";
 import { CawApi } from "./runtime/caw-api.ts";
 import { Message } from "./message.ts";
 
@@ -18,17 +18,24 @@ export const LoadAgents = Command.define("LoadAgents", {
   ),
 });
 
+export const LoadMainAgent = Command.define("LoadMainAgent", {
+  messages: [Message.SucceededLoadMainAgent, Message.FailedLoadMainAgent],
+  execute: Effect.gen(function* () {
+    const api = yield* CawApi;
+    const agent = yield* api.mainAgent;
+
+    return Message.SucceededLoadMainAgent({ agent });
+  }).pipe(
+    Effect.catchTag("ApiError", ({ problem }) =>
+      Effect.succeed(Message.FailedLoadMainAgent({ problem })),
+    ),
+  ),
+});
+
 export const PushUrl = Command.define("PushUrl", {
   args: { url: Schema.String },
   messages: [Message.CompletedNavigate],
   execute: ({ url }) => pushUrl(url).pipe(Effect.as(Message.CompletedNavigate())),
-});
-
-/** Moves to `url` without a history entry, for a page that only forwards somewhere else. */
-export const ReplaceUrl = Command.define("ReplaceUrl", {
-  args: { url: Schema.String },
-  messages: [Message.CompletedNavigate],
-  execute: ({ url }) => replaceUrl(url).pipe(Effect.as(Message.CompletedNavigate())),
 });
 
 export const LoadExternal = Command.define("LoadExternal", {

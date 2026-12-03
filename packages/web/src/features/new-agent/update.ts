@@ -1,9 +1,10 @@
+import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { Dialog } from "@foldkit/ui";
-import { Option, String } from "effect";
+import { Option, Schema, String } from "effect";
 import { Update } from "foldkit";
 import { modifyFields } from "foldkit/struct";
 import type { CawApi } from "../../runtime/caw-api.ts";
-import type { NewAgent } from "../agents/domain/agent.ts";
+import type { NewAgentBody } from "@caw/plugin-web/web-agent";
 import { CreateAgent } from "./command.ts";
 import { Message, OutMessage } from "./message.ts";
 import type { Model } from "./model.ts";
@@ -17,6 +18,7 @@ export const init = (): Model => ({
   dialog: Dialog.init({ id: dialogId, focusSelector: "#new-agent-name" }),
   name: "",
   purpose: "",
+  description: "",
   submission: Submission.Editing(),
 });
 
@@ -45,19 +47,26 @@ export const open: Update.Step<Model, Message> = Update.foldChildStep({
 
 const close = Update.foldChildStep({ update: Dialog.close, ...dialogFold });
 
-/** The trimmed form as an Agent to create, or none while the name is blank. */
-export const toNewAgent = (model: Model): Option.Option<NewAgent> => {
-  const name = String.trim(model.name);
+const decodeDescription = Schema.decodeOption(AgentDescription);
 
-  if (String.isEmpty(name)) {
+/**
+ * The trimmed form as an Agent to create, or none while the name is blank or
+ * Caw would refuse the description, such as one over 200 characters.
+ */
+export const toNewAgent = (model: Model): Option.Option<NewAgentBody> => {
+  const name = String.trim(model.name);
+  const purpose = String.trim(model.purpose);
+  const description = String.trim(model.description);
+  const maybeDescription = decodeDescription(description);
+
+  if (String.isEmpty(name) || (String.isNonEmpty(description) && Option.isNone(maybeDescription))) {
     return Option.none();
   }
-
-  const purpose = String.trim(model.purpose);
 
   return Option.some({
     name,
     purpose: String.isEmpty(purpose) ? Option.none() : Option.some(purpose),
+    description: maybeDescription,
   });
 };
 
@@ -66,6 +75,9 @@ export const update = (model: Model, message: Message): UpdateReturn =>
     GotDialogMessage: ({ message: dialogMessage }) => foldDialog(model, dialogMessage),
     UpdatedName: ({ value }) => ({ model: modifyFields(model, { name: () => value }) }),
     UpdatedPurpose: ({ value }) => ({ model: modifyFields(model, { purpose: () => value }) }),
+    UpdatedDescription: ({ value }) => ({
+      model: modifyFields(model, { description: () => value }),
+    }),
     SubmittedForm: () => {
       if (Submission.guards.Submitting(model.submission)) {
         return { model };

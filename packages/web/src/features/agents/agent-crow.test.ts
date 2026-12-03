@@ -1,4 +1,5 @@
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
+import { Option } from "effect";
 import { describe, expect, test } from "vitest";
 import { agentCrowGround } from "./agent-crow.ts";
 
@@ -6,6 +7,8 @@ const agentsNamed = (count: number) =>
   Array.from({ length: count }, (_, index) => ({
     id: AgentId.make(`agent-${index}`),
     name: `Agent ${index}`,
+    handle: `agent-${index}`,
+    description: Option.none(),
   }));
 
 describe("an Agent's crow", () => {

@@ -2,7 +2,7 @@ import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Array, Option } from "effect";
 import type { CrowGround } from "../../ui/crow.ts";
 import { crowGrounds } from "../../ui/crow.ts";
-import type { AgentSummary } from "./domain/agent.ts";
+import type { AgentSummary } from "@caw/plugin-web/web-agent";
 
 /**
  * The ground of an Agent's crow: the grounds in turn, in the order the Agents

@@ -6,14 +6,19 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./web-message": "./src/web-message.ts"
+    "./web-message": "./src/web-message.ts",
+    "./web-agent": "./src/web-agent.ts",
+    "./page": "./src/workspace/page.ts",
+    "./dashboard-node": "./src/dashboard/dashboard-node.ts"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.4",
     "@effect/sql-sqlite-bun": "4.1.4",
     "@gloaming/caw-plugin-sdk": "workspace:*",
+    "@openuidev/lang-core": "1.2.0",
     "drizzle-orm": "1.0.0-rc.5",
-    "effect": "4.1.4"
+    "effect": "4.1.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@caw/core": "workspace:*",

@@ -3,16 +3,36 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Language: en\n"
 
+#: src/features/dashboard/view.ts
+msgid "{count, plural, one {# part did not show} other {# parts did not show}}"
+msgstr "{count, plural, one {# part did not show} other {# parts did not show}}"
+
+#: src/features/pages/work-label.ts
+msgid "{name} is reading"
+msgstr "{name} is reading"
+
 #: src/features/chat/view.ts
+#: src/features/pages/work-label.ts
 msgid "{name} is working"
 msgstr "{name} is working"
+
+#: src/features/dashboard/view.ts
+msgid "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
+msgstr "{name} writes this page for you. Say what you want to keep an eye on, and it puts it here."
+
+#: src/features/pages/list/view.ts
+msgid "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
+msgstr "A page is Markdown you and your agents write together. Start one, say what you need, and an agent fills it in."
+
+#: src/features/pages/editor/view.ts
+msgid "Add subpage"
+msgstr "Add subpage"
 
 #: src/view.ts
 msgid "Agent"
 msgstr "Agent"
 
 #: src/sidebar-view.ts
-#: src/view.ts
 msgid "Agents"
 msgstr "Agents"
 
@@ -20,11 +40,28 @@ msgstr "Agents"
 msgid "An agent has its own memory and keeps one continuous chat with you."
 msgstr "An agent has its own memory and keeps one continuous chat with you."
 
+#: src/features/dashboard/view.ts
+msgid "Ask {name}"
+msgstr "Ask {name}"
+
+#: src/features/dashboard/view.ts
+msgid "Ask {name} to build your dashboard"
+msgstr "Ask {name} to build your dashboard"
+
+#: src/features/dashboard/view.ts
+msgid "Ask {name} to fix it."
+msgstr "Ask {name} to fix it."
+
 #: src/features/chat/view.ts
 msgid "Ask a question or hand me a task. I keep my memory between sessions."
 msgstr "Ask a question or hand me a task. I keep my memory between sessions."
 
+#: src/features/dashboard/view.ts
+msgid "Build my dashboard: what my agents are working on, and the pages I am writing."
+msgstr "Build my dashboard: what my agents are working on, and the pages I am writing."
+
 #: src/features/new-agent/view.ts
+#: src/features/pages/new-page/view.ts
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -49,24 +86,38 @@ msgstr "Caw is not reachable. Check that the daemon is running."
 msgid "Caw refused the request."
 msgstr "Caw refused the request."
 
+#: src/home-view.ts
+msgid "Chat with {name}"
+msgstr "Chat with {name}"
+
+#: src/sidebar-view.ts
+msgid "Collapse sidebar"
+msgstr "Collapse sidebar"
+
 #: src/features/new-agent/view.ts
 msgid "Create agent"
 msgstr "Create agent"
 
-#: src/view.ts
-msgid "Create an agent to start. It remembers what you tell it, across sessions."
-msgstr "Create an agent to start. It remembers what you tell it, across sessions."
+#: src/features/pages/new-page/view.ts
+msgid "Create page"
+msgstr "Create page"
 
-#: src/view.ts
-msgid "Create your first agent"
-msgstr "Create your first agent"
+#: src/features/pages/list/view.ts
+msgid "Create your first page"
+msgstr "Create your first page"
 
 #: src/features/new-agent/view.ts
+#: src/features/pages/new-page/view.ts
 msgid "Creating…"
 msgstr "Creating…"
 
+#: src/features/new-agent/view.ts
+msgid "Description"
+msgstr "Description"
+
 #: src/features/chat/view.ts
 #: src/features/new-agent/view.ts
+#: src/features/pages/new-page/view.ts
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -74,25 +125,50 @@ msgstr "Dismiss"
 msgid "e.g. Atlas"
 msgstr "e.g. Atlas"
 
+#: src/features/pages/new-page/view.ts
+msgid "e.g. Homelab PC research"
+msgstr "e.g. Homelab PC research"
+
+#: src/features/new-agent/view.ts
+msgid "e.g. Plans my week"
+msgstr "e.g. Plans my week"
+
 #: src/features/new-agent/view.ts
 msgid "e.g. Plans my week and keeps my notes in order"
 msgstr "e.g. Plans my week and keeps my notes in order"
 
+#: src/sidebar-view.ts
+msgid "Expand sidebar"
+msgstr "Expand sidebar"
+
 #: src/view.ts
-msgid "Go to your agents"
-msgstr "Go to your agents"
+msgid "Go home"
+msgstr "Go home"
 
 #: src/features/chat/view.ts
 msgid "Hi, I'm {name}."
 msgstr "Hi, I'm {name}."
 
 #: src/sidebar-view.ts
-msgid "Hide agents"
-msgstr "Hide agents"
+msgid "Hide navigation"
+msgstr "Hide navigation"
+
+#: src/home-view.ts
+#: src/sidebar-view.ts
+msgid "Home"
+msgstr "Home"
 
 #: src/features/chat/view.ts
 msgid "How can I help?"
 msgstr "How can I help?"
+
+#: src/home-view.ts
+msgid "In progress"
+msgstr "In progress"
+
+#: src/features/pages/new-page/view.ts
+msgid "Inside"
+msgstr "Inside"
 
 #: src/view.ts
 msgid "Loading"
@@ -106,6 +182,18 @@ msgstr "Loading agents"
 msgid "Loading messages"
 msgstr "Loading messages"
 
+#: src/features/pages/list/view.ts
+msgid "Loading pages"
+msgstr "Loading pages"
+
+#: src/features/dashboard/view.ts
+msgid "Loading the dashboard"
+msgstr "Loading the dashboard"
+
+#: src/features/pages/editor/view.ts
+msgid "Loading the page"
+msgstr "Loading the page"
+
 #: src/features/chat/view.ts
 msgid "Message {name}"
 msgstr "Message {name}"
@@ -114,22 +202,62 @@ msgstr "Message {name}"
 msgid "Name"
 msgstr "Name"
 
+#: src/view.ts
+msgid "Navigation"
+msgstr "Navigation"
+
 #: src/features/new-agent/view.ts
 #: src/sidebar-view.ts
 msgid "New agent"
 msgstr "New agent"
 
+#: src/features/pages/list/view.ts
+#: src/features/pages/new-page/view.ts
+msgid "New page"
+msgstr "New page"
+
 #: src/features/chat/view.ts
 msgid "New session"
 msgstr "New session"
 
+#: src/home-view.ts
+msgid "No agent is working on a page right now."
+msgstr "No agent is working on a page right now."
+
 #: src/sidebar-view.ts
-msgid "No agents yet."
-msgstr "No agents yet."
+msgid "No other agents yet."
+msgstr "No other agents yet."
+
+#: src/features/pages/editor/view.ts
+msgid "Not saved"
+msgstr "Not saved"
+
+#: src/features/pages/new-page/view.ts
+msgid "Nothing, a top-level page"
+msgstr "Nothing, a top-level page"
 
 #: src/features/new-agent/view.ts
 msgid "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
 msgstr "Optional. It becomes the agent's CLAUDE.md, which it reads in every session."
+
+#: src/features/new-agent/view.ts
+msgid "Optional. One line, up to 200 characters, shown in the sidebar and used to hand it work from your Pages."
+msgstr "Optional. One line, up to 200 characters, shown in the sidebar and used to hand it work from your Pages."
+
+#: src/features/pages/editor/view.ts
+#: src/view.ts
+msgid "Page"
+msgstr "Page"
+
+#: src/features/pages/editor/view.ts
+msgid "Page content"
+msgstr "Page content"
+
+#: src/features/pages/list/view.ts
+#: src/sidebar-view.ts
+#: src/view.ts
+msgid "Pages"
+msgstr "Pages"
 
 #: src/features/new-agent/view.ts
 msgid "Purpose"
@@ -139,30 +267,57 @@ msgstr "Purpose"
 msgid "Reconnecting…"
 msgstr "Reconnecting…"
 
+#: src/features/pages/editor/view.ts
+msgid "Save again"
+msgstr "Save again"
+
+#: src/features/pages/editor/view.ts
+msgid "Saved"
+msgstr "Saved"
+
+#: src/features/pages/editor/view.ts
+msgid "Saving…"
+msgstr "Saving…"
+
 #: src/features/chat/view.ts
 msgid "Send"
 msgstr "Send"
 
 #: src/features/chat/view.ts
+#: src/features/pages/editor/view.ts
+#: src/features/pages/list/view.ts
+#: src/home-view.ts
 #: src/view.ts
-msgid "Show agents"
-msgstr "Show agents"
+msgid "Show navigation"
+msgstr "Show navigation"
 
 #: src/features/chat/view.ts
 msgid "Stop"
 msgstr "Stop"
 
-#: src/view.ts
-msgid "Talk to your agents"
-msgstr "Talk to your agents"
+#: src/features/pages/editor/view.ts
+msgid "Subpages"
+msgstr "Subpages"
 
 #: src/features/chat/view.ts
 msgid "That did not work. {reason}"
 msgstr "That did not work. {reason}"
 
+#: src/features/dashboard/view.ts
+msgid "The dashboard did not come out right"
+msgstr "The dashboard did not come out right"
+
+#: src/features/dashboard/view.ts
+msgid "The dashboard did not load"
+msgstr "The dashboard did not load"
+
 #: src/view.ts
-msgid "The link may be old, or the agent was removed."
-msgstr "The link may be old, or the agent was removed."
+msgid "The link may be old, or what it pointed to was removed."
+msgstr "The link may be old, or what it pointed to was removed."
+
+#: src/features/pages/list/view.ts
+msgid "The pages did not load"
+msgstr "The pages did not load"
 
 #: src/runtime/api-problem.ts
 msgid "This agent does not exist."
@@ -172,23 +327,70 @@ msgstr "This agent does not exist."
 msgid "This chat did not open"
 msgstr "This chat did not open"
 
+#: src/features/pages/editor/view.ts
+msgid "This page did not open"
+msgstr "This page did not open"
+
 #: src/view.ts
 msgid "This page does not exist"
 msgstr "This page does not exist"
+
+#: src/features/pages/editor/view.ts
+msgid "This page does not exist. It may have been moved or removed."
+msgstr "This page does not exist. It may have been moved or removed."
+
+#: src/features/pages/new-page/view.ts
+msgid "Title"
+msgstr "Title"
 
 #: src/features/chat/view.ts
 msgid "Tools used in this turn"
 msgstr "Tools used in this turn"
 
 #: src/features/chat/view.ts
+#: src/features/dashboard/view.ts
+#: src/features/pages/editor/view.ts
+#: src/features/pages/list/view.ts
 #: src/sidebar-view.ts
 #: src/view.ts
 msgid "Try again"
 msgstr "Try again"
 
+#: src/features/pages/editor/view.ts
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
+
+#: src/features/dashboard/view.ts
+msgid "What went wrong"
+msgstr "What went wrong"
+
+#: src/features/pages/editor/view.ts
+msgid "Where this page sits"
+msgstr "Where this page sits"
+
+#: src/sidebar-view.ts
+msgid "Workspace"
+msgstr "Workspace"
+
+#: src/features/pages/list/view.ts
+msgid "Write down what you need"
+msgstr "Write down what you need"
+
+#: src/features/pages/new-page/view.ts
+msgid "Write what you need on it. An agent picks it up when you pause."
+msgstr "Write what you need on it. An agent picks it up when you pause."
+
+#: src/features/pages/editor/view.ts
+msgid "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
+msgstr "Write what you need. Mention an agent with @name, or leave it and {name} will find one."
+
 #: src/features/chat/view.ts
 msgid "You"
 msgstr "You"
+
+#: src/features/pages/editor/view.ts
+msgid "Your changes are not saved yet. {reason}"
+msgstr "Your changes are not saved yet. {reason}"
 
 #: src/features/chat/view.ts
 msgid "Your message was not sent. {reason}"

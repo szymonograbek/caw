@@ -1,9 +1,12 @@
+import { DashboardView } from "@caw/plugin-web/dashboard-node";
+import { NewPage, Page, PageEdit, PageEntry, WorkspaceEvent } from "@caw/plugin-web/page";
+import type { PageId } from "@caw/plugin-web/page";
 import { WebMessage, WebStreamEvent } from "@caw/plugin-web/web-message";
 import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Context, Data, Effect, Layer, Schema, Stream } from "effect";
 import { Sse } from "effect/encoding";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
-import { AgentSummary, NewAgent } from "../features/agents/domain/agent.ts";
+import { AgentSummary, NewAgentBody } from "@caw/plugin-web/web-agent";
 import { ApiError } from "./api-problem.ts";
 
 /** The Session commands the web Channel takes, as `/agents/:id/<command>`. */
@@ -17,6 +20,14 @@ export type ChatFeed = Data.TaggedEnum<{
 
 export const ChatFeed = Data.taggedEnum<ChatFeed>();
 
+/** What the workspace's live stream yields: first that it is open, then each event. */
+export type WorkspaceFeed = Data.TaggedEnum<{
+  Opened: {};
+  Received: { readonly event: WorkspaceEvent };
+}>;
+
+export const WorkspaceFeed = Data.taggedEnum<WorkspaceFeed>();
+
 const CommandAnswer = Schema.Struct({ text: Schema.String });
 
 /** The dev and preview servers proxy `/api` to the web Channel and add its bearer token. */
@@ -25,6 +36,8 @@ const base = "/api";
 const pageSize = 200;
 
 const agentPath = (agentId: AgentId) => `${base}/agents/${encodeURIComponent(agentId)}`;
+
+const pagePath = (pageId: PageId) => `${base}/pages/${encodeURIComponent(pageId)}`;
 
 const problemOf = (status: number) => {
   if (status === 404) {
@@ -49,14 +62,16 @@ const withJsonBody = <S extends Schema.Constraint>(
   request: HttpClientRequest.HttpClientRequest,
 ) => HttpClientRequest.schemaBodyJson(schema)(request, body).pipe(Effect.mapError(unreadable));
 
-const decodeEvents = Sse.decodeDataSchema(WebStreamEvent);
+const decodeChatEvents = Sse.decodeDataSchema(WebStreamEvent);
+
+const decodeWorkspaceEvents = Sse.decodeDataSchema(WorkspaceEvent);
 
 /** The web Channel's API, the one way the app reaches Caw. */
 export class CawApi extends Context.Service<
   CawApi,
   {
     readonly agents: Effect.Effect<ReadonlyArray<AgentSummary>, ApiError>;
-    readonly createAgent: (agent: NewAgent) => Effect.Effect<AgentSummary, ApiError>;
+    readonly createAgent: (agent: NewAgentBody) => Effect.Effect<AgentSummary, ApiError>;
     /** Every stored message after `seq`, oldest first. */
     readonly messages: (
       agentId: AgentId,
@@ -70,6 +85,20 @@ export class CawApi extends Context.Service<
     ) => Effect.Effect<string, ApiError>;
     /** The Agent's chat from now on; it ends or fails when the connection drops. */
     readonly feed: (agentId: AgentId) => Stream.Stream<ChatFeed, ApiError>;
+    /** The Main Agent, which Caw creates the first time it is asked for. */
+    readonly mainAgent: Effect.Effect<AgentSummary, ApiError>;
+    readonly dashboard: Effect.Effect<DashboardView, ApiError>;
+    /** Every Page, parents before their subpages. */
+    readonly pages: Effect.Effect<ReadonlyArray<PageEntry>, ApiError>;
+    readonly createPage: (page: NewPage) => Effect.Effect<Page, ApiError>;
+    readonly page: (pageId: PageId) => Effect.Effect<Page, ApiError>;
+    /**
+     * Saves the person's text and answers the Page as it now is: the person's
+     * edit from `base` applied on top of whatever an Agent wrote since.
+     */
+    readonly savePage: (pageId: PageId, edit: PageEdit) => Effect.Effect<Page, ApiError>;
+    /** Page and Dashboard changes from now on; it ends or fails when the connection drops. */
+    readonly workspaceFeed: Stream.Stream<WorkspaceFeed, ApiError>;
   }
 >()("@caw/web/CawApi") {
   /** Needs an `HttpClient`; tests give it a fake one. */
@@ -89,6 +118,12 @@ export class CawApi extends Context.Service<
           Effect.flatMap((response) =>
             HttpClientResponse.schemaBodyJson(schema)(response).pipe(Effect.mapError(unreadable)),
           ),
+        );
+
+      /** The text of a Server-Sent Events endpoint, once it has answered. */
+      const eventText = (path: string) =>
+        Effect.map(send(HttpClientRequest.get(path)), (response) =>
+          response.stream.pipe(Stream.decodeText),
         );
 
       const messagePage = (agentId: AgentId, after: number) =>
@@ -119,9 +154,9 @@ export class CawApi extends Context.Service<
         agents: read(Schema.Array(AgentSummary), HttpClientRequest.get(`${base}/agents`)).pipe(
           Effect.withSpan("CawApi.agents"),
         ),
-        createAgent: Effect.fn("CawApi.createAgent")(function* (agent: NewAgent) {
+        createAgent: Effect.fn("CawApi.createAgent")(function* (agent: NewAgentBody) {
           const request = yield* withJsonBody(
-            NewAgent,
+            NewAgentBody,
             agent,
             HttpClientRequest.post(`${base}/agents`),
           );
@@ -150,18 +185,59 @@ export class CawApi extends Context.Service<
         }),
         feed: (agentId) =>
           Stream.unwrap(
-            Effect.map(send(HttpClientRequest.get(`${agentPath(agentId)}/stream`)), (response) =>
+            Effect.map(eventText(`${agentPath(agentId)}/stream`), (text) =>
               Stream.concat(
                 Stream.make(ChatFeed.Opened()),
-                response.stream.pipe(
-                  Stream.decodeText,
-                  Stream.pipeThroughChannel(decodeEvents),
+                text.pipe(
+                  Stream.pipeThroughChannel(decodeChatEvents),
                   Stream.map(({ data }) => ChatFeed.Received({ event: data })),
                   Stream.mapError(unavailable),
                 ),
               ),
             ),
           ),
+        mainAgent: read(AgentSummary, HttpClientRequest.get(`${base}/main`)).pipe(
+          Effect.withSpan("CawApi.mainAgent"),
+        ),
+        dashboard: read(DashboardView, HttpClientRequest.get(`${base}/dashboard`)).pipe(
+          Effect.withSpan("CawApi.dashboard"),
+        ),
+        pages: read(Schema.Array(PageEntry), HttpClientRequest.get(`${base}/pages`)).pipe(
+          Effect.withSpan("CawApi.pages"),
+        ),
+        createPage: Effect.fn("CawApi.createPage")(function* (page: NewPage) {
+          const request = yield* withJsonBody(
+            NewPage,
+            page,
+            HttpClientRequest.post(`${base}/pages`),
+          );
+
+          return yield* read(Page, request);
+        }),
+        page: Effect.fn("CawApi.page")(function* (pageId: PageId) {
+          return yield* read(Page, HttpClientRequest.get(pagePath(pageId)));
+        }),
+        savePage: Effect.fn("CawApi.savePage")(function* (pageId: PageId, edit: PageEdit) {
+          const request = yield* withJsonBody(
+            PageEdit,
+            edit,
+            HttpClientRequest.put(pagePath(pageId)),
+          );
+
+          return yield* read(Page, request);
+        }),
+        workspaceFeed: Stream.unwrap(
+          Effect.map(eventText(`${base}/workspace/stream`), (text) =>
+            Stream.concat(
+              Stream.make(WorkspaceFeed.Opened()),
+              text.pipe(
+                Stream.pipeThroughChannel(decodeWorkspaceEvents),
+                Stream.map(({ data }) => WorkspaceFeed.Received({ event: data })),
+                Stream.mapError(unavailable),
+              ),
+            ),
+          ),
+        ),
       });
     }),
   );

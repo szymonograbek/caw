@@ -14,3 +14,9 @@ We chose not to rotate Sessions to keep a chat continuous. The Claude Agent SDK 
 - The profile moves from the Conversation to the Agent: `caw agent set --profile` replaces `caw conversation set --profile`.
 - The Memory scope `conversation` becomes `agent`. `global` stays and holds facts every Agent shares.
 - A Channel may create Agents and bind Conversations to them through the plugin SDK. This does not contradict ADR 0002: creating an Agent from a chat UI is a Channel action, like `/new`, and the CLI still exposes every control.
+
+## Amendment: descriptions
+
+An Agent may carry a description: one line, at most 200 characters, saying what it does. It is public data, not a prompt, so it does not contradict "no separate purpose field". The Harness still reads only the purpose in `CLAUDE.md`.
+
+We added it because the Main Agent routed Page work by reading each Agent's `CLAUDE.md` at `../<agent id>/` from its own working directory. That path breaks once a profile sets its own cwd, and a whole prompt is a poor routing key. The description also gives the web app a line to show beside each Agent. `caw agent add --description` and `caw agent set --description` write it, and an Agent updates its own description when its job changes.

@@ -2,7 +2,7 @@ import * as NodePath from "node:path";
 import { SqliteClient } from "@effect/sql-sqlite-bun";
 import * as Migrator from "@effect/sql-sqlite-bun/SqliteMigrator";
 import { describe, expect, it } from "@effect/vitest";
-import { Agent } from "@gloaming/caw-plugin-sdk/agent";
+import { Agent, AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { Conversation, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import {
   AgentId,
@@ -26,7 +26,12 @@ const store = (filename: string) =>
     Layer.provideMerge(storeLayer(filename)),
   );
 
-const agent = new Agent({ id: AgentId.make("c1"), name: "fake room", profile: Option.none() });
+const agent = new Agent({
+  id: AgentId.make("c1"),
+  name: "fake room",
+  description: Option.none(),
+  profile: Option.none(),
+});
 
 const conversation = new Conversation({
   id: ConversationId.make("c1"),
@@ -103,6 +108,7 @@ describe("core migrations", () => {
         { migration_id: 1 },
         { migration_id: 2 },
         { migration_id: 3 },
+        { migration_id: 4 },
       ]);
       expect(after.foreignKeys).toEqual([{ foreign_keys: 1 }]);
     }).pipe(Effect.scoped),
@@ -121,9 +127,15 @@ describe("core migrations", () => {
         new Agent({
           id: AgentId.make("dm"),
           name: "discord d-1",
+          description: Option.none(),
           profile: Option.some(ProfileName.make("work")),
         }),
-        new Agent({ id: AgentId.make("room"), name: "discord r-1", profile: Option.none() }),
+        new Agent({
+          id: AgentId.make("room"),
+          name: "discord r-1",
+          description: Option.none(),
+          profile: Option.none(),
+        }),
       ]);
       expect(migrated.conversations.map(agentIdOf)).toEqual(
         ["room", "room", "dm"].map((id) => Option.some(AgentId.make(id))),
@@ -143,6 +155,7 @@ describe("core migrations", () => {
         { migration_id: 1 },
         { migration_id: 2 },
         { migration_id: 3 },
+        { migration_id: 4 },
       ]);
       expect(migrated.foreignKeys).toEqual([{ foreign_keys: 1 }]);
       expect(migrated.violations).toEqual([]);
@@ -203,6 +216,52 @@ describe("core migrations", () => {
           yield* sessions.get(SessionId.make("s-dm")),
         );
       }).pipe(Effect.provide(store(filename)));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("add the Agent description column once, even when a run before was not recorded", () =>
+    Effect.gen(function* () {
+      const home = yield* temporaryHome;
+      const filename = NodePath.join(home, "caw.db");
+      const description = AgentDescription.make("Finds papers on GPUs");
+
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+
+        yield* Migrator.run({
+          loader: Migrator.fromRecord({
+            "1_initial": coreMigrations["1_initial"],
+            "2_agents": coreMigrations["2_agents"],
+            "3_session_owners": coreMigrations["3_session_owners"],
+          }),
+        });
+        yield* sql`INSERT INTO agents (id, name, profile) VALUES ('old', 'Old agent', NULL)`;
+        // A run that added the column and stopped before the Migrator recorded it.
+        yield* coreMigrations["4_agent_descriptions"];
+      }).pipe(Effect.provide(SqliteClient.layer({ filename })), Effect.orDie);
+
+      const read = Effect.gen(function* () {
+        const agents = yield* Agents;
+
+        yield* coreMigrations["4_agent_descriptions"];
+
+        return yield* agents.list;
+      }).pipe(Effect.provide(store(filename)));
+
+      expect(yield* read).toEqual([
+        new Agent({
+          id: AgentId.make("old"),
+          name: "Old agent",
+          description: Option.none(),
+          profile: Option.none(),
+        }),
+      ]);
+
+      yield* Agents.use((agents) => agents.setDescription(AgentId.make("old"), description)).pipe(
+        Effect.provide(store(filename)),
+      );
+
+      expect((yield* read).map((stored) => stored.description)).toEqual([Option.some(description)]);
     }).pipe(Effect.scoped),
   );
 });

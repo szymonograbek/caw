@@ -49,6 +49,8 @@ export const startPlugin = Effect.gen(function* () {
 
   const pluginContext = Layer.succeed(PluginContext)({
     name: memory.name,
+    // The Plugin keeps no files of its own.
+    dataDir: "/nonexistent",
     get: () => unused,
     set: () => unused,
   });
@@ -88,7 +90,12 @@ export const call =
 export const openSession = (registered: Registered, agent: AgentId) =>
   Effect.forEach(registered.interceptors.filter(Interceptor.$is("SessionOpening")), (interceptor) =>
     interceptor.handle({
-      agent: new Agent({ id: agent, name: "discord room", profile: Option.none() }),
+      agent: new Agent({
+        id: agent,
+        name: "discord room",
+        description: Option.none(),
+        profile: Option.none(),
+      }),
       session: new Session({
         id: SessionId.make("session-1"),
         owner: SessionOwner.cases.Background.make({ agentId: agent }),

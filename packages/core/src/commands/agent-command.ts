@@ -1,4 +1,5 @@
 import type { Agent } from "@gloaming/caw-plugin-sdk/agent";
+import { AgentDescription } from "@gloaming/caw-plugin-sdk/agent";
 import { CurrentCliContext, fromCommand } from "@gloaming/caw-plugin-sdk/cli-command";
 import { AgentId, ProfileName } from "@gloaming/caw-plugin-sdk/ids";
 import { CliCommandError } from "@gloaming/caw-plugin-sdk/plugin";
@@ -6,6 +7,7 @@ import { defaultProfileName } from "@gloaming/caw-plugin-sdk/profile";
 import { Console, Effect, Option, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { AgentControl } from "../agents/agent-control.ts";
+import { CawHome } from "../home/caw-home.ts";
 import { Registration, Registry } from "../plugins/registry.ts";
 import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
@@ -19,15 +21,29 @@ const profileFlag = (description: string) =>
     Flag.withDescription(description),
   );
 
-const describeAgent = (agent: Agent) =>
-  `${agent.id}  ${agent.name}  ${Option.getOrElse(agent.profile, () => defaultProfileName)}`;
+/** Trims the flag's value first, so stray spaces from a shell do not fail it. */
+const descriptionFlag = (description: string) =>
+  Flag.String("description").pipe(
+    Flag.withSchema(Schema.Trim.pipe(Schema.decodeTo(AgentDescription))),
+    Flag.optional,
+    Flag.withDescription(description),
+  );
 
-/** Core's `caw agent add | list | set`: Agents, their purpose, name and profile. */
+/** The Agent's line, then its description, if any, and its Workspace. */
+const describeAgent = (agent: Agent, workspace: string) =>
+  [
+    `${agent.id}  ${agent.name}  ${Option.getOrElse(agent.profile, () => defaultProfileName)}`,
+    ...Option.toArray(Option.map(agent.description, (description) => `  ${description}`)),
+    `  Workspace: ${workspace}`,
+  ].join("\n");
+
+/** Core's `caw agent add | list | set`: Agents, their purpose, description, name and profile. */
 export const agentCommand = Effect.gen(function* () {
   const agents = yield* Agents;
   const conversations = yield* Conversations;
   const control = yield* AgentControl;
   const registry = yield* Registry;
+  const home = yield* CawHome;
 
   /** `default` always exists; any other profile only when an enabled Plugin serves it. */
   const requireProfile = Effect.fn("AgentCommand.requireProfile")(function* (name: ProfileName) {
@@ -75,16 +91,19 @@ export const agentCommand = Effect.gen(function* () {
         Flag.optional,
         Flag.withDescription("What the agent is for; written to its Workspace's CLAUDE.md"),
       ),
+      description: descriptionFlag(
+        "One line saying what the agent does, shown to people and to the Main Agent",
+      ),
       profile: profileFlag("The Harness profile; default when not set"),
     },
-    ({ name, purpose, profile }) =>
+    ({ name, purpose, description, profile }) =>
       Effect.gen(function* () {
         if (Option.isSome(profile)) {
           yield* requireProfile(profile.value);
         }
 
         const agent = yield* control
-          .create({ name, purpose, profile })
+          .create({ name, purpose, description, profile })
           .pipe(
             Effect.catchTag("HostFileError", (error) =>
               failWith(`Writing the purpose failed: ${error.message}`),
@@ -99,9 +118,13 @@ export const agentCommand = Effect.gen(function* () {
     Effect.gen(function* () {
       const all = yield* agents.list;
 
-      yield* Console.log(all.length === 0 ? "No agents." : all.map(describeAgent).join("\n"));
+      yield* Console.log(
+        all.length === 0
+          ? "No agents."
+          : all.map((agent) => describeAgent(agent, home.workspace(agent.id))).join("\n"),
+      );
     }),
-  ).pipe(Command.withDescription("List Agents: id, name and profile"));
+  ).pipe(Command.withDescription("List Agents: id, name, profile, description and Workspace"));
 
   const set = Command.make(
     "set",
@@ -112,14 +135,15 @@ export const agentCommand = Effect.gen(function* () {
         Flag.withDescription("The Agent id; defaults to the Agent of CAW_CONVERSATION_ID"),
       ),
       name: Flag.String("name").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
+      description: descriptionFlag("One line saying what the agent does"),
       profile: profileFlag(
         "The Harness profile; the next message in each Conversation starts a new Session",
       ),
     },
-    ({ agent, name, profile }) =>
+    ({ agent, name, description, profile }) =>
       Effect.gen(function* () {
-        if (Option.isNone(name) && Option.isNone(profile)) {
-          return yield* failWith("Pass --name <name> and/or --profile <name>.");
+        if (Option.isNone(name) && Option.isNone(description) && Option.isNone(profile)) {
+          return yield* failWith("Pass --name, --description or --profile.");
         }
 
         const found = yield* resolve(agent);
@@ -134,6 +158,11 @@ export const agentCommand = Effect.gen(function* () {
           lines.push(`Name of ${found.id} is now ${name.value}.`);
         }
 
+        if (Option.isSome(description)) {
+          yield* agents.setDescription(found.id, description.value);
+          lines.push(`Description of ${found.id} is now: ${description.value}`);
+        }
+
         if (Option.isSome(profile)) {
           yield* agents.setProfile(found.id, profile);
           lines.push(
@@ -143,7 +172,7 @@ export const agentCommand = Effect.gen(function* () {
 
         return yield* Console.log(lines.join("\n"));
       }),
-  ).pipe(Command.withDescription("Rename an Agent or change its profile"));
+  ).pipe(Command.withDescription("Change an Agent's name, description or profile"));
 
   return fromCommand(
     Command.make("agent").pipe(

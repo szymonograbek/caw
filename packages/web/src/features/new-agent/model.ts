@@ -17,6 +17,7 @@ export const Model = Schema.Struct({
   dialog: Dialog.Model,
   name: Schema.String,
   purpose: Schema.String,
+  description: Schema.String,
   submission: Submission,
 });
 
