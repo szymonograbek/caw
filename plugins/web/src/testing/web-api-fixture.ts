@@ -9,17 +9,24 @@ import {
   temporaryHome,
   testCoreLayer,
 } from "@caw/core/testing/test-daemon";
-import { Effect, Layer, Ref, Schema } from "effect";
+import { ConfigProvider, Effect, Layer, Ref, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import { WebClientFiles } from "../client/web-client-files.ts";
 import { webPlugin } from "../index.ts";
 import { AgentSummary } from "../web-agent.ts";
 
-/** Core over a fresh temporary `CAW_HOME`, and an HTTP client for the API. */
-export const daemon = Layer.merge(
-  Layer.unwrap(Effect.map(temporaryHome, (home) => testCoreLayer(home))),
-  FetchHttpClient.layer,
-);
+/**
+ * Core over a fresh temporary `CAW_HOME` and the environment `env`, and an
+ * HTTP client for the API.
+ */
+export const daemonWith = (env: Readonly<Record<string, string>>) =>
+  Layer.mergeAll(
+    Layer.unwrap(Effect.map(temporaryHome, (home) => testCoreLayer(home))),
+    FetchHttpClient.layer,
+  ).pipe(Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown(env))));
+
+/** A daemon whose web Channel takes a free port, as a dev checkout's does. */
+export const daemon = daemonWith({ CAW_WEB_PORT: "0" });
 
 const StoredMessage = Schema.Struct({
   seq: Schema.Int,

@@ -6,7 +6,7 @@ export const webGuide: GuidePage = {
   summary: "The web Channel: one continuous chat per Agent over a local HTTP API",
   body: `The web Channel serves a JSON API on 127.0.0.1 for a custom UI, every endpoint under /api. Each Agent has exactly one web chat: an inline Conversation whose external id is the Agent's id, so it never opens threads. Write Markdown there.
 
-\`caw web\` prints the API's URL and its bearer token. Every API request needs \`Authorization: Bearer <token>\`; without it the answer is 401. A request whose Host is not caw.localhost, localhost or 127.0.0.1 gets 403. The token is generated on first start and kept by the plugin. The port comes from the plugin's \`port\` setting (\`caw plugin set web port=8787\`); 0, the default, picks a free port at each start.
+\`caw web\` prints the API's URL and its bearer token. Every API request needs \`Authorization: Bearer <token>\`; without it the answer is 401. A request whose Host is not caw.localhost, localhost or 127.0.0.1 gets 403. The token is generated on first start and kept by the plugin. The port is 2290, or the plugin's \`port\` setting when set (\`caw plugin set web port=8787\`, 0 for a free port at each start). The web app is at the \`app\` address \`caw web\` prints, http://caw.localhost:<port>.
 
 Endpoints:
 - GET /api/agents lists Agents as [{id, name, description}]; description is one line, or null when the Agent has none.

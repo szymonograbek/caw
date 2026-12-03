@@ -1,4 +1,4 @@
-import { BunFileSystem, BunHttpServer, BunPath } from "@effect/platform-bun";
+import { BunFileSystem, BunPath } from "@effect/platform-bun";
 import { PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import type { CliCommand } from "@gloaming/caw-plugin-sdk/plugin";
 import { definePlugin, Caw } from "@gloaming/caw-plugin-sdk/plugin";
@@ -11,6 +11,7 @@ import { dashboardCommand } from "./dashboard/dashboard-command.ts";
 import { DashboardFile } from "./dashboard/dashboard-file.ts";
 import { dashboardGuide, pagesGuide, webGuide } from "./guide.ts";
 import { MainAgent } from "./main-agent.ts";
+import { listening } from "./listening.ts";
 import { WebSettings } from "./settings.ts";
 import { webApi } from "./web-api.ts";
 import { WebChat } from "./web-chat.ts";
@@ -95,19 +96,6 @@ const services = (settings: WebSettings) => {
     DashboardFile.layer,
   ).pipe(Layer.provide([BunFileSystem.layer, BunPath.layer, SecureRandom.layerWebCrypto]));
 };
-
-/** The server listens on loopback only: whoever reaches it can talk to every Agent. */
-const listening = (port: number) =>
-  // Without a listening server the Plugin can do nothing.
-  Layer.orDie(
-    BunHttpServer.layer({
-      hostname: "127.0.0.1",
-      port,
-      // Live streams never finish on their own, so the default 20 s wait would hold up every stop
-      // while a browser tab is open. Other requests are short and finish well within this.
-      gracefulShutdownTimeout: Duration.seconds(1),
-    }),
-  );
 
 /** The web Plugin, serving the web client from `clientFiles`. */
 export const webPlugin = (clientFiles: Layer.Layer<WebClientFiles>) =>
