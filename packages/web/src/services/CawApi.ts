@@ -62,6 +62,9 @@ const withJsonBody = <S extends Schema.Constraint>(
   request: HttpClientRequest.HttpClientRequest,
 ) => HttpClientRequest.schemaBodyJson(schema)(request, body).pipe(Effect.mapError(unreadable));
 
+const pageEditRequest = (pageId: PageId, edit: PageEdit) =>
+  withJsonBody(PageEdit, edit, HttpClientRequest.put(pagePath(pageId)));
+
 const decodeChatEvents = Sse.decodeDataSchema(WebStreamEvent);
 
 const decodeWorkspaceEvents = Sse.decodeDataSchema(WorkspaceEvent);
@@ -89,10 +92,8 @@ export class CawApi extends Context.Service<
     readonly page: (pageId: PageId) => Effect.Effect<Page, ApiError>;
     readonly savePage: (pageId: PageId, edit: PageEdit) => Effect.Effect<Page, ApiError>;
     /**
-     * Saves a Page while its tab closes or reloads: the browser keeps the request going after
-     * the page is gone (`keepalive`), so nobody reads the answer. Run it from the `pagehide`
-     * listener itself, as the browser runs nothing the listener leaves for later. The browser
-     * refuses a body over 64 KiB this way.
+     * Saves a Page as its tab closes: the browser keeps the request (`keepalive`, at most 64 KiB)
+     * going after the page is gone. Start it inside the `pagehide` listener itself.
      */
     readonly savePageOnUnload: (pageId: PageId, edit: PageEdit) => Effect.Effect<void, ApiError>;
     readonly threads: (pageId: PageId) => Effect.Effect<ReadonlyArray<CommentThread>, ApiError>;
@@ -228,11 +229,7 @@ export class CawApi extends Context.Service<
           return yield* read(Page, HttpClientRequest.get(pagePath(pageId)));
         }),
         savePage: Effect.fn("CawApi.savePage")(function* (pageId: PageId, edit: PageEdit) {
-          const request = yield* withJsonBody(
-            PageEdit,
-            edit,
-            HttpClientRequest.put(pagePath(pageId)),
-          );
+          const request = yield* pageEditRequest(pageId, edit);
 
           return yield* read(Page, request);
         }),
@@ -240,11 +237,7 @@ export class CawApi extends Context.Service<
           pageId: PageId,
           edit: PageEdit,
         ) {
-          const request = yield* withJsonBody(
-            PageEdit,
-            edit,
-            HttpClientRequest.put(pagePath(pageId)),
-          );
+          const request = yield* pageEditRequest(pageId, edit);
 
           yield* send(request).pipe(
             Effect.provideService(FetchHttpClient.RequestInit, { keepalive: true }),
