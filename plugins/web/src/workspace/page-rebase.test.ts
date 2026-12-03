@@ -26,6 +26,13 @@ describe("rebase", () => {
   );
 
   it.prop(
+    "changes nothing when the Page already holds the person's text, as when the same edit arrives twice",
+    { base: Text, text: Text },
+    ({ base, text }) => rebase({ base, text, current: text }) === text,
+    seed,
+  );
+
+  it.prop(
     "keeps an Agent's appended text after the person's edit",
     { base: Text, words: Words, appended: Text, from: Cut, to: Cut },
     ({ base, words, appended, from, to }) => {
