@@ -109,8 +109,19 @@ export const waitingText = (draft: PageDraft): Option.Option<string> =>
       DraftSave.guards.Waiting(save) ? Option.some(text) : Option.none(),
   });
 
-export const unsavedEdit = (draft: PageDraft): Option.Option<PageEdit> =>
+/**
+ * The edit to send when the person leaves the Page, by another route or by closing the tab:
+ * whatever Caw may not have yet. A save on its way may not land, as the browser drops it with
+ * the tab, so its text goes again; Caw changes nothing for an edit it already holds. Text typed
+ * since that save is sent against what it sent, so it never repeats the words that save carries.
+ */
+export const editOnLeave = (draft: PageDraft): Option.Option<PageEdit> =>
   PageDraft.match(draft, {
     Synced: () => Option.none(),
-    Edited: ({ base, text }) => Option.some({ base, text }),
+    Edited: ({ base, text, save }) =>
+      DraftSave.match(save, {
+        Waiting: () => Option.some({ base, text }),
+        Saving: ({ sent }) => Option.some({ base: text === sent ? base : sent, text }),
+        Failed: () => Option.some({ base, text }),
+      }),
   });

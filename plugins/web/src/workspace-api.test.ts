@@ -31,6 +31,15 @@ const setup = Effect.gen(function* () {
 
   const readPage = (id: string) => json(Page, HttpClientRequest.get(`/pages/${id}`));
 
+  /** `POST /pages` for a web draft: `text`, edited from `base`, under the key `draft`. */
+  const createDraft = (draft: string, content: { base: string; text: string }) =>
+    json(
+      Page,
+      HttpClientRequest.post("/pages").pipe(
+        HttpClientRequest.bodyJsonUnsafe({ title: "Untitled", parentId: null, content, draft }),
+      ),
+    );
+
   const listPages = json(Schema.Array(PageEntry), HttpClientRequest.get("/pages"));
 
   const agents = json(Schema.Array(AgentSummary), HttpClientRequest.get("/agents"));
@@ -45,6 +54,7 @@ const setup = Effect.gen(function* () {
     isIdle,
     call,
     createPage,
+    createDraft,
     savePage,
     readPage,
     listPages,
@@ -97,6 +107,130 @@ describe("web workspace", () => {
           ),
         )).status,
       ).toBe(404);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("never gives a Page the id the web app keeps for an unnamed Page", () =>
+    Effect.gen(function* () {
+      const { createPage, call } = yield* setup;
+
+      const page = yield* createPage("New");
+
+      expect(page).toMatchObject({ id: "new-2", title: "New" });
+      // `new` is not a Page id at all, like any other path that is not a slug.
+      expect((yield* call(HttpClientRequest.get("/pages/new"))).status).toBe(400);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("creates a Page with its content in one request, titled by its heading", () =>
+    Effect.gen(function* () {
+      const { call, json, readPage, listPages } = yield* setup;
+
+      const create = (content: string) =>
+        json(
+          Page,
+          HttpClientRequest.post("/pages").pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              title: "Untitled",
+              parentId: null,
+              content: { base: content, text: content },
+            }),
+          ),
+        );
+
+      const homelab = yield* create("# Homelab\n\nFind a GPU.\n");
+      const untitled = yield* create("Find a case.\n");
+
+      expect(homelab).toMatchObject({
+        id: "homelab",
+        title: "Homelab",
+        content: "# Homelab\n\nFind a GPU.\n",
+      });
+      expect(untitled).toMatchObject({
+        id: "untitled",
+        title: "Untitled",
+        content: "# Untitled\n\nFind a case.\n",
+      });
+      expect((yield* readPage("homelab")).content).toBe("# Homelab\n\nFind a GPU.\n");
+      expect((yield* listPages).map((page) => page.title)).toEqual(["Homelab", "Untitled"]);
+      expect(
+        (yield* call(
+          HttpClientRequest.post("/pages").pipe(
+            HttpClientRequest.bodyJsonUnsafe({
+              title: "GPU",
+              parentId: "missing",
+              content: { base: "# GPU\n\n", text: "# GPU\n\n" },
+            }),
+          ),
+        )).status,
+      ).toBe(404);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("creates one Page for a draft however many requests name it, in any order", () =>
+    Effect.gen(function* () {
+      const { createDraft, listPages } = yield* setup;
+      const named = "# Homelab\n\n";
+      const typed = "# Homelab\n\nFind a GPU.\n";
+
+      // The create sent when the person named the draft, then the one sent as the tab closed
+      // with what they typed since.
+      const first = yield* createDraft("draftone1", { base: named, text: named });
+      const again = yield* createDraft("draftone1", { base: named, text: typed });
+      const repeated = yield* createDraft("draftone1", { base: named, text: typed });
+
+      expect(first).toMatchObject({ id: "homelab", content: named });
+      expect(again).toMatchObject({ id: "homelab", content: typed });
+      expect(repeated).toMatchObject({ id: "homelab", content: typed });
+
+      // The tab's request may arrive first: the earlier one then changes nothing.
+      const late = yield* createDraft("drafttwo2", { base: named, text: typed });
+      const early = yield* createDraft("drafttwo2", { base: named, text: named });
+
+      expect(late).toMatchObject({ id: "homelab-2", content: typed });
+      expect(early).toMatchObject({ id: "homelab-2", content: typed });
+
+      const racing = yield* Effect.all(
+        [
+          createDraft("draftthree3", { base: named, text: named }),
+          createDraft("draftthree3", { base: named, text: named }),
+          createDraft("draftthree3", { base: named, text: typed }),
+        ],
+        { concurrency: "unbounded" },
+      );
+
+      expect(new Set(racing.map((page) => page.id))).toEqual(new Set(["homelab-3"]));
+      expect((yield* listPages).map((page) => page.id)).toEqual([
+        "homelab",
+        "homelab-2",
+        "homelab-3",
+      ]);
+    }).pipe(Effect.provide(daemon), Effect.scoped),
+  );
+
+  it.effect("finds the Page a draft became, and creates it again once that Page is gone", () =>
+    Effect.gen(function* () {
+      const { createDraft, call, json } = yield* setup;
+      const content = { base: "# Homelab\n\n", text: "# Homelab\n\n" };
+
+      expect((yield* call(HttpClientRequest.get("/drafts/draftfour4"))).status).toBe(404);
+      expect((yield* call(HttpClientRequest.get("/drafts/Not-A-Key"))).status).toBe(400);
+
+      const created = yield* createDraft("draftfour4", content);
+      const found = yield* json(Page, HttpClientRequest.get("/drafts/draftfour4"));
+
+      expect(found).toMatchObject({ id: created.id, content: content.text });
+
+      const file = yield* runCliCommand("page", ["path", created.id]);
+
+      yield* Effect.promise(() => Fs.rm(file));
+
+      expect((yield* call(HttpClientRequest.get("/drafts/draftfour4"))).status).toBe(404);
+
+      const recreated = yield* createDraft("draftfour4", content);
+
+      expect(recreated).toMatchObject({ id: "homelab", content: content.text });
+      expect((yield* call(HttpClientRequest.get(`/pages/${recreated.id}`))).status).toBe(200);
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 

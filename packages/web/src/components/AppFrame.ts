@@ -3,7 +3,17 @@ import { Option } from "effect";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { className } from "./className.ts";
-import { breakpoint, color, font, layer, motion, shadow, size, space } from "./tokens.stylex.ts";
+import {
+  breakpoint,
+  color,
+  font,
+  layer,
+  mainArea,
+  motion,
+  shadow,
+  size,
+  space,
+} from "./tokens.stylex.ts";
 
 const enter = stylex.keyframes({
   from: { opacity: 0, transform: "translateX(24px)" },
@@ -33,8 +43,12 @@ const styles = stylex.create({
     },
   },
   main: {
+    containerName: mainArea.container,
+    containerType: "inline-size",
     display: "flex",
     flexDirection: "column",
+    // The containing block of a stacked comment rail's sheet, which floats over the main area.
+    position: "relative",
     minHeight: space.none,
     minWidth: space.none,
   },

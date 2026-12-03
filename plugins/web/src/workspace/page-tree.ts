@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import { PageId } from "./page.ts";
+import { newPageContent, PageId, reservedPageId } from "./page.ts";
 import { slugOf } from "./slug.ts";
 
 /*
@@ -57,12 +57,28 @@ export const pageFilesIn = (paths: ReadonlyArray<string>): ReadonlyArray<PageFil
   });
 };
 
-/** The first `# ` heading, or the id when the Page has none. */
-export const titleOf = (id: PageId, content: string): string => {
-  const heading = /^# +(.+?)\s*$/m.exec(content)?.[1];
+/** The text of the first `# ` heading, when there is one with something besides spaces. */
+const headingOf = (content: string): Option.Option<string> =>
+  Option.fromNullishOr(/^# +(.+?)\s*$/m.exec(content)?.[1]).pipe(
+    Option.filter((heading) => heading.trim() !== ""),
+  );
 
-  return heading === undefined || heading === "" ? id : heading;
-};
+/** The first `# ` heading, or the id when the Page has none. */
+export const titleOf = (id: PageId, content: string): string =>
+  Option.getOrElse(headingOf(content), () => id);
+
+/**
+ * A new Page's title and first Markdown, from the `text` it is created with: the title is the
+ * text's first `# ` heading, or `title` when it has none, written above the text as its heading.
+ */
+export const newPageOf = (
+  title: string,
+  text: string,
+): { readonly title: string; readonly content: string } =>
+  Option.match(headingOf(text), {
+    onSome: (heading) => ({ title: heading, content: text }),
+    onNone: () => ({ title, content: `${newPageContent(title)}${text}` }),
+  });
 
 /** Where a new Page goes: at the top, or in its parent's folder. */
 export const pathFor = (id: PageId, parent: Option.Option<PageFile>): string =>
@@ -76,12 +92,15 @@ export const pathFor = (id: PageId, parent: Option.Option<PageFile>): string =>
     },
   });
 
-/** An id for a new Page titled `title`: its slug, with `-2`, `-3`... when taken. */
+/**
+ * An id for a new Page titled `title`: its slug, with `-2`, `-3`... when taken or reserved,
+ * and `page` when the title has no letters or digits.
+ */
 export const freshId = (title: string, taken: ReadonlySet<string>): PageId => {
   const slug = slugOf(title) === "" ? "page" : slugOf(title);
   let candidate = slug;
 
-  for (let suffix = 2; taken.has(candidate); suffix += 1) {
+  for (let suffix = 2; taken.has(candidate) || candidate === reservedPageId; suffix += 1) {
     candidate = `${slug}-${suffix}`;
   }
 

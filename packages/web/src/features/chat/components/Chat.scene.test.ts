@@ -21,6 +21,8 @@ const props: ChatProps = {
   initialDraft: "",
 };
 
+const newSession = HtmlLocator.role("button", { name: "New session" });
+
 const hello = openedTranscript(agentId, [chatMessage(1, "person", "Hello")]);
 
 const chatWith = (transcript: Transcript, overrides: Partial<ChatProps> = {}) =>
@@ -42,7 +44,17 @@ describe("chat view", () => {
         .expect(HtmlLocator.role("textbox", { name: "Message Atlas" }))
         .toExist()
         .expect(HtmlLocator.role("button", { name: "Send" }))
-        .toExist();
+        .toExist()
+        .expect(newSession)
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("New session shows once the chat has a message", () =>
+    Effect.gen(function* () {
+      const s = yield* chatWith(hello);
+
+      s.expect(newSession).toHaveAttribute("aria-disabled", false);
     }),
   );
 
@@ -120,7 +132,7 @@ describe("chat view", () => {
     Effect.gen(function* () {
       const s = yield* chatWith(hello);
 
-      s.click(HtmlLocator.role("button", { name: "New session" }))
+      s.click(newSession)
         .resolve(
           RunSessionCommand,
           ChatMessage.SucceededSessionCommand({ agentId, text: "Started a new session." }),
@@ -150,8 +162,8 @@ describe("opening", () => {
       s.keepPending("transcript")
         .expect(HtmlLocator.role("status", { name: "Loading messages" }))
         .toExist()
-        .expect(HtmlLocator.role("button", { name: "New session" }))
-        .toHaveAttribute("aria-disabled", "true");
+        .expect(newSession)
+        .toBeAbsent();
     }),
   );
 
@@ -171,6 +183,17 @@ describe("opening", () => {
 });
 
 describe("the chat sheet", () => {
+  it.effect("offers New session only once the chat has a message", () =>
+    Effect.gen(function* () {
+      const sheet = { placement: ChatPlacement.Sheet({ fullHref: `/agents/${agentId}` }) };
+      const empty = yield* chatWith(openedTranscript(agentId, []), sheet);
+      const started = yield* chatWith(hello, sheet);
+
+      empty.expect(newSession).toBeAbsent();
+      started.expect(newSession).toExist();
+    }),
+  );
+
   it.effect("links to the full chat and asks its parent to close it", () =>
     Effect.gen(function* () {
       const s = yield* chatWith(hello, {

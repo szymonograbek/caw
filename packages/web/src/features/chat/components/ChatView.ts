@@ -57,8 +57,10 @@ const face = (h: H, ground: CrowGround, isCalling: boolean) =>
 
 const header = (h: H, context: Context, maybeTranscript: Option.Option<Transcript>) => {
   const { props, model, i18n } = context;
+  // A new session only helps once this one has something in it, so the button
+  // stays hidden while the history loads and on the empty greeting.
+  const canStartNewSession = Option.exists(maybeTranscript, (transcript) => !isBlank(transcript));
   const isRunningCommand = SessionRequest.guards.Running(model.sessionRequest);
-  const isNewSessionDisabled = Option.isNone(maybeTranscript) || isRunningCommand;
 
   const maybeStatus = Option.flatMap(maybeTranscript, (transcript) =>
     Connection.guards.Lost(transcript.connection)
@@ -71,16 +73,18 @@ const header = (h: H, context: Context, maybeTranscript: Option.Option<Transcrip
       TopBar(h, {
         title: props.agentName,
         maybeStatus,
-        actions: [
-          Button(h, {
-            label: i18n._(copy.newSession),
-            variant: "Ghost",
-            onPress: ChatMessage.ClickedNewSession(),
-            isDisabled: isNewSessionDisabled,
-            maybeIcon: Option.some("newSession"),
-            isWide: false,
-          }),
-        ],
+        actions: canStartNewSession
+          ? [
+              Button(h, {
+                label: i18n._(copy.newSession),
+                variant: "Ghost",
+                onPress: ChatMessage.ClickedNewSession(),
+                isDisabled: isRunningCommand,
+                maybeIcon: Option.some("newSession"),
+                isWide: false,
+              }),
+            ]
+          : [],
       }),
     Sheet: ({ fullHref }) =>
       SheetHeader(h, {
@@ -89,13 +93,15 @@ const header = (h: H, context: Context, maybeTranscript: Option.Option<Transcrip
         maybeSubtitle: props.maybeDescription,
         maybeStatus,
         actions: [
-          IconButton(h, {
-            label: i18n._(copy.newSession),
-            icon: "newSession",
-            onPress: ChatMessage.ClickedNewSession(),
-            isDisabled: isNewSessionDisabled,
-            variant: "Ghost",
-          }),
+          canStartNewSession
+            ? IconButton(h, {
+                label: i18n._(copy.newSession),
+                icon: "newSession",
+                onPress: ChatMessage.ClickedNewSession(),
+                isDisabled: isRunningCommand,
+                variant: "Ghost",
+              })
+            : null,
           IconLink(h, { label: i18n._(copy.openFull), icon: "expand", href: fullHref }),
           IconButton(h, {
             label: i18n._(copy.close),

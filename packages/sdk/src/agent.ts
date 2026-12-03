@@ -1,6 +1,9 @@
 import { Schema } from "effect";
 import { AgentId, ProfileName } from "./ids.ts";
 
+/** The most characters an `AgentDescription` may have. */
+export const agentDescriptionMaxLength = 200;
+
 /**
  * One line saying what an Agent does, such as "Researches homelab hardware
  * and writes comparisons". It is public: the Main Agent routes Page work by it
@@ -10,7 +13,7 @@ import { AgentId, ProfileName } from "./ids.ts";
 export const AgentDescription = Schema.String.check(
   Schema.isTrimmed(),
   Schema.isNonEmpty(),
-  Schema.isMaxLength(200),
+  Schema.isMaxLength(agentDescriptionMaxLength),
   Schema.isPattern(/^[^\r\n]*$/, { expected: "a single line" }),
 ).pipe(Schema.brand("AgentDescription"));
 

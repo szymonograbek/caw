@@ -1,4 +1,4 @@
-import { Page, PageEntry, PageId, PageWork } from "@caw/plugin-web/page";
+import { DraftKey, Page, PageEntry, PageId, PageWork } from "@caw/plugin-web/page";
 import type { CommentAnchor } from "@caw/plugin-web/page-comment";
 import {
   Comment,
@@ -27,6 +27,9 @@ export const chatMessage = (seq: number, role: "person" | "agent", text: string)
   });
 
 export const pageId = PageId.make("homelab-pc-research");
+
+/** The key of a new Page's draft. */
+export const draftKey = DraftKey.make("k7q2m9x4t1b8");
 
 export const shopping = {
   id: AgentId.make("agent-shopping"),

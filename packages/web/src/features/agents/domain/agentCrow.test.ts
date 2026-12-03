@@ -1,35 +1,37 @@
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
-import { Option } from "effect";
-import { describe, expect, test } from "vitest";
+import { assert, describe, it } from "@effect/vitest";
+import { crowGrounds } from "#components/Crow";
 import { agentCrowGround } from "./agentCrow.ts";
 
-const agentsNamed = (count: number) =>
-  Array.from({ length: count }, (_, index) => ({
-    id: AgentId.make(`agent-${index}`),
-    name: `Agent ${index}`,
-    handle: `agent-${index}`,
-    description: Option.none(),
-  }));
-
 describe("an Agent's crow", () => {
-  test("the first six Agents each stand on their own ground, the first on the brand's crimson", () => {
-    const agents = agentsNamed(6);
-    const grounds = agents.map((agent) => agentCrowGround(agents, agent.id));
+  it("keeps the ground it has today, so no release recolours an Agent the person knows", () => {
+    const grounds = [
+      "7d0c4b6e-1f2a-4c3d-8e9f-0a1b2c3d4e5f",
+      "agent-shopping",
+      "agent-0",
+      "agent-1",
+      "agent-2",
+      "agent-5",
+    ].map((id) => agentCrowGround(AgentId.make(id)));
 
-    expect(grounds[0]).toBe("Crimson");
-    expect(new Set(grounds).size).toBe(6);
+    assert.deepStrictEqual(grounds, ["Ochre", "Teal", "Cobalt", "Plum", "Pine", "Crimson"]);
   });
 
-  test("a new Agent leaves the older Agents' crows as they were", () => {
-    const before = agentsNamed(3);
-    const after = agentsNamed(4);
-
-    expect(before.map((agent) => agentCrowGround(after, agent.id))).toEqual(
-      before.map((agent) => agentCrowGround(before, agent.id)),
+  it("spreads Agents over every ground", () => {
+    const grounds = new Set(
+      Array.from({ length: 24 }, (_, index) => agentCrowGround(AgentId.make(`agent-${index}`))),
     );
+
+    assert.strictEqual(grounds.size, crowGrounds.length);
   });
 
-  test("an Agent the list does not hold yet stands on crimson", () => {
-    expect(agentCrowGround(agentsNamed(2), AgentId.make("unknown"))).toBe("Crimson");
-  });
+  it.prop(
+    "an id names the same ground every time, however it was built",
+    { id: AgentId },
+    ({ id }) => {
+      const rebuilt = AgentId.make(`${id.slice(0, 1)}${id.slice(1)}`);
+
+      assert.strictEqual(agentCrowGround(rebuilt), agentCrowGround(id));
+    },
+  );
 });

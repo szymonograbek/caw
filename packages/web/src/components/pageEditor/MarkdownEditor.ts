@@ -40,10 +40,19 @@ export type EditorReport = Data.TaggedEnum<{
   ChangedMarkdown: { readonly markdown: string };
   RequestedComment: { readonly anchor: TextAnchor };
   SelectedHighlight: { readonly id: string };
+  HoveredHighlight: { readonly id: string };
+  LeftHighlight: { readonly id: string };
   PlacedHighlights: { readonly missing: ReadonlyArray<string> };
+  /** The person left the Page's title: see `leavingTitle`. */
+  LeftTitle: {};
 }>;
 
 export const EditorReport = Data.taggedEnum<EditorReport>();
+
+/** Where the caret goes when the editor opens; later values are ignored. */
+export const EditorOpening = Schema.Literals(["Unfocused", "InTitle"]);
+
+export type EditorOpening = typeof EditorOpening.Type;
 
 const sameHighlights = Schema.toEquivalence(Schema.Array(Highlight));
 
@@ -52,6 +61,7 @@ const sameAgents = Schema.toEquivalence(Schema.Array(MentionAgent));
 const sameLabels = Equivalence.Struct({
   label: Equivalence.String,
   placeholder: Equivalence.String,
+  titlePlaceholder: Equivalence.String,
 });
 
 export const AttachMarkdownEditor = Mount.makeStream(
@@ -59,9 +69,11 @@ export const AttachMarkdownEditor = Mount.makeStream(
   {
     args: {
       markdown: Schema.String,
+      opening: EditorOpening,
       agents: Schema.Array(MentionAgent),
       label: Schema.String,
       placeholder: Schema.String,
+      titlePlaceholder: Schema.String,
       highlights: Schema.Array(Highlight),
       commentLabel: Schema.String,
     },
@@ -78,7 +90,12 @@ export const AttachMarkdownEditor = Mount.makeStream(
             openPageEditor({
               root,
               markdown: opened.markdown,
-              labels: { label: opened.label, placeholder: opened.placeholder },
+              opening: opened.opening,
+              labels: {
+                label: opened.label,
+                placeholder: opened.placeholder,
+                titlePlaceholder: opened.titlePlaceholder,
+              },
               agents: () => MutableRef.get(agents),
               commentLabel: opened.commentLabel,
               onChange: (markdown) => {
@@ -89,8 +106,13 @@ export const AttachMarkdownEditor = Mount.makeStream(
                 Queue.offerUnsafe(queue, EditorReport.RequestedComment({ anchor })),
               onSelectHighlight: (id) =>
                 Queue.offerUnsafe(queue, EditorReport.SelectedHighlight({ id })),
+              onHoverHighlight: (id) =>
+                Queue.offerUnsafe(queue, EditorReport.HoveredHighlight({ id })),
+              onLeaveHighlight: (id) =>
+                Queue.offerUnsafe(queue, EditorReport.LeftHighlight({ id })),
               onPlaceHighlights: (missing) =>
                 Queue.offerUnsafe(queue, EditorReport.PlacedHighlights({ missing })),
+              onLeaveTitle: () => Queue.offerUnsafe(queue, EditorReport.LeftTitle()),
             }),
           ),
           (opening) => Effect.sync(() => opening.destroy()),
@@ -124,7 +146,7 @@ export const AttachMarkdownEditor = Mount.makeStream(
           (next) => MutableRef.set(agents, next),
         );
         yield* follow(
-          ({ label, placeholder }) => ({ label, placeholder }),
+          ({ label, placeholder, titlePlaceholder }) => ({ label, placeholder, titlePlaceholder }),
           sameLabels,
           (labels) => session.relabel(labels),
         );
@@ -141,9 +163,11 @@ export const MarkdownEditor = <M>(
   h: Html.H<M>,
   options: {
     readonly markdown: string;
+    readonly opening: EditorOpening;
     readonly agents: ReadonlyArray<MentionAgent>;
     readonly label: string;
     readonly placeholder: string;
+    readonly titlePlaceholder: string;
     readonly highlights: ReadonlyArray<Highlight>;
     readonly commentLabel: string;
     readonly onReport: (report: EditorReport) => M;
@@ -152,9 +176,11 @@ export const MarkdownEditor = <M>(
   h.div.class(className(styles.host)).onMount(
     AttachMarkdownEditor({
       markdown: options.markdown,
+      opening: options.opening,
       agents: options.agents,
       label: options.label,
       placeholder: options.placeholder,
+      titlePlaceholder: options.titlePlaceholder,
       highlights: options.highlights,
       commentLabel: options.commentLabel,
     }).pipe(Mount.map(options.onReport)),

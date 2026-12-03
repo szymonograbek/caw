@@ -26,8 +26,6 @@ const styles = stylex.create({
     alignItems: "center",
     display: "flex",
     flexShrink: 0,
-    justifyContent: "flex-end",
-    width: size.avatarStack,
   },
   stacked: {
     boxShadow: `0 0 0 ${size.focusRing} ${color.page}`,
@@ -41,6 +39,17 @@ const styles = stylex.create({
     outlineOffset: size.liveRingInset,
     outlineStyle: "solid",
     outlineWidth: size.liveRing,
+  },
+  initial: {
+    borderColor: color.borderStrong,
+    borderStyle: "solid",
+    borderWidth: size.hairline,
+    backgroundColor: color.raised,
+    boxSizing: "border-box",
+    color: color.text,
+    fontSize: font.sizeXs,
+    fontWeight: font.weightSemibold,
+    textTransform: "uppercase",
   },
   overflow: {
     backgroundColor: color.raised,
@@ -71,6 +80,16 @@ const face = <M>(h: Html.H<M>, item: AvatarItem, classes: string) =>
 
 export const Avatar = <M>(h: Html.H<M>, item: AvatarItem) =>
   face(h, item, className(styles.avatar));
+
+/** A person's face where there is no picture: the first letter of their name, in a circle. */
+export const InitialAvatar = <M>(
+  h: Html.H<M>,
+  options: { readonly name: string; readonly label: string },
+) =>
+  h.span
+    .attrs({ role: "img", "aria-label": options.label, title: options.label })
+    .class(className(styles.avatar, styles.initial))
+    .children(Array.from(options.name.trim())[0] ?? "");
 
 const places = 4;
 

@@ -173,3 +173,24 @@ export const IconLink = <M>(
     .attrs({ href: options.href, "aria-label": options.label, title: options.label })
     .class(className(styles.base, styles.ghost, styles.iconOnly, styles.link))
     .children(Icon(h, { name: options.icon, size: "Regular" }));
+
+/** A link that looks like a `Button`, for an action that opens another page. */
+export const ButtonLink = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly label: string;
+    readonly variant: ButtonVariant;
+    readonly href: string;
+    readonly maybeIcon: Option.Option<IconName>;
+  },
+) =>
+  h.a
+    .attrs({ href: options.href })
+    .class(className(styles.base, variantStyle[options.variant], styles.link))
+    .children(
+      Option.match(options.maybeIcon, {
+        onNone: () => null,
+        onSome: (name) => Icon(h, { name, size: "Small" }),
+      }),
+      options.label,
+    );

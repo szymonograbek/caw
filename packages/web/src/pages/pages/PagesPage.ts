@@ -4,14 +4,12 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { Effect, Layer, Option, Schema } from "effect";
 import { Command, Component, Head, UiSchema } from "effect/ui";
-import type { View } from "effect/ui";
 import { Html } from "effect/ui/html";
-import { Button } from "#components/Button";
+import { Button, ButtonLink } from "#components/Button";
 import { Crow } from "#components/Crow";
 import { Hero } from "#components/Hero";
-import { ScrollingPage } from "#components/PageLayout";
+import { OpenPage } from "#components/PageLayout";
 import { Skeleton } from "#components/Skeleton";
-import { TopBar } from "#components/TopBar";
 import type { TreeItem } from "#components/TreeList";
 import { TreeList } from "#components/TreeList";
 import { problemCopy } from "#domain/apiProblem";
@@ -41,15 +39,8 @@ export class ReloadPages extends Command.Service<ReloadPages>()("pages/ReloadPag
   static readonly layer = this.toLayer(() => Effect.void);
 }
 
-export const PagesPageMessage = UiSchema.TaggedEnum({
-  ClickedNewPage: {},
+const PagesPageMessage = UiSchema.TaggedEnum({
   ClickedRetry: {},
-});
-
-type PagesPageMessage = typeof PagesPageMessage.Type;
-
-export const PagesPageEvents = UiSchema.TaggedEnum({
-  RequestedNewPage: {},
 });
 
 const treeItem = (node: PageNode, i18n: I18n, mainAgentName: string): TreeItem => ({
@@ -60,15 +51,7 @@ const treeItem = (node: PageNode, i18n: I18n, mainAgentName: string): TreeItem =
   children: node.children.map((child) => treeItem(child, i18n, mainAgentName)),
 });
 
-const NewPageButton = <M>(h: Html.H<M>, i18n: I18n, variant: "Primary" | "Secondary", onPress: M) =>
-  Button(h, {
-    label: i18n._(variant === "Primary" ? copy.createFirst : copy.newPage),
-    variant,
-    onPress,
-    isDisabled: false,
-    maybeIcon: Option.some("plus"),
-    isWide: false,
-  });
+const newPageHref = AppRoute.NewPage.href({ search: {} });
 
 const Art = <M>(h: Html.H<M>) => Crow(h, { ground: "Crimson", size: "Large", isCalling: false });
 
@@ -77,25 +60,21 @@ export const PagesPageNoDeps = Html.component({
   props: Schema.Struct({ locale: LocaleSchema, mainAgentName: Schema.String }),
   model: Schema.Struct({}),
   message: PagesPageMessage,
-  events: PagesPageEvents,
   queries: { pages: { query: ListPages, args: () => ({}) } },
 }).make({
   init: () => ({}),
   update: ($, message) =>
     PagesPageMessage.match(message, {
-      ClickedNewPage: () => $.emit(PagesPageEvents.RequestedNewPage()),
       ClickedRetry: () => $.run(ReloadPages.make()),
     }),
   head: ({ props }) => [Head.title(i18nFor(props.locale)._(copy.title))],
   view: (h) => {
     const i18n = i18nFor(h.props.locale);
-    const newPage = PagesPageMessage.ClickedNewPage();
     const pages: LoadState<ReadonlyArray<PageEntry>> = loadStateOf(h.queries.pages);
 
     const content = LoadState.$match(pages, {
-      Loading: (): View.Content<PagesPageMessage> =>
-        Skeleton(h, { label: i18n._(copy.loading), rows: 4 }),
-      Failed: ({ problem }): View.Content<PagesPageMessage> =>
+      Loading: () => Skeleton(h, { label: i18n._(copy.loading), rows: 4 }),
+      Failed: ({ problem }) =>
         Hero(h, {
           art: Art(h),
           title: i18n._(copy.loadFailed),
@@ -111,13 +90,20 @@ export const PagesPageNoDeps = Html.component({
             }),
           ],
         }),
-      Loaded: ({ value: entries }): View.Content<PagesPageMessage> =>
+      Loaded: ({ value: entries }) =>
         entries.length === 0
           ? Hero(h, {
               art: Art(h),
               title: i18n._(copy.emptyTitle),
               subtitle: i18n._(copy.emptyHint),
-              content: [NewPageButton(h, i18n, "Primary", newPage)],
+              content: [
+                ButtonLink(h, {
+                  label: i18n._(copy.createFirst),
+                  variant: "Primary",
+                  href: newPageHref,
+                  maybeIcon: Option.some("plus"),
+                }),
+              ],
             })
           : TreeList(h, {
               label: i18n._(copy.title),
@@ -125,12 +111,16 @@ export const PagesPageNoDeps = Html.component({
             }),
     });
 
-    return ScrollingPage(h, {
-      header: TopBar(h, {
-        title: i18n._(copy.title),
-        maybeStatus: Option.none(),
-        actions: [NewPageButton(h, i18n, "Secondary", newPage)],
-      }),
+    return OpenPage(h, {
+      title: i18n._(copy.title),
+      actions: [
+        ButtonLink(h, {
+          label: i18n._(copy.newPage),
+          variant: "Secondary",
+          href: newPageHref,
+          maybeIcon: Option.some("plus"),
+        }),
+      ],
       content: [content],
     });
   },

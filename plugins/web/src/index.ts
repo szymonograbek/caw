@@ -24,6 +24,7 @@ import { PageAgents } from "./workspace/page-agents.ts";
 import { PageComments } from "./workspace/page-comments.ts";
 import { PagePresence } from "./workspace/page-presence.ts";
 import { PageReview } from "./workspace/page-review.ts";
+import { PageDrafts } from "./workspace/page-drafts.ts";
 import { PageStore } from "./workspace/page-store.ts";
 
 /** Where the person opens the web app: a loopback name the server accepts, and that no one has to remember a number for. */
@@ -78,6 +79,8 @@ const services = (settings: WebSettings) => {
     Layer.provide([PageStore.layer, PageAgents.layer, presence, mainAgent, chat]),
   );
 
+  const drafts = PageDrafts.layer.pipe(Layer.provide([PageStore.layer, review]));
+
   const comments = PageComments.layer.pipe(Layer.provide(PageStore.layer));
 
   const replies = CommentReplies.layer.pipe(
@@ -91,6 +94,7 @@ const services = (settings: WebSettings) => {
     PageAgents.layer,
     presence,
     review,
+    drafts,
     comments,
     replies,
     DashboardFile.layer,

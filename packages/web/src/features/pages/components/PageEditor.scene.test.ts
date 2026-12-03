@@ -1,4 +1,4 @@
-import { PageWork } from "@caw/plugin-web/page";
+import { PageId, PageWork } from "@caw/plugin-web/page";
 import type { PresentAgent } from "@caw/plugin-web/page";
 import type { CommentThread } from "@caw/plugin-web/page-comment";
 import { ThreadId, ThreadStatus, ThreadWork } from "@caw/plugin-web/page-comment";
@@ -16,6 +16,7 @@ import {
   agent,
   agentComment,
   anchor,
+  draftKey,
   entry,
   page,
   pageId,
@@ -26,15 +27,19 @@ import {
   threadId,
 } from "../../../testing/fixtures.ts";
 import { isOpen } from "../domain/commentThreads.ts";
-import { KeepDraftOnLeave } from "./keepDraftOnLeave.ts";
+import { OpenedPage } from "../domain/editorPage.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
 import {
+  CreatePage,
+  FindDraftPage,
   ReloadCommentThreads,
   ResolveThread,
   SavePage,
   StartThread,
 } from "./pageEditorCommands.ts";
 import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
+import { SaveOnLeave } from "./saveOnLeave.ts";
+import { CreateOnLeave } from "./createOnLeave.ts";
 
 const caw = agent("agent-caw", "Caw");
 
@@ -56,20 +61,24 @@ const highlighted = (threads: ReadonlyArray<CommentThread>) =>
 
 const editorArgs = (markdown: string) => ({
   markdown,
+  opening: "Unfocused" as const,
   agents: mentionable,
   label: "Page content",
   placeholder: emptyHint,
+  titlePlaceholder: "Untitled",
   commentLabel: "Comment",
 });
 
 const editorMount = (markdown: string, threads: ReadonlyArray<CommentThread> = []) =>
   AttachMarkdownEditor({ ...editorArgs(markdown), highlights: highlighted(threads) });
 
-const editor = () =>
-  HtmlScene.make(PageEditorNoDeps, { locale: "en", pageId, mainAgentName: "Caw" });
+const editor = (initialPage: OpenedPage = OpenedPage.Existing({ pageId })) =>
+  HtmlScene.make(PageEditorNoDeps, { locale: "en", initialPage, mainAgentName: "Caw" });
+
+const nothingToSave = SaveOnLeave({ pageId, maybeEdit: Option.none() });
 
 const withLists = <S extends HtmlScene.Steps<typeof PageEditorNoDeps>>(s: S): S =>
-  s.loaded("agents", [caw, shopping]).loaded("mainAgent", caw);
+  s.loaded("agents", [caw, shopping]);
 
 const openOn = (
   content: string,
@@ -78,6 +87,7 @@ const openOn = (
     readonly entries?: ReadonlyArray<ReturnType<typeof entry>>;
     readonly present?: ReadonlyArray<PresentAgent>;
     readonly work?: PageWork;
+    readonly parentId?: Option.Option<PageId>;
   } = {},
 ) =>
   editor().pipe(
@@ -91,10 +101,11 @@ const openOn = (
           page(content, {
             present: options.present ?? [],
             work: options.work ?? PageWork.cases.Idle.make({}),
+            parentId: options.parentId ?? Option.none(),
           }),
         )
         .expectMount(editorMount(content, (options.threads ?? []).filter(isOpen)))
-        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() })),
+        .expectMount(nothingToSave),
     ),
   );
 
@@ -108,31 +119,49 @@ const onThisPage = HtmlLocator.role("group", { name: "Agents on this page" });
 const threadNamed = (quote: string) =>
   HtmlLocator.role("article", { name: `Comment on “${quote}”` });
 
+const commentsPanel = HtmlLocator.role("region", { name: "Comments" });
+
+const openComments = <S extends HtmlScene.Steps<typeof PageEditorNoDeps>>(s: S): S =>
+  s.click(HtmlLocator.role("button", { name: /^(Comments|\d+ comments?)$/ }));
+
 const longName = `Homelab Researcher ${"and Power Budget Analyst ".repeat(8)}`.trim();
 
 describe("a Page", () => {
-  it.effect("while it loads, it shows the listed title and a placeholder at the final size", () =>
+  it.effect("while it loads, it shows where it sits and a placeholder at the final size", () =>
     Effect.gen(function* () {
       const s = yield* editor();
 
       s.pipe(withLists)
-        .loaded("pages", [entry(pageId, "Homelab PC research", Option.none())])
+        .loaded("pages", [
+          entry("homelab", "Homelab", Option.none()),
+          entry(pageId, "Homelab PC research", Option.some("homelab")),
+        ])
         .loaded("threads", [])
         .keepPending("page")
-        .expect(HtmlLocator.role("heading", { name: "Homelab PC research" }))
-        .toExist()
+        .expect(HtmlLocator.role("link", { name: "Homelab" }))
+        .toHaveAttribute("href", "/pages/homelab")
         .expect(HtmlLocator.role("status", { name: "Loading the page" }))
-        .toExist()
-        .expect(onThisPage)
         .toExist();
     }),
   );
 
-  it.effect("an empty Page invites the person to write, and says who will pick it up", () =>
+  it.effect("the save status speaks only while edits are not saved yet", () =>
     Effect.gen(function* () {
       const s = yield* openOn("");
 
-      s.expect(Locator.text("Saved")).toExist().expect(onThisPage).toExist();
+      s.expect(Locator.text("Saved"))
+        .toBeAbsent()
+        .mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "Find a GPU." }))
+        .expect(Locator.text("Unsaved changes"))
+        .toExist()
+        .subscription('autosave:"Find a GPU."', PageEditorMessage.ElapsedSaveDelay())
+        .expect(Locator.text("Saving…"))
+        .toExist()
+        .resolve(SavePage, page("Find a GPU."))
+        .expect(Locator.text("Saving…"))
+        .toBeAbsent()
+        .expect(Locator.text("Unsaved changes"))
+        .toBeAbsent();
     }),
   );
 
@@ -144,7 +173,7 @@ describe("a Page", () => {
         .expect(Locator.text("Unsaved changes"))
         .toExist()
         .expectMount(
-          KeepDraftOnLeave({ pageId, maybeEdit: Option.some({ base: "", text: "Find a GPU.\n" }) }),
+          SaveOnLeave({ pageId, maybeEdit: Option.some({ base: "", text: "Find a GPU.\n" }) }),
         )
         .expectMount(editorMount("Find a GPU.\n"));
     }),
@@ -164,19 +193,32 @@ describe("a Page", () => {
     }),
   );
 
-  it.effect("an Agent working on the Page shows above the text", () =>
-    Effect.gen(function* () {
-      const s = yield* openOn("Find a GPU.", {
-        work: PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name }),
-      });
+  it.effect(
+    "an Agent working on the Page shows in the row with the Comments button, so the text never moves",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* openOn("Find a GPU.", {
+          work: PageWork.cases.Working.make({ agentId: shopping.id, agentName: shopping.name }),
+        });
 
-      s.expect(Locator.text("Shopping is working")).toExist();
-    }),
+        const commentsButton = HtmlLocator.role("button", { name: "Comments" });
+
+        const pageBar = Locator.make("the row holding the Comments button", (root) =>
+          Locator.elements(root).filter(
+            (node) =>
+              Locator.all(node, commentsButton).length > 0 &&
+              Locator.all(node, HtmlLocator.role("heading", { name: "Subpages" })).length === 0,
+          ),
+        );
+
+        s.expect(Locator.text("Shopping is working").pipe(Locator.inside(pageBar))).toExist();
+      }),
   );
 
   it.effect("the path above links each parent, and each subpage is listed with its work", () =>
     Effect.gen(function* () {
       const s = yield* openOn("Find a GPU.", {
+        parentId: Option.some(PageId.make("homelab")),
         entries: [
           entry("homelab", "Homelab", Option.none()),
           entry(pageId, "Homelab PC research", Option.some("homelab")),
@@ -197,8 +239,8 @@ describe("a Page", () => {
         .toHaveAttribute("href", "/pages/gpu")
         .expect(Locator.text("Shopping is working"))
         .toExist()
-        .click(HtmlLocator.role("button", { name: "Add subpage" }))
-        .emitted(PageEditorEvents.RequestedSubpage({ parentId: pageId }));
+        .expect(HtmlLocator.role("link", { name: "Add subpage" }))
+        .toHaveAttribute("href", `/pages/new?parent=${pageId}`);
     }),
   );
 
@@ -218,6 +260,157 @@ describe("a Page", () => {
   );
 });
 
+/** The editor on a new draft under `pageId`, once the lists it reads have loaded. */
+const draftEditor = () =>
+  editor(OpenedPage.New({ draftKey, maybeParentId: Option.some(pageId) })).pipe(
+    Effect.map((s) =>
+      s
+        .pipe(withLists)
+        .loaded("pages", [
+          entry("homelab", "Homelab", Option.none()),
+          entry(pageId, "Homelab PC research", Option.some("homelab")),
+        ])
+        .expectMount(
+          AttachMarkdownEditor({
+            ...editorArgs("# \n\n"),
+            opening: "InTitle",
+            highlights: [],
+          }),
+        )
+        .expectMount(CreateOnLeave({ maybeCreate: Option.none() })),
+    ),
+  );
+
+/** What closing the tab sends for a draft under `pageId`: its text, from `base`. */
+const createOnClose = (base: string, text: string, title = "GPU") =>
+  CreateOnLeave({
+    maybeCreate: Option.some({
+      title,
+      parentId: Option.some(pageId),
+      content: Option.some({ base, text }),
+      draft: Option.some(draftKey),
+    }),
+  });
+
+describe("a new Page's draft", () => {
+  it.effect("opens empty in its title, under its parent, with nothing a Page has yet", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.expect(HtmlLocator.role("link", { name: "Homelab PC research" }))
+        .toHaveAttribute("href", `/pages/${pageId}`)
+        .expect(HtmlLocator.role("link", { name: "Add subpage" }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role("button", { name: /comments?$/i }))
+        .toBeAbsent()
+        .expect(onThisPage)
+        .toBeAbsent()
+        .expect(Locator.text("Not saved"))
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("a draft the server refused says it is not created, and offers to try again", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# GPU\n\n" }))
+        .expectMount(createOnClose("# GPU\n\n", "# GPU\n\n"))
+        .mounted(AttachMarkdownEditor, EditorReport.LeftTitle())
+        .fail(CreatePage, unavailable)
+        .expect(Locator.text("Not saved"))
+        .toExist()
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/This page is not created yet/)
+        .click(HtmlLocator.role("button", { name: "Try again" }))
+        .expectExact(CreatePage)
+        .fail(CreatePage, new ApiError({ problem: "NotFound", cause: undefined }))
+        .expect(HtmlLocator.role("alert"))
+        .toHaveText(/The page it goes under no longer exists/)
+        .expect(HtmlLocator.role("button", { name: "Create it at the top level" }))
+        .toExist();
+    }),
+  );
+});
+
+describe("closing the tab on a draft", () => {
+  it.effect("sends nothing for an empty draft, and the draft as it stands once written", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# GP" }))
+        .expectMount(createOnClose("# GP", "# GP", "GP"))
+        .mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# \n\n" }))
+        .expectMount(CreateOnLeave({ maybeCreate: Option.none() }));
+    }),
+  );
+
+  it.effect("while the draft is being created, sends what was typed since against it", () =>
+    Effect.gen(function* () {
+      const s = yield* draftEditor();
+
+      s.mounted(AttachMarkdownEditor, EditorReport.ChangedMarkdown({ markdown: "# GPU\n\n" }))
+        .expectMount(createOnClose("# GPU\n\n", "# GPU\n\n"))
+        .mounted(AttachMarkdownEditor, EditorReport.LeftTitle())
+        .expectExact(CreatePage)
+        .keepPending(CreatePage)
+        .mounted(
+          AttachMarkdownEditor,
+          EditorReport.ChangedMarkdown({ markdown: "# GPU\n\nQuiet one" }),
+        )
+        .expectMount(createOnClose("# GPU\n\n", "# GPU\n\nQuiet one"))
+        .fail(CreatePage, unavailable)
+        .expectMount(createOnClose("# GPU\n\nQuiet one", "# GPU\n\nQuiet one"));
+    }),
+  );
+});
+
+/** The editor on a draft's address opened again, asking Caw whether it became a Page. */
+const reopened = () =>
+  editor(OpenedPage.Reopened({ draftKey, maybeParentId: Option.some(pageId) })).pipe(
+    Effect.map((s) =>
+      s
+        .pipe(withLists)
+        .loaded("pages", [
+          entry("homelab", "Homelab", Option.none()),
+          entry(pageId, "Homelab PC research", Option.some("homelab")),
+        ])
+        .expectExact(FindDraftPage)
+        .expect(HtmlLocator.role("status", { name: "Loading the page" }))
+        .toExist()
+        .expectMount(CreateOnLeave({ maybeCreate: Option.none() })),
+    ),
+  );
+
+describe("a draft's address opened again", () => {
+  it.effect("opens the Page the draft became, and gives it the draft's address", () =>
+    Effect.gen(function* () {
+      const s = yield* reopened();
+      const found = page("# GPU\n\nQuiet one", { id: PageId.make("gpu") });
+
+      s.resolve(FindDraftPage, Option.some(found))
+        .emitted(PageEditorEvents.CreatedPage({ pageId: found.id, maybeLeaving: Option.none() }))
+        .loaded("page", found)
+        .loaded("threads", [])
+        .expectMount(editorMount("# GPU\n\nQuiet one", []))
+        .expectMount(SaveOnLeave({ pageId: found.id, maybeEdit: Option.none() }));
+    }),
+  );
+
+  it.effect("opens the empty draft in its title when it became no Page", () =>
+    Effect.gen(function* () {
+      const s = yield* reopened();
+
+      s.resolve(FindDraftPage, Option.none())
+        .expect(HtmlLocator.role("status", { name: "Loading the page" }))
+        .toBeAbsent()
+        .expectMount(
+          AttachMarkdownEditor({ ...editorArgs("# \n\n"), opening: "InTitle", highlights: [] }),
+        );
+    }),
+  );
+});
+
 describe("Agents on a Page", () => {
   it.effect(
     "each Agent looking at the Page shows at the top, named for people who cannot see it",
@@ -232,6 +425,14 @@ describe("Agents on a Page", () => {
           .expect(HtmlLocator.role("img", { name: `${longName} is on this page` }))
           .toExist();
       }),
+  );
+
+  it.effect("with no Agent on the Page, the row keeps no empty place for them", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", { present: [] });
+
+      s.expect(onThisPage).toBeAbsent();
+    }),
   );
 
   it.effect("past four Agents, the last place counts the rest", () =>
@@ -272,7 +473,10 @@ describe("the comments beside a Page", () => {
     Effect.gen(function* () {
       const s = yield* openOn("Find a GPU.");
 
-      s.expect(HtmlLocator.role("heading", { name: "Comments" }))
+      s.expect(commentsPanel)
+        .toBeAbsent()
+        .pipe(openComments)
+        .expect(commentsPanel)
         .toExist()
         .expect(Locator.text(emptyRail))
         .toExist();
@@ -288,7 +492,8 @@ describe("the comments beside a Page", () => {
         .loadFailed("threads", unavailable)
         .loaded("page", page("Find a GPU."))
         .expectMount(editorMount("Find a GPU."))
-        .expectMount(KeepDraftOnLeave({ pageId, maybeEdit: Option.none() }))
+        .expectMount(nothingToSave)
+        .pipe(openComments)
         .expect(HtmlLocator.role("alert"))
         .toHaveText(/The comments did not load/)
         .click(HtmlLocator.role("button", { name: "Try again" }))
@@ -299,7 +504,7 @@ describe("the comments beside a Page", () => {
     }),
   );
 
-  it.effect("a thread shows its quote, who said what, and an Agent replying", () =>
+  it.effect("a thread shows its quote, a face for each author, and an Agent replying", () =>
     Effect.gen(function* () {
       const busy = thread({
         comments: [
@@ -314,12 +519,13 @@ describe("the comments beside a Page", () => {
 
       const s = yield* openOn("Find a GPU.", { threads: [busy] });
 
-      s.expect(threadNamed(anchor.quote))
+      s.pipe(openComments)
+        .expect(threadNamed(anchor.quote))
         .toExist()
         .expect(HtmlLocator.role("button", { name: anchor.quote }))
         .toExist()
-        .expect(Locator.text("You"))
-        .toExist()
+        .expect(HtmlLocator.role("img", { name: "You" }))
+        .toHaveText("Y")
         .expect(HtmlLocator.role("img", { name: longName }))
         .toExist()
         .expect(Locator.text("Homelab Researcher is replying…"))
@@ -337,7 +543,8 @@ describe("the comments beside a Page", () => {
         threads: [thread({ anchor: { quote, prefix: "", suffix: "" } })],
       });
 
-      s.expect(HtmlLocator.role("article", { name: /^Comment on “A very long passage.*…”$/ }))
+      s.pipe(openComments)
+        .expect(HtmlLocator.role("article", { name: /^Comment on “A very long passage.*…”$/ }))
         .toExist()
         .expect(HtmlLocator.role("button", { name: quote }))
         .toHaveAttribute("title", quote);
@@ -349,6 +556,7 @@ describe("the comments beside a Page", () => {
       const s = yield* openOn("Find a GPU.", { threads: [thread()] });
 
       s.mounted(AttachMarkdownEditor, EditorReport.PlacedHighlights({ missing: [threadId] }))
+        .pipe(openComments)
         .expect(Locator.text("The text this comment was on is gone."))
         .toExist();
     }),
@@ -358,7 +566,8 @@ describe("the comments beside a Page", () => {
     Effect.gen(function* () {
       const s = yield* openOn("Find a GPU.", { threads: [thread()] });
 
-      s.click(HtmlLocator.role("button", { name: "Resolve" }))
+      s.pipe(openComments)
+        .click(HtmlLocator.role("button", { name: "Resolve" }))
         .expect(HtmlLocator.role("button", { name: "Resolving…" }))
         .toHaveAttribute("aria-disabled", "true")
         .resolve(ResolveThread, resolvedThread)
@@ -390,12 +599,64 @@ describe("the comments beside a Page", () => {
 
       const s = yield* openOn("Find a GPU.", { threads });
 
-      s.expect(threadNamed("Quote 0"))
+      s.pipe(openComments)
+        .expect(threadNamed("Quote 0"))
         .toExist()
         .expect(threadNamed("Quote 29"))
         .toExist()
         .expect(HtmlLocator.role("textbox", { name: "Reply" }))
         .toHaveCount(30);
+    }),
+  );
+});
+
+describe("the comments panel", () => {
+  it.effect("hovering a quote shows its thread; clicking pins it, with a close button", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", { threads: [thread()] });
+
+      s.mounted(AttachMarkdownEditor, EditorReport.HoveredHighlight({ id: threadId }))
+        .expect(commentsPanel)
+        .toBeAbsent()
+        .subscription(`hoverDelay:"${threadId}"`, PageEditorMessage.ElapsedHoverDelay())
+        .expectMount(
+          AttachMarkdownEditor({
+            ...editorArgs("Find a GPU."),
+            highlights: [{ id: threadId, anchor, emphasis: "Selected" }],
+          }),
+        )
+        .expect(threadNamed(anchor.quote))
+        .toExist()
+        .expect(HtmlLocator.role("button", { name: "Close comments" }))
+        .toBeAbsent()
+        .mounted(AttachMarkdownEditor, EditorReport.SelectedHighlight({ id: threadId }))
+        .resolve(HtmlCommand.Focus, { found: true })
+        .expect(HtmlLocator.role("button", { name: "All comments" }))
+        .toExist()
+        .click(HtmlLocator.role("button", { name: "Close comments" }))
+        .expectMount(editorMount("Find a GPU.", [thread()]))
+        .expect(commentsPanel)
+        .toBeAbsent();
+    }),
+  );
+
+  it.effect("the Comments button counts open threads and says when the list is open", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn("Find a GPU.", {
+        threads: [
+          thread(),
+          thread({ id: ThreadId.make("thread-2") }),
+          thread({ id: ThreadId.make("thread-3"), status: resolvedThread.status }),
+        ],
+      });
+
+      s.expect(HtmlLocator.role("button", { name: "2 comments" }))
+        .toHaveAttribute("aria-expanded", "false")
+        .click(HtmlLocator.role("button", { name: "2 comments" }))
+        .expect(HtmlLocator.role("button", { name: "2 comments" }))
+        .toHaveAttribute("aria-expanded", "true")
+        .expect(HtmlLocator.role("button", { name: "Resolved (1)" }))
+        .toExist();
     }),
   );
 });

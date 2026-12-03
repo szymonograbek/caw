@@ -5,6 +5,7 @@ import { Option } from "effect";
 import { isPrefixedLocale, localeBase, localeOfPath, LocaleSchema } from "./i18n/localePrefix.ts";
 import { sourceLocale } from "./i18n/locales.ts";
 import { AppRoute } from "./routes.ts";
+import { draftKey } from "./testing/fixtures.ts";
 
 const routeOf = (path: string) =>
   Option.getOrElse(AppRoute.parse(path), () => assert.fail(`no route for ${path}`));
@@ -34,6 +35,22 @@ describe("routes", () => {
     );
     assert.strictEqual(AppRoute.Pages.href(), "/pages");
     assert.strictEqual(routeOf("/pages")._tag, "Pages");
+  });
+
+  it("a new Page's draft has its own address, before any Page's, with the Page it goes under", () => {
+    const parent = PageId.make("homelab");
+
+    assert.strictEqual(AppRoute.NewPage.href({ search: {} }), "/pages/new");
+    assert.strictEqual(AppRoute.NewPage.href({ search: { parent } }), "/pages/new?parent=homelab");
+    assert.deepStrictEqual(routeOf("/pages/new"), AppRoute.NewPage({ search: {} }));
+    assert.deepStrictEqual(
+      routeOf("/pages/new?parent=homelab"),
+      AppRoute.NewPage({ search: { parent } }),
+    );
+    assert.deepStrictEqual(
+      routeOf(`/pages/new?parent=homelab&draft=${draftKey}`),
+      AppRoute.NewPage({ search: { parent, draft: draftKey } }),
+    );
   });
 
   it("a path no page matches is NotFound", () => {

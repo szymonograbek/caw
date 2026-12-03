@@ -1,6 +1,6 @@
 import { ThreadId, ThreadStatus, ThreadWork } from "@caw/plugin-web/page-comment";
 import { assert, describe, it } from "@effect/vitest";
-import { DateTime, Effect, Option } from "effect";
+import { DateTime, Effect } from "effect";
 import { Component } from "effect/ui";
 import { HtmlCommand } from "effect/ui/html";
 import { Story } from "effect/ui/testing";
@@ -16,7 +16,9 @@ import {
   thread,
   threadId,
 } from "../../../testing/fixtures.ts";
-import { NewComment, Send, StatusChange } from "../domain/commentDrafts.ts";
+import { Send, StatusChange } from "../domain/commentDrafts.ts";
+import { CommentPanel, PinnedView } from "../domain/commentPanel.ts";
+import { EditorPage, OpenedPage } from "../domain/editorPage.ts";
 import { DraftSave, PageDraft } from "../domain/pageDraft.ts";
 import { PageEditorNoDeps } from "./PageEditor.ts";
 import {
@@ -28,7 +30,7 @@ import {
   SendReply,
   StartThread,
 } from "./pageEditorCommands.ts";
-import { PageEditorEvents, PageEditorMessage } from "./pageEditorMessage.ts";
+import { PageEditorMessage } from "./pageEditorMessage.ts";
 
 const caw = agent("agent-caw", "Caw");
 
@@ -40,7 +42,15 @@ const question = "Is this one quiet enough for the living room?";
 
 const unavailable = new ApiError({ problem: "Unavailable", cause: undefined });
 
-const editor = () => Story.make(PageEditorNoDeps, { locale: "en", pageId, mainAgentName: "Caw" });
+const editor = () =>
+  Story.make(PageEditorNoDeps, {
+    locale: "en",
+    initialPage: OpenedPage.Existing({ pageId }),
+    mainAgentName: "Caw",
+  });
+
+/** The editor's Page: the one it opened, with `draft` as the person's edits. */
+const savedWith = (draft: PageDraft) => EditorPage.Saved({ pageId, draft });
 
 const openOn = (content: string, threads = [thread()]) =>
   editor().pipe(
@@ -49,14 +59,21 @@ const openOn = (content: string, threads = [thread()]) =>
         .loaded("page", page(content))
         .loaded("threads", threads)
         .loaded("pages", [])
-        .loaded("agents", [caw, shopping])
-        .loaded("mainAgent", caw),
+        .loaded("agents", [caw, shopping]),
     ),
   );
 
 const resolvedThread = thread({
   status: ThreadStatus.cases.Resolved.make({ at: DateTime.makeUnsafe("2026-12-03T10:00:00Z") }),
 });
+
+const newComment = (at: typeof anchor, text: string, send: Send) =>
+  CommentPanel.Pinned({ view: PinnedView.NewComment({ anchor: at, text, send }) });
+
+const pinnedThread = (id: ThreadId) =>
+  CommentPanel.Pinned({ view: PinnedView.Thread({ threadId: id }) });
+
+const allThreads = CommentPanel.Pinned({ view: PinnedView.AllThreads({ resolved: "Collapsed" }) });
 
 const resolveFocus = <S extends Story.Steps<typeof PageEditorNoDeps>>(s: S): S =>
   s
@@ -89,7 +106,6 @@ describe("opening a Page", () => {
         .loaded("threads", [])
         .loaded("pages", [])
         .loaded("agents", [])
-        .loaded("mainAgent", caw)
         .send(PageEditorMessage.ClickedRetryLoad())
         .expectExact(ReloadPage)
         .check(sentWith({ pageId }))
@@ -111,15 +127,15 @@ describe("autosave", () => {
         s.send(PageEditorMessage.ChangedMarkdown({ markdown: request })).expectNone();
         assert.deepStrictEqual(s.subscriptions, [`autosave:"${request}"`]);
         assert.deepStrictEqual(
-          s.model.draft,
-          PageDraft.Edited({ base: "", text: request, save: DraftSave.Waiting() }),
+          s.model.page,
+          savedWith(PageDraft.Edited({ base: "", text: request, save: DraftSave.Waiting() })),
         );
 
         s.pipe(paused)
           .expectExact(SavePage)
           .check(sentWith({ pageId, base: "", text: request }))
           .resolve(SavePage, page(request));
-        assert.deepStrictEqual(s.model.draft, PageDraft.Synced());
+        assert.deepStrictEqual(s.model.page, savedWith(PageDraft.Synced()));
         assert.deepStrictEqual(s.subscriptions, []);
       }),
   );
@@ -132,7 +148,7 @@ describe("autosave", () => {
       s.send(PageEditorMessage.ChangedMarkdown({ markdown: request }))
         .pipe(paused)
         .resolve(SavePage, page(merged));
-      assert.deepStrictEqual(s.model.draft, PageDraft.Synced());
+      assert.deepStrictEqual(s.model.page, savedWith(PageDraft.Synced()));
     }),
   );
 
@@ -149,8 +165,8 @@ describe("autosave", () => {
           .send(PageEditorMessage.ChangedMarkdown({ markdown: later }))
           .resolve(SavePage, page(`${request}\n\n${agentText}`));
         assert.deepStrictEqual(
-          s.model.draft,
-          PageDraft.Edited({ base: request, text: later, save: DraftSave.Waiting() }),
+          s.model.page,
+          savedWith(PageDraft.Edited({ base: request, text: later, save: DraftSave.Waiting() })),
         );
 
         s.pipe(paused)
@@ -168,12 +184,14 @@ describe("autosave", () => {
         .pipe(paused)
         .fail(SavePage, unavailable);
       assert.deepStrictEqual(
-        s.model.draft,
-        PageDraft.Edited({
-          base: "",
-          text: request,
-          save: DraftSave.Failed({ problem: "Unavailable" }),
-        }),
+        s.model.page,
+        savedWith(
+          PageDraft.Edited({
+            base: "",
+            text: request,
+            save: DraftSave.Failed({ problem: "Unavailable" }),
+          }),
+        ),
       );
       assert.deepStrictEqual(s.subscriptions, []);
 
@@ -189,7 +207,7 @@ describe("autosave", () => {
       const s = yield* openOn(request);
 
       s.send(PageEditorMessage.ChangedMarkdown({ markdown: request })).expectNone();
-      assert.deepStrictEqual(s.model.draft, PageDraft.Synced());
+      assert.deepStrictEqual(s.model.page, savedWith(PageDraft.Synced()));
       assert.deepStrictEqual(s.subscriptions, []);
     }),
   );
@@ -203,24 +221,21 @@ describe("comments on the Page", () => {
       s.send(PageEditorMessage.RequestedComment({ anchor }))
         .expectExact(HtmlCommand.ScrollIntoView, HtmlCommand.Focus)
         .pipe(resolveFocus);
-      assert.deepStrictEqual(
-        s.model.newComment,
-        NewComment.Open({ anchor, text: "", send: Send.Writing() }),
-      );
+      assert.deepStrictEqual(s.model.panel, newComment(anchor, "", Send.Writing()));
     }),
   );
 
   it.effect(
-    "clicking a quote in the text picks its thread, and quotes that are gone are noted",
+    "clicking a quote in the text pins its thread open, and quotes that are gone are noted",
     () =>
       Effect.gen(function* () {
         const s = yield* openOn(request);
 
         s.send(PageEditorMessage.ClickedHighlight({ threadId }))
-          .expectExact(HtmlCommand.ScrollIntoView, HtmlCommand.Focus)
-          .pipe(resolveFocus)
+          .expectExact(HtmlCommand.Focus)
+          .resolve(HtmlCommand.Focus, { found: true })
           .send(PageEditorMessage.PlacedHighlights({ detached: [threadId] }));
-        assert.deepStrictEqual(s.model.maybeSelected, Option.some(threadId));
+        assert.deepStrictEqual(s.model.panel, pinnedThread(threadId));
         assert.deepStrictEqual(s.model.detached, [threadId]);
       }),
   );
@@ -233,7 +248,6 @@ describe("comments on the Page", () => {
         .loadFailed("threads", unavailable)
         .loaded("pages", [])
         .loaded("agents", [])
-        .loaded("mainAgent", caw)
         .send(PageEditorMessage.ClickedRetryLoadThreads())
         .expectExact(ReloadCommentThreads)
         .check(sentWith({ pageId }))
@@ -256,8 +270,7 @@ describe("starting a thread", () => {
         .check(sentWith({ pageId, anchor, text: question }))
         .resolve(StartThread, thread())
         .loaded("threads", [thread()]);
-      assert.deepStrictEqual(s.model.newComment, NewComment.Closed());
-      assert.deepStrictEqual(s.model.maybeSelected, Option.some(threadId));
+      assert.deepStrictEqual(s.model.panel, pinnedThread(threadId));
     }),
   );
 
@@ -283,8 +296,8 @@ describe("starting a thread", () => {
         .send(PageEditorMessage.SubmittedComment())
         .fail(StartThread, unavailable);
       assert.deepStrictEqual(
-        s.model.newComment,
-        NewComment.Open({ anchor, text: question, send: Send.Failed({ problem: "Unavailable" }) }),
+        s.model.panel,
+        newComment(anchor, question, Send.Failed({ problem: "Unavailable" })),
       );
 
       s.send(PageEditorMessage.SubmittedComment())
@@ -305,28 +318,27 @@ describe("starting a thread", () => {
         .send(PageEditorMessage.UpdatedComment({ value: question }))
         .send(PageEditorMessage.RequestedComment({ anchor: other }))
         .pipe(resolveFocus);
-      assert.deepStrictEqual(
-        s.model.newComment,
-        NewComment.Open({ anchor: other, text: question, send: Send.Writing() }),
-      );
+      assert.deepStrictEqual(s.model.panel, newComment(other, question, Send.Writing()));
 
       s.send(PageEditorMessage.SubmittedComment()).keepPending(StartThread);
-      const sending = s.model.newComment;
+      const sending = s.model.panel;
 
-      s.send(PageEditorMessage.RequestedComment({ anchor }));
-      assert.deepStrictEqual(s.model.newComment, sending);
+      s.send(PageEditorMessage.RequestedComment({ anchor }))
+        .send(PageEditorMessage.ClickedClosePanel())
+        .send(PageEditorMessage.PressedEscape());
+      assert.deepStrictEqual(s.model.panel, sending);
       s.resolve(StartThread, thread()).loaded("threads", [thread()]);
     }),
   );
 
-  it.effect("Cancel closes the new comment", () =>
+  it.effect("closing the panel drops the new comment", () =>
     Effect.gen(function* () {
       const s = yield* openOn(request, []);
 
       s.send(PageEditorMessage.RequestedComment({ anchor }))
         .pipe(resolveFocus)
-        .send(PageEditorMessage.ClickedCancelComment());
-      assert.deepStrictEqual(s.model.newComment, NewComment.Closed());
+        .send(PageEditorMessage.ClickedClosePanel());
+      assert.deepStrictEqual(s.model.panel, CommentPanel.Closed());
     }),
   );
 });
@@ -364,11 +376,12 @@ describe("a thread", () => {
     }),
   );
 
-  it.effect("Resolve resolves it once, and the resolved thread is no longer the one in view", () =>
+  it.effect("Resolve resolves it once, and the panel goes back to the list", () =>
     Effect.gen(function* () {
       const s = yield* openOn(request);
 
       s.send(PageEditorMessage.ClickedThread({ threadId }))
+        .resolve(HtmlCommand.Focus, { found: true })
         .send(PageEditorMessage.ClickedResolve({ threadId }))
         .expectExact(ResolveThread)
         .check(sentWith({ pageId, threadId }))
@@ -379,7 +392,7 @@ describe("a thread", () => {
         .resolve(ResolveThread, resolvedThread)
         .loaded("threads", [resolvedThread]);
       assert.deepStrictEqual(s.model.statusChanges, []);
-      assert.deepStrictEqual(s.model.maybeSelected, Option.none());
+      assert.deepStrictEqual(s.model.panel, allThreads);
     }),
   );
 
@@ -413,27 +426,79 @@ describe("a thread", () => {
     }),
   );
 
-  it.effect("clicking a quote in the Page picks its thread and brings it into view", () =>
+  it.effect("a thread that is not open neither peeks nor pins", () =>
     Effect.gen(function* () {
-      const other = ThreadId.make("thread-2");
-      const s = yield* openOn(request);
+      const s = yield* openOn(request, [resolvedThread]);
 
-      s.send(PageEditorMessage.ClickedHighlight({ threadId: other }))
-        .expectExact(HtmlCommand.ScrollIntoView, HtmlCommand.Focus)
-        .pipe(resolveFocus);
-      assert.deepStrictEqual(s.model.maybeSelected, Option.some(other));
+      s.send(PageEditorMessage.HoveredHighlight({ threadId }))
+        .send(PageEditorMessage.ClickedHighlight({ threadId }))
+        .expectNone();
+      assert.deepStrictEqual(s.model.panel, CommentPanel.Closed());
     }),
   );
 });
 
-describe("around the editor", () => {
-  it.effect("Add subpage asks the parent for a new Page under this one", () =>
+describe("the comments panel", () => {
+  it.effect(
+    "a hovered quote peeks after a moment, and closes a moment after the pointer leaves",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* openOn(request);
+
+        s.send(PageEditorMessage.HoveredHighlight({ threadId })).expectNone();
+        assert.deepStrictEqual(s.subscriptions, [`hoverDelay:"${threadId}"`]);
+
+        s.subscription(`hoverDelay:"${threadId}"`, PageEditorMessage.ElapsedHoverDelay());
+        assert.deepStrictEqual(
+          s.model.panel,
+          CommentPanel.Peeking({ threadId, pointer: "OnHighlight" }),
+        );
+        assert.deepStrictEqual(s.subscriptions, []);
+
+        s.send(PageEditorMessage.LeftHighlight({ threadId }));
+        assert.deepStrictEqual(s.subscriptions, [`peekGrace:"${threadId}"`]);
+
+        s.subscription(`peekGrace:"${threadId}"`, PageEditorMessage.ElapsedPeekGrace());
+        assert.deepStrictEqual(s.model.panel, CommentPanel.Closed());
+      }),
+  );
+
+  it.effect("the pointer moving into a peek keeps it, and pressing in it pins it", () =>
     Effect.gen(function* () {
       const s = yield* openOn(request);
 
-      s.send(PageEditorMessage.ClickedAddSubpage()).emitted(
-        PageEditorEvents.RequestedSubpage({ parentId: pageId }),
+      s.send(PageEditorMessage.HoveredHighlight({ threadId }))
+        .subscription(`hoverDelay:"${threadId}"`, PageEditorMessage.ElapsedHoverDelay())
+        .send(PageEditorMessage.LeftHighlight({ threadId }))
+        .send(PageEditorMessage.EnteredPanel());
+      assert.deepStrictEqual(s.subscriptions, []);
+
+      s.send(PageEditorMessage.EngagedPanel());
+      assert.deepStrictEqual(s.model.panel, pinnedThread(threadId));
+      assert.lengthOf(s.subscriptions, 1);
+
+      s.send(PageEditorMessage.LeftPanel()).send(PageEditorMessage.LeftHighlight({ threadId }));
+      assert.deepStrictEqual(s.model.panel, pinnedThread(threadId));
+
+      s.send(PageEditorMessage.PressedEscape());
+      assert.deepStrictEqual(s.model.panel, CommentPanel.Closed());
+    }),
+  );
+
+  it.effect("the Comments button opens every thread, and pressing it again closes them", () =>
+    Effect.gen(function* () {
+      const s = yield* openOn(request, [thread(), resolvedThread]);
+
+      s.send(PageEditorMessage.ClickedComments()).send(
+        PageEditorMessage.ToggledResolved({ isOpen: true }),
       );
+      assert.deepStrictEqual(
+        s.model.panel,
+        CommentPanel.Pinned({ view: PinnedView.AllThreads({ resolved: "Expanded" }) }),
+      );
+
+      s.send(PageEditorMessage.ClickedComments());
+      assert.deepStrictEqual(s.model.panel, CommentPanel.Closed());
     }),
   );
 });

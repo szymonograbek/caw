@@ -10,7 +10,7 @@ import {
   saveFailed,
   shownText,
   typed,
-  unsavedEdit,
+  editOnLeave,
   waitingText,
 } from "./pageDraft.ts";
 
@@ -106,9 +106,25 @@ describe("the Page draft", () => {
   });
 
   it("leaving keeps any text Caw does not have yet, and nothing once it is saved", () => {
-    const sending = pausedTyping(typed(PageDraft.Synced(), "", request)).draft;
+    const waiting = typed(PageDraft.Synced(), "", request);
+    const sending = pausedTyping(waiting).draft;
 
-    assert.deepStrictEqual(unsavedEdit(sending), Option.some({ base: "", text: request }));
-    assert.deepStrictEqual(unsavedEdit(saved(sending)), Option.none());
+    assert.deepStrictEqual(editOnLeave(waiting), Option.some({ base: "", text: request }));
+    assert.deepStrictEqual(editOnLeave(sending), Option.some({ base: "", text: request }));
+    assert.deepStrictEqual(
+      editOnLeave(saveFailed(sending, "Unavailable")),
+      Option.some({ base: "", text: request }),
+    );
+    assert.deepStrictEqual(editOnLeave(saved(sending)), Option.none());
+  });
+
+  it("leaving during a save sends only what was typed since, against what that save sent", () => {
+    const sending = pausedTyping(typed(PageDraft.Synced(), "", request)).draft;
+    const later = `${request} Silent fans.`;
+
+    assert.deepStrictEqual(
+      editOnLeave(typed(sending, "", later)),
+      Option.some({ base: request, text: later }),
+    );
   });
 });

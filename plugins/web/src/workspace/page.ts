@@ -2,12 +2,22 @@ import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 import { Schema } from "effect";
 
 /**
- * A Page's slug: lowercase words joined by `-`, unique across every Page.
- * It is the file name (`<slug>.md`) and the page's address in the API and the UI.
+ * The one slug no Page has: `/pages/new` is the web app's address for a Page the person has
+ * not named yet, so a Page called `new` could never be opened there.
  */
-export const PageId = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).pipe(
-  Schema.brand("PageId"),
-);
+export const reservedPageId = "new";
+
+/**
+ * A Page's slug: lowercase words joined by `-`, unique across every Page, and never
+ * `reservedPageId`. It is the file name (`<slug>.md`) and the page's address in the API
+ * and the UI, so a file named `new.md` is not a Page.
+ */
+export const PageId = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  Schema.makeFilter((id: string) => id !== reservedPageId, {
+    expected: `a slug other than "${reservedPageId}"`,
+  }),
+).pipe(Schema.brand("PageId"));
 
 export type PageId = typeof PageId.Type;
 
@@ -49,13 +59,12 @@ export class Page extends Schema.Class<Page, { readonly brand: unique symbol }>(
   present: Schema.Array(PresentAgent),
 }) {}
 
-/** What `POST /pages` takes: the title, and the Page it goes under. */
-export const NewPage = Schema.Struct({
-  title: Schema.NonEmptyString,
-  parentId: Schema.OptionFromNullOr(PageId),
-});
-
-export type NewPage = typeof NewPage.Type;
+/**
+ * The Markdown a new Page starts with: its title as a heading. The web client
+ * writes a new Page's draft the same way, so a draft with only its title is
+ * created as it is, with nothing more to save.
+ */
+export const newPageContent = (title: string): string => `# ${title}\n\n`;
 
 /**
  * What `PUT /pages/:id` takes: the person's text, and `base`, the content that
@@ -65,6 +74,35 @@ export type NewPage = typeof NewPage.Type;
 export const PageEdit = Schema.Struct({ base: Schema.String, text: Schema.String });
 
 export type PageEdit = typeof PageEdit.Type;
+
+/**
+ * Names a new Page's draft in the web app, from the moment the person starts it. The client
+ * makes it up and sends it with every request that creates the draft, so the server creates
+ * one Page however many of those arrive.
+ */
+export const DraftKey = Schema.String.check(Schema.isPattern(/^[a-z0-9]{8,64}$/)).pipe(
+  Schema.brand("DraftKey"),
+);
+
+export type DraftKey = typeof DraftKey.Type;
+
+/**
+ * What `POST /pages` takes: the title, the Page it goes under, and optionally its first
+ * content and the draft it comes from.
+ *
+ * `content.text` is the Page's Markdown; its first `# ` heading is the title, and `title`
+ * becomes the heading when it has none. A request whose `draft` already became a Page creates
+ * nothing: it saves `content` on that Page as an edit from `content.base`, the text an earlier
+ * request for the draft carried, and answers it. Every other request ignores `base`.
+ */
+export const NewPage = Schema.Struct({
+  title: Schema.NonEmptyString,
+  parentId: Schema.OptionFromNullOr(PageId),
+  content: Schema.OptionFromOptionalKey(PageEdit),
+  draft: Schema.OptionFromOptionalKey(DraftKey),
+});
+
+export type NewPage = typeof NewPage.Type;
 
 /** What `GET /workspace/stream` pushes, one Server-Sent Event each, named by `_tag`. */
 export const WorkspaceEvent = Schema.TaggedUnion({

@@ -32,6 +32,15 @@ describe("New agent", () => {
     }),
   );
 
+  it.effect("turns every line break in the description into a space", () =>
+    Effect.gen(function* () {
+      const s = yield* newAgentDialog();
+
+      s.send(NewAgentDialogMessage.UpdatedDescription({ value: "Plans\r\nmy\rweek\n" }));
+      assert.strictEqual(s.model.description, "Plans my week ");
+    }),
+  );
+
   it.effect("sends the trimmed description and purpose, and holds back one Caw would refuse", () =>
     Effect.gen(function* () {
       const s = yield* newAgentDialog();
@@ -40,10 +49,7 @@ describe("New agent", () => {
         .send(NewAgentDialogMessage.UpdatedDescription({ value: "x".repeat(201) }))
         .send(NewAgentDialogMessage.SubmittedForm())
         .expectNone()
-        .send(NewAgentDialogMessage.UpdatedDescription({ value: "two\nlines" }))
-        .send(NewAgentDialogMessage.SubmittedForm())
-        .expectNone()
-        .send(NewAgentDialogMessage.UpdatedDescription({ value: "  Plans my week " }))
+        .send(NewAgentDialogMessage.UpdatedDescription({ value: "  Plans my\nweek " }))
         .send(NewAgentDialogMessage.UpdatedPurpose({ value: " Keeps my notes in order " }))
         .send(NewAgentDialogMessage.SubmittedForm())
         .expectExact(

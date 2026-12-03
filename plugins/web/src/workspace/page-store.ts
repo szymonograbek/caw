@@ -13,7 +13,7 @@ import {
   Stream,
 } from "effect";
 import type { NewPage, PageEdit } from "./page.ts";
-import { PageId, WorkspaceEvent } from "./page.ts";
+import { newPageContent, PageId, WorkspaceEvent } from "./page.ts";
 import { rebase } from "./page-rebase.ts";
 import type { PageFile } from "./page-tree.ts";
 import { freshId, inTreeOrder, pageFilesIn, pathFor, titleOf } from "./page-tree.ts";
@@ -57,7 +57,9 @@ export class PageStore extends Context.Service<
     readonly list: Effect.Effect<ReadonlyArray<StoredPage>>;
     readonly read: (id: PageId) => Effect.Effect<StoredPage, PageNotFound>;
     /** Adds a Page whose file starts with its title as a heading; its id is the title's slug. */
-    readonly create: (page: NewPage) => Effect.Effect<StoredPage, PageNotFound>;
+    readonly create: (
+      page: Pick<NewPage, "title" | "parentId">,
+    ) => Effect.Effect<StoredPage, PageNotFound>;
     /**
      * Applies the person's edit on top of the newest file (see `rebase`) and
      * writes the result in one rename.
@@ -141,7 +143,9 @@ export class PageStore extends Context.Service<
           yield* fs.rename(staged, target);
         }).pipe(Effect.orDie);
 
-      const create = Effect.fn("PageStore.create")(function* (page: NewPage) {
+      const create = Effect.fn("PageStore.create")(function* (
+        page: Pick<NewPage, "title" | "parentId">,
+      ) {
         const all = yield* files;
 
         const parent = yield* Option.match(page.parentId, {
@@ -150,7 +154,7 @@ export class PageStore extends Context.Service<
         });
 
         const id = freshId(page.title, new Set(all.map((file) => file.id)));
-        const content = `# ${page.title}\n\n`;
+        const content = newPageContent(page.title);
 
         yield* writeAtomically(path.join(directory, pathFor(id, parent)), content);
 

@@ -52,6 +52,12 @@ const pathTo = (
     },
   );
 
+/** The Pages from the top down to `maybeParentId`: where a Page under it sits. */
+export const pathAbove = (
+  entries: ReadonlyArray<PageEntry>,
+  maybeParentId: Option.Option<PageId>,
+): ReadonlyArray<PageEntry> => pathTo(entries, maybeParentId, []);
+
 export const ancestorsOf = (
   entries: ReadonlyArray<PageEntry>,
   pageId: PageId,

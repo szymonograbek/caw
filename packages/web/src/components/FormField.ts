@@ -40,8 +40,11 @@ const styles = stylex.create({
     lineHeight: font.lineBody,
     resize: "vertical",
   },
-  select: {
-    maxWidth: size.full,
+  wrapping: {
+    fieldSizing: "content",
+    lineHeight: font.lineBody,
+    resize: "none",
+    minHeight: size.wrappingFieldMinHeight,
   },
 });
 
@@ -100,35 +103,37 @@ export const TextAreaField = <M>(
       ),
   });
 
-export interface SelectOption {
-  readonly value: string;
-  readonly label: string;
-}
-
-export const SelectField = <M>(
+/**
+ * A one-line value in a textarea, so long text wraps where the person can see
+ * it. The box grows with the text. Enter sends `onEnter`, as it submits a form
+ * from a text input, and never adds a line break; the caller still turns a
+ * pasted line break into a space.
+ */
+export const WrappingTextField = <M>(
   h: Html.H<M>,
-  options: {
-    readonly key: string;
-    readonly label: string;
-    readonly value: string;
-    readonly options: ReadonlyArray<SelectOption>;
-    readonly onChange: (value: string) => M;
-  },
+  options: TextFieldOptions<M> & { readonly onEnter: M },
 ) =>
   Field(h, {
     key: options.key,
+    props: { described: Option.isSome(options.maybeDescription) },
     view: (field) =>
       field.root(h.div.class(className(styles.field))).children(
         field.label(h.label.class(className(styles.label))).children(options.label),
         field
-          .control(h.select)
+          .control(h.textarea)
+          .attrs({ placeholder: options.placeholder, rows: "2" })
           .value(options.value)
-          .on("change", ({ value }) => options.onChange(value))
-          .class(className(styles.control, styles.select))
-          .children(
-            options.options.map((option) =>
-              h.option.attrs({ value: option.value }).children(option.label),
-            ),
-          ),
+          .on("input", ({ value }) => options.onInput(value))
+          .on(
+            "keydown",
+            ({ key, composing }) => (key === "Enter" && !composing ? options.onEnter : undefined),
+            { preventDefault: true },
+          )
+          .class(className(styles.control, styles.wrapping)),
+        Option.match(options.maybeDescription, {
+          onNone: () => null,
+          onSome: (text) =>
+            field.description(h.p.class(className(styles.description))).children(text),
+        }),
       ),
   });

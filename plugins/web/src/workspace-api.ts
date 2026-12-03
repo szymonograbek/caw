@@ -7,13 +7,22 @@ import { DashboardView } from "./dashboard/dashboard-node.ts";
 import { answer, eventStream } from "./http-answers.ts";
 import { MainAgent } from "./main-agent.ts";
 import { AgentSummary, agentSummary } from "./web-agent.ts";
-import { NewPage, Page, PageEdit, PageEntry, PageId, WorkspaceEvent } from "./workspace/page.ts";
+import {
+  DraftKey,
+  NewPage,
+  Page,
+  PageEdit,
+  PageEntry,
+  PageId,
+  WorkspaceEvent,
+} from "./workspace/page.ts";
 import { CommentReplies } from "./workspace/comment-replies.ts";
 import { CommentThread, NewReply, NewThread, ThreadId } from "./workspace/page-comment.ts";
 import type { StoredThread, ThreadNotFound } from "./workspace/page-comments.ts";
 import { PageComments } from "./workspace/page-comments.ts";
 import { PagePresence } from "./workspace/page-presence.ts";
 import { PageReview } from "./workspace/page-review.ts";
+import { PageDrafts } from "./workspace/page-drafts.ts";
 import type { StoredPage } from "./workspace/page-store.ts";
 import { PageStore } from "./workspace/page-store.ts";
 
@@ -21,12 +30,15 @@ const PagePath = Schema.Struct({ id: PageId });
 
 const ThreadPath = Schema.Struct({ threadId: ThreadId });
 
+const DraftPath = Schema.Struct({ draft: DraftKey });
+
 /** The web workspace's routes: the Main Agent, the Dashboard and Pages. */
 export const workspaceRoutes = HttpRouter.addAll(
   Effect.gen(function* () {
     const mainAgent = yield* MainAgent;
     const dashboard = yield* DashboardFile;
     const store = yield* PageStore;
+    const drafts = yield* PageDrafts;
     const review = yield* PageReview;
     const comments = yield* PageComments;
     const replies = yield* CommentReplies;
@@ -120,9 +132,22 @@ export const workspaceRoutes = HttpRouter.addAll(
           Effect.gen(function* () {
             const body = yield* HttpServerRequest.schemaBodyJson(NewPage);
 
-            const page = yield* store.create(body);
+            const page = yield* drafts.create(body);
 
             return yield* pageAnswer(page, 201);
+          }),
+        ),
+      ),
+      HttpRouter.route(
+        "GET",
+        "/drafts/:draft",
+        answer(
+          Effect.gen(function* () {
+            const { draft } = yield* HttpRouter.schemaPathParams(DraftPath);
+
+            const page = yield* drafts.find(draft);
+
+            return yield* pageAnswer(page);
           }),
         ),
       ),

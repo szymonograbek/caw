@@ -6,7 +6,7 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing";
 import { Locator } from "effect/ui/testing";
 import { ApiError } from "#domain/apiProblem";
 import { entry, shopping } from "../../testing/fixtures.ts";
-import { PagesPageEvents, PagesPageNoDeps, ReloadPages } from "./PagesPage.ts";
+import { PagesPageNoDeps, ReloadPages } from "./PagesPage.ts";
 
 const pagesIndex = () => HtmlScene.make(PagesPageNoDeps, { locale: "en", mainAgentName: "Caw" });
 
@@ -61,20 +61,20 @@ describe("Pages index", () => {
       s.loaded("pages", [])
         .expect(HtmlLocator.role("heading", { name: "Write down what you need" }))
         .toExist()
-        .click(HtmlLocator.role("button", { name: "Create your first page" }))
-        .emitted(PagesPageEvents.RequestedNewPage());
+        .expect(HtmlLocator.role("link", { name: "Create your first page" }))
+        .toHaveAttribute("href", "/pages/new");
     }),
   );
 
-  it.effect("New page asks the parent for the dialog", () =>
+  it.effect("New page opens a top-level draft, even while the list loads", () =>
     Effect.gen(function* () {
       const s = yield* pagesIndex();
 
       s.keepPending("pages")
         .expect(HtmlLocator.role("status", { name: "Loading pages" }))
         .toExist()
-        .click(HtmlLocator.role("button", { name: "New page" }))
-        .emitted(PagesPageEvents.RequestedNewPage());
+        .expect(HtmlLocator.role("link", { name: "New page" }))
+        .toHaveAttribute("href", "/pages/new");
     }),
   );
 

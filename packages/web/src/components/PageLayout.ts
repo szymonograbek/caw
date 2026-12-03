@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import type { View } from "effect/ui";
 import type { Html } from "effect/ui/html";
 import { className } from "./className.ts";
-import { breakpoint, color, font, size, space } from "./tokens.stylex.ts";
+import { color, font, layer, mainArea, size, space } from "./tokens.stylex.ts";
 
 const styles = stylex.create({
   page: {
@@ -27,98 +27,147 @@ const styles = stylex.create({
     width: size.full,
   },
   withRail: {
-    marginInline: "auto",
     paddingBlock: `${space.sm} ${space.xxxl}`,
     paddingInline: space.lg,
     boxSizing: "border-box",
-    columnGap: space.xxl,
-    display: { default: "grid", [breakpoint.stacked]: "flex" },
-    flexDirection: "column",
-    gridTemplateColumns: `minmax(0, ${size.readingColumn}) ${size.commentRail}`,
-    justifyContent: "center",
-    rowGap: space.xl,
-    maxWidth: { default: null, [breakpoint.stacked]: size.readingColumn },
+    columnGap: space.xl,
+    display: { default: "grid", [mainArea.stacked]: "block" },
+    gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${size.readingColumn}) minmax(${size.commentRail}, 1fr)`,
     width: size.full,
   },
   railColumn: {
+    gridColumn: "2",
     paddingBlock: space.none,
     paddingInline: space.none,
   },
   rail: {
+    gridColumn: "3",
     alignSelf: "start",
-    position: { default: "sticky", [breakpoint.stacked]: "static" },
+    position: "sticky",
+    maxHeight: `calc(${size.viewportHeight} - ${space.huge} - ${space.lg})`,
+    minWidth: space.none,
+    overflowY: "auto",
+    top: space.sm,
+    width: size.commentRail,
+  },
+  railHiddenWhenStacked: {
+    display: { default: null, [mainArea.stacked]: "none" },
+  },
+  railSheetWhenStacked: {
+    insetInline: { default: null, [mainArea.stacked]: space.sm },
+    // `absolute` against `<main>`, not `fixed`, so the sheet floats over the main area and never
+    // over the chat sheet beside it. The scroller does not clip it: its containing block is `<main>`.
+    position: { default: "sticky", [mainArea.stacked]: "absolute" },
+    zIndex: { default: null, [mainArea.stacked]: layer.sheet },
+    bottom: { default: null, [mainArea.stacked]: space.sm },
     maxHeight: {
       default: `calc(${size.viewportHeight} - ${space.huge} - ${space.lg})`,
-      [breakpoint.stacked]: "none",
+      [mainArea.stacked]: size.bottomSheet,
     },
-    minWidth: space.none,
-    overflowY: { default: "auto", [breakpoint.stacked]: "visible" },
-    top: space.sm,
+    top: { default: space.sm, [mainArea.stacked]: "auto" },
+    width: { default: size.commentRail, [mainArea.stacked]: "auto" },
   },
   open: {
     paddingBlock: `${space.xxxl} ${space.huge}`,
   },
+  titleRow: {
+    gap: space.md,
+    // Top-aligned, so a notice that appears under an action grows the row without moving the title.
+    alignItems: "flex-start",
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
   title: {
     margin: space.none,
     color: color.text,
-    fontSize: { default: font.sizeDisplay, [breakpoint.narrow]: font.sizeXxl },
+    fontSize: { default: font.sizeDisplay, [mainArea.narrow]: font.sizeXxl },
     fontWeight: font.weightBold,
     letterSpacing: font.trackingDisplay,
     lineHeight: font.lineDisplay,
     overflowWrap: "anywhere",
     textWrap: "balance",
+    minWidth: space.none,
+  },
+  bar: {
+    gap: space.md,
+    alignItems: "center",
+    display: "flex",
+    justifyContent: "space-between",
+    minHeight: size.control,
+  },
+  barStart: {
+    flexGrow: 1,
+    minWidth: space.none,
+  },
+  barEnd: {
+    gap: space.sm,
+    alignItems: "center",
+    display: "flex",
+    justifyContent: "flex-end",
+    // It may shrink, so a long status inside it truncates instead of pushing the tools off the row.
+    minWidth: space.none,
   },
 });
 
-export const ScrollingPage = <M, H extends View.Input<M, unknown>, C extends View.Children<M>>(
-  h: Html.H<M>,
-  options: { readonly header: H; readonly content: C },
-) =>
-  h.div
-    .class(className(styles.page))
-    .children(
-      options.header,
-      h.div
-        .class(className(styles.scroller))
-        .children(h.div.class(className(styles.column)).children(options.content)),
-    );
+/**
+ * How the rail shows when the main area is too narrow for it beside the text, as with the chat
+ * sheet open: `Hidden` leaves it out, and `Sheet` floats it over the bottom of the main area.
+ */
+export type RailWhenStacked = "Hidden" | "Sheet";
 
+/**
+ * A reading column with a side rail for notes about it, such as comments. Wherever the main area
+ * fits both, the rail's column is always reserved, so the text never moves when the rail fills
+ * or empties. Narrower, the column stays centered and the rail takes its `railWhenStacked` form.
+ */
 export const ScrollingPageWithRail = <
   M,
-  H extends View.Input<M, unknown>,
   C extends View.Children<M>,
   Rail extends View.Input<M, unknown>,
 >(
   h: Html.H<M>,
   options: {
-    readonly header: H;
     readonly content: C;
     readonly rail: Rail;
     readonly railLabel: string;
+    readonly railWhenStacked: RailWhenStacked;
   },
 ) =>
-  h.div
-    .class(className(styles.page))
-    .children(
-      options.header,
-      h.div
-        .class(className(styles.scroller))
-        .children(
-          h.div
-            .class(className(styles.withRail))
-            .children(
-              h.div.class(className(styles.column, styles.railColumn)).children(options.content),
-              h.aside
-                .attr("aria-label", options.railLabel)
-                .class(className(styles.rail))
-                .children(options.rail),
+  h.div.class(className(styles.page)).children(
+    h.div.class(className(styles.scroller)).children(
+      h.div.class(className(styles.withRail)).children(
+        h.div.class(className(styles.column, styles.railColumn)).children(options.content),
+        h.aside
+          .attr("aria-label", options.railLabel)
+          .class(
+            className(
+              styles.rail,
+              options.railWhenStacked === "Sheet"
+                ? styles.railSheetWhenStacked
+                : styles.railHiddenWhenStacked,
             ),
-        ),
+          )
+          .children(options.rail),
+      ),
+    ),
+  );
+
+/** The row above a column's text: where the page sits on the left, its tools on the right. */
+export const ColumnBar = <M, S extends View.Input<M, unknown>, E extends View.Children<M>>(
+  h: Html.H<M>,
+  options: { readonly start: S; readonly end: E },
+) =>
+  h.div
+    .class(className(styles.bar))
+    .children(
+      h.div.class(className(styles.barStart)).children(options.start),
+      h.div.class(className(styles.barEnd)).children(options.end),
     );
 
-export const OpenPage = <M, C extends View.Children<M>>(
+export const OpenPage = <M, A extends View.Children<M>, C extends View.Children<M>>(
   h: Html.H<M>,
-  options: { readonly title: string; readonly content: C },
+  options: { readonly title: string; readonly actions: A; readonly content: C },
 ) =>
   h.div
     .class(className(styles.page))
@@ -128,6 +177,14 @@ export const OpenPage = <M, C extends View.Children<M>>(
         .children(
           h.div
             .class(className(styles.column, styles.open))
-            .children(h.h1.class(className(styles.title)).children(options.title), options.content),
+            .children(
+              h.div
+                .class(className(styles.titleRow))
+                .children(
+                  h.h1.class(className(styles.title)).children(options.title),
+                  options.actions,
+                ),
+              options.content,
+            ),
         ),
     );

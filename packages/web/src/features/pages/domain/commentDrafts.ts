@@ -1,4 +1,4 @@
-import { CommentAnchor, ThreadId } from "@caw/plugin-web/page-comment";
+import { ThreadId } from "@caw/plugin-web/page-comment";
 import { Array, Option, Schema, String } from "effect";
 import { UiSchema } from "effect/ui";
 import { ApiProblem } from "#domain/apiProblem";
@@ -10,13 +10,6 @@ export const Send = UiSchema.TaggedEnum({
 });
 
 export type Send = typeof Send.Type;
-
-export const NewComment = UiSchema.TaggedEnum({
-  Closed: {},
-  Open: { anchor: CommentAnchor, text: Schema.String, send: Send },
-});
-
-export type NewComment = typeof NewComment.Type;
 
 export const ReplyDraft = Schema.Struct({ threadId: ThreadId, text: Schema.String, send: Send });
 
@@ -30,14 +23,14 @@ export const StatusChange = UiSchema.TaggedEnum({
 
 export type StatusChange = typeof StatusChange.Type;
 
-export const ResolvedList = Schema.Literals(["Collapsed", "Expanded"]);
-
-export type ResolvedList = typeof ResolvedList.Type;
-
 export const isSending = (send: Send): boolean => Send.guards.Sending(send);
 
 export const sendableText = (text: string): Option.Option<string> =>
   Option.liftPredicate(String.trim(text), String.isNonEmpty);
+
+/** Whether `text` can go out now: it has something in it and nothing is on its way. */
+export const canSend = (send: Send, text: string): boolean =>
+  !isSending(send) && Option.isSome(sendableText(text));
 
 export const replyOf = (
   replies: ReadonlyArray<ReplyDraft>,

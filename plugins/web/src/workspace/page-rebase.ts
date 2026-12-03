@@ -108,7 +108,8 @@ const appendAtEnd = (current: string, inserted: string): string => {
  * between `base` and `text`. It goes where its surrounding text in `base` is
  * found once in `current`; when no single place fits, the person's inserted
  * text is appended at the end, so neither the person's words nor the Agent's
- * are lost.
+ * are lost. An edit the Page already holds changes nothing, so sending one
+ * twice is safe.
  */
 export const rebase = ({
   base,
@@ -119,7 +120,9 @@ export const rebase = ({
   readonly text: string;
   readonly current: string;
 }): string => {
-  if (current === base) {
+  // The Page already holds the person's text, as when a save sent while the tab closed repeats
+  // one that already landed: applying the edit again would insert its words a second time.
+  if (current === base || current === text) {
     return text;
   }
 
