@@ -4,6 +4,7 @@ import { Option } from "effect";
 import { Refresh } from "../../shared/refresh.ts";
 import type { Draft, Model } from "./editor/model.ts";
 import { Draft as DraftCases, PageState } from "./editor/model.ts";
+import { init as initComments } from "./comments/update.ts";
 
 /** Test data for the Pages' stories and scenes. */
 export const pageId = PageId.make("homelab-pc-research");
@@ -42,6 +43,7 @@ export const entry = (
 /** The open Page with its text standing as `draft` says. */
 export const openPage = (draft: Draft): Model => ({
   pageId,
+  comments: initComments(pageId).model,
   state: PageState.Open({
     document: {
       title: "Homelab PC research",

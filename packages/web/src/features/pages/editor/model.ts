@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { defineTaggedUnion } from "foldkit/schema";
 import { ApiProblem } from "../../../runtime/api-problem.ts";
 import { Refresh } from "../../../shared/refresh.ts";
+import * as Comments from "../comments/model.ts";
 
 /**
  * The person's text and how it stands against Caw's copy of the Page. `base` is
@@ -43,8 +44,8 @@ export const PageState = defineTaggedUnion({
 
 export type PageState = typeof PageState.Type;
 
-/** One Page, open in the editor. */
-export const Model = Schema.Struct({ pageId: PageId, state: PageState });
+/** One Page, open in the editor, with the comments beside it, which load on their own. */
+export const Model = Schema.Struct({ pageId: PageId, state: PageState, comments: Comments.Model });
 
 export type Model = typeof Model.Type;
 

@@ -63,6 +63,10 @@ const face = <Message>(item: AvatarItem, classes: string, h: HtmlBuilder<Message
     [crow({ ground: item.ground, size: "Small", isCalling: false }, h)],
   );
 
+/** An Agent's avatar, a circle the size of a small crow, named on hover too. */
+export const avatar = <Message>(item: AvatarItem, h: HtmlBuilder<Message>): Html =>
+  face(item, className(styles.avatar), h);
+
 /** How many avatars fit in a stack; past that, the last place sums up the rest as "+N". */
 const places = 4;
 

@@ -21,6 +21,10 @@ import { Message as DashboardMessage } from "./features/dashboard/message.ts";
 import { Board } from "./features/dashboard/model.ts";
 import { CreateAgent } from "./features/new-agent/command.ts";
 import { Message as NewAgentMessage } from "./features/new-agent/message.ts";
+import { LoadThreads } from "./features/pages/comments/command.ts";
+import { thread } from "./features/pages/comments/comment-fixture.ts";
+import { Message as CommentsMessage } from "./features/pages/comments/message.ts";
+import { Threads } from "./features/pages/comments/model.ts";
 import { LoadPage, SavePage } from "./features/pages/editor/command.ts";
 import { Message as EditorMessage } from "./features/pages/editor/message.ts";
 import { Draft, PageState } from "./features/pages/editor/model.ts";
@@ -232,6 +236,38 @@ describe("the workspace's live stream", () => {
       ),
       model((app) =>
         expect(app.maybePage).toEqual(Option.some(syncedPage("Find a GPU.\n\n- RTX"))),
+      ),
+    );
+  });
+
+  test("a change to the open Page's comments reloads them, and one on another Page does not", () => {
+    const editor = syncedPage("Find a GPU.");
+
+    const withThreads = {
+      ...editor,
+      comments: {
+        ...editor.comments,
+        threads: Threads.Loaded({ threads: [], reload: Refresh.Idle() }),
+      },
+    };
+
+    story(
+      update,
+      given(onPage(withThreads)),
+      message(
+        received(WorkspaceEvent.cases.ChangedComments.make({ pageId: PageId.make("other") })),
+      ),
+      Command.expectNone(),
+      message(received(WorkspaceEvent.cases.ChangedComments.make({ pageId }))),
+      Command.expectExact(LoadThreads({ pageId })),
+      Command.resolve(
+        LoadThreads,
+        CommentsMessage.SucceededLoadThreads({ pageId, threads: [thread()] }),
+      ),
+      model((app) =>
+        expect(Option.map(app.maybePage, (open) => open.comments.threads)).toEqual(
+          Option.some(Threads.Loaded({ threads: [thread()], reload: Refresh.Idle() })),
+        ),
       ),
     );
   });

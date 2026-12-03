@@ -23,6 +23,10 @@ export const color = stylex.defineVars({
   dangerSurface: "light-dark(#fdecea, #2a1513)",
   overlay: "light-dark(rgb(0 0 0 / 0.32), rgb(0 0 0 / 0.64))",
   focus: "light-dark(oklch(0.52 0.19 25), oklch(0.76 0.13 25))",
+  /** Text a comment is on, marked in amber like a highlighter; stronger for the thread in view. */
+  highlight: "light-dark(oklch(0.95 0.06 90), oklch(0.32 0.05 85))",
+  highlightSelected: "light-dark(oklch(0.88 0.12 88), oklch(0.42 0.08 85))",
+  highlightEdge: "light-dark(oklch(0.78 0.14 80), oklch(0.62 0.11 80))",
   transparent: "transparent",
 });
 
@@ -77,6 +81,10 @@ export const size = stylex.defineVars({
   avatarOverlap: "-8px",
   liveRing: "1.5px",
   liveRingInset: "-1.5px",
+  /** The comments beside a Page on a wide screen. */
+  commentRail: "320px",
+  /** How many lines of a quote an unpicked comment thread shows. */
+  quoteLines: "3",
   control: "36px",
   composerMaxHeight: "40vh",
   composerMinHeight: "24px",

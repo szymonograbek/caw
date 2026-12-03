@@ -12,8 +12,10 @@ import { table } from "@milkdown/crepe/feature/table";
 import { toolbar } from "@milkdown/crepe/feature/toolbar";
 import { editorViewCtx, editorViewOptionsCtx, parserCtx } from "@milkdown/kit/core";
 import { headingAttr, linkAttr } from "@milkdown/kit/preset/commonmark";
+import { keymap } from "@milkdown/kit/prose/keymap";
 import { Slice } from "@milkdown/kit/prose/model";
 import { Plugin, PluginKey, Selection } from "@milkdown/kit/prose/state";
+import type { EditorView } from "@milkdown/kit/prose/view";
 import { $prose } from "@milkdown/kit/utils";
 import { Option } from "effect";
 import { className } from "../class-name.ts";
@@ -21,8 +23,11 @@ import { color, font, size, space } from "../tokens.stylex.ts";
 import type { EditorMarkdown } from "./editor-markdown.ts";
 import { editorMarkdown } from "./editor-markdown.ts";
 import type { MarkdownSource } from "./markdown-source.ts";
+import type { Highlight } from "./highlights.ts";
+import { highlightPlugin, selectedAnchor, showHighlights } from "./highlights.ts";
 import { mentionMenu } from "./mention-menu.ts";
 import type { MentionAgent } from "./mentions.ts";
+import type { TextAnchor } from "./text-anchor.ts";
 
 const styles = stylex.create({
   document: {
@@ -75,11 +80,16 @@ const headingStyle = (level: number) => {
 /** What the editor shows people who cannot see it, or have not written anything yet. */
 export type EditorLabels = Readonly<{ label: string; placeholder: string }>;
 
+/** A speech bubble, drawn like Crepe's own toolbar icons. */
+const commentIcon = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/></svg>`;
+
 /** A Crepe editor showing one Page. */
 export type PageEditorSession = Readonly<{
   /** Shows `markdown` instead of what the editor holds, keeping the cursor where it was. */
   replace: (markdown: string) => void;
   relabel: (labels: EditorLabels) => void;
+  /** Marks `highlights` in the text instead of the ones marked now. */
+  highlight: (highlights: ReadonlyArray<Highlight>) => void;
   destroy: () => void;
 }>;
 
@@ -104,7 +114,13 @@ export const openPageEditor = (
     markdown: string;
     labels: EditorLabels;
     agents: () => ReadonlyArray<MentionAgent>;
+    /** Names the toolbar's Comment action, which the toolbar reads once. */
+    commentLabel: string;
     onChange: (markdown: string) => void;
+    /** The person asked to comment on the text they selected. */
+    onRequestComment: (anchor: TextAnchor) => void;
+    onSelectHighlight: (id: string) => void;
+    onPlaceHighlights: (missing: ReadonlyArray<string>) => void;
   }>,
 ): Promise<PageEditorSession> => {
   const crepe = new CrepeBuilder({ root: config.root, defaultValue: config.markdown });
@@ -133,12 +149,39 @@ export const openPageEditor = (
       }),
   );
 
+  const requestComment = (view: EditorView) =>
+    Option.match(selectedAnchor(view.state), {
+      onNone: () => false,
+      onSome: (anchor) => {
+        config.onRequestComment(anchor);
+
+        return true;
+      },
+    });
+
+  // Mod-Alt-m is the shortcut Google Docs and Word comment with.
+  const commentKey = $prose(() =>
+    keymap({ "Mod-Alt-m": (_, __, view) => view !== undefined && requestComment(view) }),
+  );
+
   crepe
     .addFeature(cursor)
     .addFeature(listItem)
     .addFeature(linkTooltip)
     .addFeature(blockEdit)
-    .addFeature(toolbar)
+    .addFeature(toolbar, {
+      buildToolbar: (builder) => {
+        builder.addGroup("caw-comment", config.commentLabel).addItem("comment", {
+          icon: commentIcon,
+          label: config.commentLabel,
+          ariaKeyshortcuts: "Control+Alt+M Meta+Alt+M",
+          active: () => false,
+          onRun: (ctx) => {
+            requestComment(ctx.get(editorViewCtx));
+          },
+        });
+      },
+    })
     .addFeature(table)
     .addFeature(codeMirror)
     .addFeature(placeholder, { text: config.labels.placeholder, mode: "doc" });
@@ -155,7 +198,9 @@ export const openPageEditor = (
       ctx.set(linkAttr.key, () => ({ class: className(styles.link) }));
     })
     .use(reportChanges)
-    .use(mentionMenu(config.agents));
+    .use(mentionMenu(config.agents))
+    .use(highlightPlugin({ onSelect: config.onSelectHighlight, onPlace: config.onPlaceHighlights }))
+    .use(commentKey);
 
   return crepe.create().then((editor) =>
     editor.action((ctx) => {
@@ -182,6 +227,7 @@ export const openPageEditor = (
           loaded = { source: next, text: markdown.markdownOf(next, transaction.doc) };
           view.dispatch(transaction);
         },
+        highlight: (highlights: ReadonlyArray<Highlight>) => showHighlights(view, highlights),
         relabel: (labels: EditorLabels) => {
           ctx.update(placeholderConfig.key, (current) => ({
             ...current,

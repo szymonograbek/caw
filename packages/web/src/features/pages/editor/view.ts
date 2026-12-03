@@ -1,8 +1,8 @@
 import type { PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
-import type { AgentId } from "@gloaming/caw-plugin-sdk/ids";
+import { ThreadId } from "@caw/plugin-web/page-comment";
 import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { Array, Option, String } from "effect";
+import { Option, String } from "effect";
 import { Submodel } from "foldkit";
 import type { Html, HtmlBuilder } from "foldkit/html";
 import { i18nFor } from "../../../i18n/i18n.ts";
@@ -10,7 +10,6 @@ import type { Locale } from "../../../i18n/locales.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { pageRouter } from "../../../route.ts";
 import { problemCopy } from "../../../runtime/api-problem.ts";
-import type { AvatarItem } from "../../../ui/avatar.ts";
 import { avatarStack } from "../../../ui/avatar.ts";
 import { boardSection } from "../../../ui/board.ts";
 import { breadcrumb } from "../../../ui/breadcrumb.ts";
@@ -19,7 +18,7 @@ import type { CrowGround } from "../../../ui/crow.ts";
 import { crow } from "../../../ui/crow.ts";
 import { hero } from "../../../ui/hero.ts";
 import { actionNotice } from "../../../ui/notice.ts";
-import { scrollingPage } from "../../../ui/page-layout.ts";
+import { scrollingPage, scrollingPageWithRail } from "../../../ui/page-layout.ts";
 import type { MentionAgent } from "../../../ui/page-editor/mentions.ts";
 import { pageEditor } from "../../../ui/page-editor/page-editor.ts";
 import { pageSkeleton } from "../../../ui/skeleton.ts";
@@ -28,6 +27,11 @@ import { statusText } from "../../../ui/status-text.ts";
 import { toolbar } from "../../../ui/toolbar.ts";
 import { treeList } from "../../../ui/tree-list.ts";
 import { topBar } from "../../../ui/top-bar.ts";
+import type { AgentGround } from "../agent-avatar.ts";
+import { agentAvatarItem } from "../agent-avatar.ts";
+import type { Message as CommentsMessage } from "../comments/message.ts";
+import { highlightsOf } from "../comments/model.ts";
+import * as CommentsView from "../comments/view.ts";
 import { workLabel } from "../work-label.ts";
 import { Message } from "./message.ts";
 import type { Document, Model } from "./model.ts";
@@ -60,11 +64,10 @@ const copy = {
   }),
   presentMoreCount: msg({ message: "+{count}" }),
   subpages: msg`Subpages`,
+  comment: msg`Comment`,
+  comments: msg`Comments on this page`,
   addSubpage: msg`Add subpage`,
 };
-
-/** The ground of an Agent's crow, as the sidebar shows it. */
-type AgentGround = Readonly<{ agentId: AgentId; ground: CrowGround }>;
 
 /** A Page shown around the editor, as the parent lists it. */
 type PageLinkInput = Readonly<{ id: PageId; title: string; work: PageWork }>;
@@ -88,20 +91,6 @@ export type ViewInputs = Readonly<{
 }>;
 
 type Context = ViewInputs & Readonly<{ i18n: I18n }>;
-
-/** An Agent's avatar, named by `label`, on the ground the sidebar shows it with. */
-const agentAvatarItem = (
-  agentId: AgentId,
-  label: string,
-  grounds: ReadonlyArray<AgentGround>,
-): AvatarItem => ({
-  id: agentId,
-  label,
-  ground: Array.findFirst(grounds, (entry) => entry.agentId === agentId).pipe(
-    Option.map((entry) => entry.ground),
-    Option.getOrElse((): CrowGround => "Crimson"),
-  ),
-});
 
 const presenceView = (
   present: ReadonlyArray<PresentAgent>,
@@ -212,17 +201,40 @@ const workView = (document: Document, context: Context, h: HtmlBuilder<Message>)
     ],
   });
 
-const contentView = (document: Document, context: Context, h: HtmlBuilder<Message>): Html =>
+const toComments = (message: CommentsMessage) => Message.GotCommentsMessage({ message });
+
+const contentView = (
+  model: Model,
+  document: Document,
+  context: Context,
+  h: HtmlBuilder<Message>,
+): Html =>
   pageEditor(
     {
       markdown: draftText(document.draft),
       agents: context.agents,
       label: context.i18n._(copy.editorLabel),
       placeholder: translateWith(context.i18n, copy.emptyHint, { name: context.mainAgentName }),
+      highlights: highlightsOf(model.comments),
+      commentLabel: context.i18n._(copy.comment),
       onChange: (value) => Message.UpdatedDraft({ value }),
+      onRequestComment: (anchor) => Message.RequestedComment({ anchor }),
+      // The editor names highlights by the thread ids it was given.
+      onSelectHighlight: (id) => Message.ClickedHighlight({ threadId: ThreadId.make(id) }),
+      onPlaceHighlights: (missing) =>
+        Message.PlacedHighlights({ detached: missing.map((id) => ThreadId.make(id)) }),
     },
     h,
   );
+
+const commentsRail = (model: Model, context: Context, h: HtmlBuilder<Message>) =>
+  h.submodel({
+    slotId: `comments-${model.pageId}`,
+    model: model.comments,
+    view: CommentsView.view,
+    viewInputs: { locale: context.locale, grounds: context.grounds },
+    toParentMessage: toComments,
+  });
 
 const subpagesView = (context: Context, h: HtmlBuilder<Message>) =>
   boardSection(
@@ -267,9 +279,11 @@ const subpagesView = (context: Context, h: HtmlBuilder<Message>) =>
     h,
   );
 
-const openView = (document: Document, context: Context, h: HtmlBuilder<Message>) =>
-  scrollingPage(
+const openView = (model: Model, document: Document, context: Context, h: HtmlBuilder<Message>) =>
+  scrollingPageWithRail(
     {
+      railLabel: context.i18n._(copy.comments),
+      rail: commentsRail(model, context, h),
       header: header(
         document.title,
         document.present,
@@ -281,7 +295,7 @@ const openView = (document: Document, context: Context, h: HtmlBuilder<Message>)
         ...breadcrumbView(context, h),
         ...workView(document, context, h),
         ...saveProblemView(document.draft, context.i18n, h),
-        contentView(document, context, h),
+        contentView(model, document, context, h),
         subpagesView(context, h),
       ],
     },
@@ -292,9 +306,12 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
   const context: Context = { ...viewInputs, i18n: i18nFor(viewInputs.locale) };
 
   return PageState.match(model.state, {
+    // The comments take their place while the Page loads, so the text does not move when it opens.
     Loading: () =>
-      scrollingPage(
+      scrollingPageWithRail(
         {
+          railLabel: context.i18n._(copy.comments),
+          rail: commentsRail(model, context, h),
           header: header(fallbackTitle(context), [], Option.none(), context, h),
           content: [
             ...breadcrumbView(context, h),
@@ -335,6 +352,6 @@ export const view = Submodel.defineView<Model, Message, ViewInputs>((model, view
         },
         h,
       ),
-    Open: ({ document }) => openView(document, context, h),
+    Open: ({ document }) => openView(model, document, context, h),
   });
 });

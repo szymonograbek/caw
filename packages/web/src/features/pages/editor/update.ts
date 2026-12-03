@@ -1,10 +1,13 @@
 import type { Page, PageId, PageWork, PresentAgent } from "@caw/plugin-web/page";
-import type { Update } from "foldkit";
+import { Option } from "effect";
+import { Update } from "foldkit";
 import { modifyFields } from "foldkit/struct";
 import type { ApiProblem } from "../../../runtime/api-problem.ts";
 import type { CawApi } from "../../../runtime/caw-api.ts";
 import type { RefreshStep } from "../../../shared/refresh.ts";
 import { Refresh, requestRefresh, settleRefresh } from "../../../shared/refresh.ts";
+import type { Message as CommentsMessage } from "../comments/message.ts";
+import * as Comments from "../comments/update.ts";
 import { CancelLoadPage, LoadPage, SavePage } from "./command.ts";
 import { Message, OutMessage } from "./message.ts";
 import type { Document, Model } from "./model.ts";
@@ -16,11 +19,29 @@ type Return = Update.Return<Model, Message, CawApi>;
 
 type DocumentReturn = Update.Return<Document, Message, CawApi>;
 
-/** Opens a Page: it shows once its content has loaded. */
-export const init = (pageId: PageId): Return => ({
-  model: { pageId, state: PageState.Loading() },
-  commands: [LoadPage({ pageId })],
-});
+const toGotCommentsMessage = (message: CommentsMessage) => Message.GotCommentsMessage({ message });
+
+/** Opens a Page: it shows once its content has loaded, its comments once they have. */
+export const init = (pageId: PageId): Return => {
+  const opened = Update.foldChildInit(Comments.init(pageId), {
+    toParentModel: (comments): Model => ({ pageId, state: PageState.Loading(), comments }),
+    toParentMessage: toGotCommentsMessage,
+  });
+
+  return { model: opened.model, commands: [LoadPage({ pageId }), ...(opened.commands ?? [])] };
+};
+
+const commentsFold = {
+  read: (model: Model) => Option.some(model.comments),
+  write: (model: Model, comments: Model["comments"]) =>
+    modifyFields(model, { comments: () => comments }),
+  toParentMessage: toGotCommentsMessage,
+};
+
+const foldComments = Update.foldChild({ update: Comments.update, ...commentsFold });
+
+/** Caw changed a thread on the Page. */
+export const changedComments = Update.foldChildStep({ update: Comments.changed, ...commentsFold });
 
 const openDocument = (page: Page): Document => ({
   title: page.title,
@@ -229,7 +250,13 @@ export const update = (model: Model, message: Message): UpdateReturn =>
         }),
       ),
     CompletedCancelLoadPage: () => ({ model }),
-    ClickedRetryLoad: () => (PageState.guards.Failed(model.state) ? init(model.pageId) : { model }),
+    ClickedRetryLoad: () =>
+      PageState.guards.Failed(model.state)
+        ? {
+            model: modifyFields(model, { state: () => PageState.Loading() }),
+            commands: [LoadPage({ pageId: model.pageId })],
+          }
+        : { model },
     UpdatedDraft: ({ value }) => inDocument(model, typed(model.pageId, value)),
     ElapsedSaveDelay: () =>
       inDocument(model, (document) =>
@@ -261,4 +288,11 @@ export const update = (model: Model, message: Message): UpdateReturn =>
     ChangedPage: () => changedPage(model),
     ChangedWork: ({ work }) => changedWork(work)(model),
     ChangedPresence: ({ present }) => changedPresence(present)(model),
+    RequestedComment: ({ anchor }) =>
+      Update.foldChildStep({ update: Comments.requestedComment(anchor), ...commentsFold })(model),
+    ClickedHighlight: ({ threadId }) =>
+      Update.foldChildStep({ update: Comments.clickedHighlight(threadId), ...commentsFold })(model),
+    PlacedHighlights: ({ detached }) =>
+      Update.foldChildStep({ update: Comments.placedHighlights(detached), ...commentsFold })(model),
+    GotCommentsMessage: ({ message: commentsMessage }) => foldComments(model, commentsMessage),
   });

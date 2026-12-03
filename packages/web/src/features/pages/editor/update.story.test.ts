@@ -4,6 +4,11 @@ import { Command, expectOutMessage, given, message, model, story } from "foldkit
 import { describe, expect, test } from "vitest";
 import { Refresh } from "../../../shared/refresh.ts";
 import { openPage, page, pageId, shopping, syncedPage } from "../page-fixture.ts";
+import { Option } from "effect";
+import { FocusComposer, FocusThread, LoadThreads } from "../comments/command.ts";
+import { anchor, threadId } from "../comments/comment-fixture.ts";
+import { Message as CommentsMessage } from "../comments/message.ts";
+import { Composer, Send } from "../comments/model.ts";
 import { CancelLoadPage, LoadPage, SavePage } from "./command.ts";
 import { Message, OutMessage } from "./message.ts";
 import { Draft, PageState } from "./model.ts";
@@ -242,6 +247,43 @@ describe("who is on the Page", () => {
       message(Message.ChangedPage()),
       Command.resolve(LoadPage, Message.SucceededLoadPage({ page: page(request, { present }) })),
       model((editor) => expect(presentOf(editor)).toEqual(present)),
+    );
+  });
+});
+
+describe("comments on the Page", () => {
+  test("opening a Page loads its text and its comments together", () => {
+    expect(init(pageId).commands?.map((command) => command.name)).toEqual([
+      LoadPage.name,
+      LoadThreads.name,
+    ]);
+  });
+
+  test("Comment on selected text opens a new comment on that quote", () => {
+    story(
+      update,
+      given(syncedPage(request)),
+      message(Message.RequestedComment({ anchor })),
+      Command.resolve(FocusComposer, CommentsMessage.CompletedFocusComposer()),
+      model((editor) =>
+        expect(editor.comments.composer).toEqual(
+          Composer.Open({ anchor, text: "", send: Send.Writing() }),
+        ),
+      ),
+    );
+  });
+
+  test("clicking a quote in the text picks its thread, and quotes that are gone are noted", () => {
+    story(
+      update,
+      given(syncedPage(request)),
+      message(Message.ClickedHighlight({ threadId })),
+      Command.resolve(FocusThread, CommentsMessage.CompletedFocusThread()),
+      message(Message.PlacedHighlights({ detached: [threadId] })),
+      model((editor) => {
+        expect(editor.comments.maybeSelected).toEqual(Option.some(threadId));
+        expect(editor.comments.detached).toEqual([threadId]);
+      }),
     );
   });
 });
