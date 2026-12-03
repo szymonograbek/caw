@@ -21,7 +21,7 @@ import type { Locale } from "../../../i18n/locales.ts";
 import { translateWith } from "../../../i18n/translate.ts";
 import { AppRoute } from "../../../routes.ts";
 import { Creation } from "../domain/editorPage.ts";
-import { DraftSave, PageDraft, unsavedEdit } from "../domain/pageDraft.ts";
+import { DraftSave, PageDraft, editOnLeave } from "../domain/pageDraft.ts";
 import { ancestorsOf, pathAbove, subpagesOf } from "../domain/pageTree.ts";
 import { agentAvatar } from "./agentAvatar.ts";
 import type { CommentsButton } from "./CommentsPanel.ts";
@@ -109,7 +109,7 @@ const statusText = (
  */
 const SaveStatus = (h: H, draft: PageDraft, page: Page, i18n: I18n) =>
   statusText(h, saveStatusCopy(draft), i18n).onMount(
-    SaveOnLeave({ pageId: page.id, maybeEdit: unsavedEdit(draft) }),
+    SaveOnLeave({ pageId: page.id, maybeEdit: editOnLeave(draft) }),
   );
 
 export const SaveProblem = (h: H, draft: PageDraft, i18n: I18n) =>
