@@ -1,6 +1,7 @@
 #!/bin/sh
 # Publishes the two public packages to npm:
-#   @gloaming/caw            the `caw` CLI, bundled into one file (core and built-in plugins included)
+#   @gloaming/caw            the `caw` CLI, bundled into one file (core and built-in plugins included),
+#                            and the web client's build
 #   @gloaming/caw-plugin-sdk the TypeScript sources plugins import
 # Both take their version from their workspace package.json. npm asks for 2FA per package.
 # Pass --dry-run to build and check the packages without publishing.
@@ -15,6 +16,9 @@ bun run --cwd "$root" verify
 
 # The CLI: one bundled script that runs on Bun. Its dependencies are bundled in.
 bun build "$root/packages/cli/src/main.ts" --target=bun --minify --outfile "$out/caw/caw.js"
+# The web client's build, which the web Plugin reads from web-client/ beside caw.js.
+bun run --cwd "$root" build:web
+cp -R "$root/packages/web/dist" "$out/caw/web-client"
 cp "$root/README.md" "$root/LICENSE" "$out/caw/"
 cp "$root/LICENSE" "$out/caw-plugin-sdk/"
 bun -e '
@@ -27,7 +31,7 @@ bun -e '
 		license: "MIT",
 		type: "module",
 		bin: { caw: "caw.js" },
-		files: ["caw.js", "README.md", "LICENSE"],
+		files: ["caw.js", "web-client", "README.md", "LICENSE"],
 		engines: { bun: ">=1.4.4" },
 	}, null, 2) + "\n");
 ' "$root/packages/cli/package.json" "$out/caw/package.json"

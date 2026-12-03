@@ -12,7 +12,7 @@
     "dev:setup": "sh scripts/dev-setup.sh",
     "dev:web": "sh scripts/dev-web.sh dev",
     "preview:web": "sh scripts/dev-web.sh preview",
-    "build": "bun build --compile --minify --sourcemap packages/cli/src/main.ts --outfile dist/caw",
+    "build": "sh scripts/build.sh",
     "build:web": "bun run --cwd packages/web build",
     "install:global": "bun run build && sh scripts/install-global.sh",
     "publish:npm": "sh scripts/publish.sh",

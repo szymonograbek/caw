@@ -269,31 +269,32 @@ The Claude Agent SDK Harness (see above).
 
 ### web
 
-- A Channel for a custom UI: a JSON API served on `127.0.0.1`. Port from the plugin's `port` setting; `0` (default) picks a free port at each start.
+- A Channel for a custom UI: a JSON API served on `127.0.0.1`, every route under `/api`. The plugin's `port` setting, when set, is the port, used exactly (`0` picks a free one at each start), and the plugin fails when it is taken. Unset, the port is `CAW_WEB_PORT`, default `2290` ("caw" on a phone keypad), so the app's address stays the same across restarts; when that port is taken, the server takes a free one and logs a warning with its URL, so a second daemon still starts. `dev:setup` writes `CAW_WEB_PORT=0`, so dev checkouts never take the default port.
+- Serves the web client (`packages/web`) for every GET outside `/api`, from its build: `packages/web/dist` (`bun run build:web`) from source, `web-client/` inside the compiled binary and beside the npm package's `caw.js`. A file in the build answers with its content type, `assets/*` (named by content hash) cached as `immutable` and the rest `no-cache`; any other path answers `index.html`, so client routes survive a reload. A missing `assets/` file is 404, and an `/api` path no route matches is a JSON 404. Without a build, those GETs answer 404 with a line saying to run `bun run build:web`; the API keeps working. `caw web` prints `app http://caw.localhost:<port>`, the address to open.
 - Each Agent has one web chat: a `Direct` place with `externalId = agentId`, so it is always `inline` and never opens threads.
-- Auth: a bearer token, generated on first start and kept in the plugin's key-value store. A request without it gets 401. `caw web` prints the URL and the token.
+- Auth: every request must name the server as `caw.localhost`, `localhost` or `127.0.0.1` in its `Host` header (any port, any case), or it gets 403; this blocks DNS rebinding. An `/api` request also needs the bearer token, generated on first start and kept in the plugin's key-value store, or `Sec-Fetch-Site: same-origin`, which browsers send from a page the server served and a page's scripts cannot set. Otherwise it gets 401. `caw web` prints the app's address, the URL and the token.
 - Messages live in `plugin_web_messages` (`agent_id`, `seq` per Agent, `role` `person | agent`, `text`, `at`, `channel_message_id`); `history()` reads them, so lost-Session recovery works.
 - Markup is Markdown. Reactions are not kept.
 
   | Route | Does |
   |---|---|
-  | `GET /agents` | `[{ id, name, description }]`; `description` is `null` when the Agent has none |
-  | `POST /agents {name, purpose?, description?}` | `createAgent`, then binds its web chat; answers `{ id, name, description }` |
-  | `GET /agents/:id/messages?after=<seq>&limit=<n>` | stored messages, oldest first |
-  | `POST /agents/:id/messages {text}` | stores the person's message (author from the `person` setting, default `you`) and delivers it |
-  | `POST /agents/:id/new`, `/stop` | `/new`, `/stop`; answers `{ text }` |
-  | `GET /agents/:id/stream` | Server-Sent Events: `Message`, `Typing`, `ToolCall` |
-  | `GET /main` | the Main Agent as `{ id, name, description }`, created on first use with a description |
-  | `GET /dashboard` | the Dashboard: `Empty`, `Ready { dashboard, problems }` or `Invalid { problems }` |
-  | `GET /pages` | `[{ id, title, parentId, work }]`, parents before their subpages |
-  | `POST /pages {title, parentId}` | adds a Page; answers it with its content (201) |
-  | `GET /pages/:id` | one Page with its content, `work` and `present` (the Agents on it, in arrival order); 404 when unknown |
-  | `PUT /pages/:id {base, text}` | saves the person's edit on top of the newest file and restarts the Page's review timer; answers the merged Page |
-  | `GET /pages/:id/comments` | the Page's comment threads, open and resolved, oldest first; 404 when the Page is unknown |
-  | `POST /pages/:id/comments {anchor, text}` | the person opens a thread; answers it (201) and an Agent answers in the background |
-  | `POST /comments/:threadId/replies {text}` | the person replies, which reopens a resolved thread; 404 when unknown |
-  | `POST /comments/:threadId/resolve`, `/reopen` | sets the thread's status; idempotent |
-  | `GET /workspace/stream` | Server-Sent Events: `ChangedPages`, `ChangedPage`, `ChangedWork`, `ChangedComments`, `ChangedPresence`, `ChangedDashboard`, `ChangedAgents` |
+  | `GET /api/agents` | `[{ id, name, description }]`; `description` is `null` when the Agent has none |
+  | `POST /api/agents {name, purpose?, description?}` | `createAgent`, then binds its web chat; answers `{ id, name, description }` |
+  | `GET /api/agents/:id/messages?after=<seq>&limit=<n>` | stored messages, oldest first |
+  | `POST /api/agents/:id/messages {text}` | stores the person's message (author from the `person` setting, default `you`) and delivers it |
+  | `POST /api/agents/:id/new`, `/stop` | `/new`, `/stop`; answers `{ text }` |
+  | `GET /api/agents/:id/stream` | Server-Sent Events: `Message`, `Typing`, `ToolCall` |
+  | `GET /api/main` | the Main Agent as `{ id, name, description }`, created on first use with a description |
+  | `GET /api/dashboard` | the Dashboard: `Empty`, `Ready { dashboard, problems }` or `Invalid { problems }` |
+  | `GET /api/pages` | `[{ id, title, parentId, work }]`, parents before their subpages |
+  | `POST /api/pages {title, parentId}` | adds a Page; answers it with its content (201) |
+  | `GET /api/pages/:id` | one Page with its content, `work` and `present` (the Agents on it, in arrival order); 404 when unknown |
+  | `PUT /api/pages/:id {base, text}` | saves the person's edit on top of the newest file and restarts the Page's review timer; answers the merged Page |
+  | `GET /api/pages/:id/comments` | the Page's comment threads, open and resolved, oldest first; 404 when the Page is unknown |
+  | `POST /api/pages/:id/comments {anchor, text}` | the person opens a thread; answers it (201) and an Agent answers in the background |
+  | `POST /api/comments/:threadId/replies {text}` | the person replies, which reopens a resolved thread; 404 when unknown |
+  | `POST /api/comments/:threadId/resolve`, `/reopen` | sets the thread's status; idempotent |
+  | `GET /api/workspace/stream` | Server-Sent Events: `ChangedPages`, `ChangedPage`, `ChangedWork`, `ChangedComments`, `ChangedPresence`, `ChangedDashboard`, `ChangedAgents` |
 
 - **Workspace** (ADR 0005, `docs/plans/web-workspace.md`). The plugin's files live in its `dataDir`.
   - The **Main Agent** is an ordinary Agent named "Caw", created the first time it is needed; its id is in the plugin's key-value store, and it is created again when that Agent no longer exists. Its web chat is the Home page's chat. Its role (the Dashboard, Page review, comments, routing by description) is not in its `CLAUDE.md`: the web plugin adds it to the system prompt of every Session the Main Agent opens, so each Caw version's instructions apply at once. Its purpose is a short line written at creation, the person's and the Agent's to edit. When the plugin starts and the Main Agent's purpose is exactly one Caw used to write with the role in it, the plugin replaces it with the short one; an edited purpose stays.

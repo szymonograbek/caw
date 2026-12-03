@@ -40,7 +40,6 @@ export const apiProxy = (channel: WebChannel) =>
     [apiPrefix]: {
       target: channel.url,
       changeOrigin: true,
-      rewrite: (path) => path.slice(apiPrefix.length),
       headers: { authorization: `Bearer ${channel.token}` },
     },
   }) satisfies Record<string, ProxyOptions>;
