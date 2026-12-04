@@ -54,6 +54,7 @@ Deviations from the kickoff guides:
 - **Components take the locale, not an `I18n`.** Props are Schemas, and an `I18n` is not encodable, so App passes `locale` and each component calls `i18nFor(locale)`.
 - **Effect UI ships no lint plugin,** so the Foldkit rules are gone with nothing in their place. Files in `packages/web/src` are PascalCase (components) or camelCase (other modules); the rest of the repo stays kebab-case.
 - **The page editor hands its element to Milkdown Crepe through `Mount.makeStream`,** which opens Crepe with `Effect.acquireRelease` and loads it on first use.
+- **Agent-written SQL runs in `node:sqlite` in a child process, not through Drizzle.** `transcript_sql` needs SQLite's authorizer and a statement it can kill, which `bun:sqlite` and the daemon's connection cannot give (ADR 0008, `plugins/transcript/src/transcript-sql.ts`).
 - `effect/encoding` is in `allowedUnstableApis`: the live stream decodes Server-Sent Events with its `Sse` module.
 - **No OpenTelemetry.** The spec says logs are structured JSON in `~/.caw/logs/caw.log` with no telemetry, so there is no OTLP exporter and the Observability rules below say so.
 - **No backend, Alchemy or cloud**, so no `@alchemy.run/*`. There are no GitHub workflows yet (release-please, CI, PR-title check).

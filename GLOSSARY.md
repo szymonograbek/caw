@@ -41,7 +41,7 @@ One cycle of the Harness working on input until it stops and waits for more.
 _Avoid_: Run, request, step
 
 **Background Turn**:
-One Turn a Plugin has an Agent take in a fresh Session of its own, with the Agent's Workspace, profile and Memory; its text goes back to the Plugin, nothing is posted to any Channel, and no Conversation's Session changes.
+One Turn a Plugin has an Agent take in a fresh Session of its own, with the Agent's Workspace, profile and Memory; its text goes back to the Plugin, nothing is posted to any Channel, and no Conversation's Session changes. Its prompt, text and tool use are recorded in the Transcript.
 _Avoid_: Job, offline run, headless session
 
 **Steer**:
@@ -89,7 +89,7 @@ One durable page the agent keeps about a person, project or topic, for one Agent
 _Avoid_: Note, fact, knowledge
 
 **Transcript**:
-Everything said in an Agent's Conversations (people's messages, the agent's replies and scheduled tasks), numbered in one series per Agent and searchable by the agent after compaction has dropped it from context.
+Everything said in an Agent's Conversations (people's messages, the agent's replies and scheduled tasks) and what the agent did (its tool calls with their results, and its Background Turns' prompts and text), numbered in one series per Agent. The agent searches it and queries it with read-only SQL after compaction has dropped it from context.
 _Avoid_: History, log, chat log
 
 **Dream**:

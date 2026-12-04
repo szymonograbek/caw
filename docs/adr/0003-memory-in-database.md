@@ -9,3 +9,5 @@ A Memory body may now hold 8000 characters instead of 1000, so one Memory is a p
 ## Amendment: Memories are a cache over the Transcript
 
 A Memory written at save time is a guess about which questions will come later, and whatever it leaves out is gone from it. The Transcript keeps every entry verbatim and is searchable, so it is the record, and a Memory is a cache and an index over it. Each Memory now carries the time it was last saved or updated, and the facts in an Agent's own Memories cite the Transcript entries they come from as `#<seq>`, by convention rather than a column. Global Memories carry no citations, because each Agent numbers its own Transcript and a `#<seq>` would point at a different entry for each reader. The agent can check a fact against its source, see how old it is, and correct it when a newer entry disagrees. `memory_search` finds a Memory by what it says, and a note at Session open says how many Transcript entries exist and over which days, so the agent searches before saying it does not know.
+
+ADR 0008 widens the Transcript to tool calls and Background Turns and adds `transcript_sql`, so a Memory can also cite what the agent did.

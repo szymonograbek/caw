@@ -3,13 +3,19 @@ import type { Tool } from "@gloaming/caw-plugin-sdk/tool";
 import { makeTool, ToolError } from "@gloaming/caw-plugin-sdk/tool";
 import { toMatchExpression } from "./search-query.ts";
 import type { TranscriptLine } from "./transcript-entry.ts";
-import { describeStart, formatLine, TranscriptStart } from "./transcript-entry.ts";
+import { describeStart, formatLine, Include, TranscriptStart } from "./transcript-entry.ts";
+import { transcriptSqlTool } from "./transcript-sql-tool.ts";
 import { TranscriptStore } from "./transcript-store.ts";
 
 const countBetween = (max: number, fallback: number, description: string) =>
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: max }))
     .annotate({ description })
     .pipe(Schema.withDecodingDefaultKey(Effect.succeed(fallback)));
+
+const includeParameter = Include.annotate({
+  description:
+    "said (default): what people and you said. all: also your tool calls, tool results and background tasks",
+}).pipe(Schema.withDecodingDefaultKey(Effect.succeed<Include>("said")));
 
 const lines = (found: ReadonlyArray<TranscriptLine>) => found.map(formatLine).join("\n");
 
@@ -26,14 +32,15 @@ export const transcriptTools = Effect.gen(function* () {
         description: "Words to look for; entries with the exact phrase rank first",
       }),
       limit: countBetween(20, 10, "How many entries to return, 1 to 20 (default 10)"),
+      include: includeParameter,
     }),
-    handler: ({ query, limit }, context) =>
+    handler: ({ query, limit, include }, context) =>
       Option.match(toMatchExpression(query), {
         onNone: () =>
           Effect.fail(new ToolError({ message: "The query has no words to search for." })),
         onSome: (match) =>
           store
-            .search(context.agentId, match, limit)
+            .search(context.agentId, match, limit, include)
             .pipe(
               Effect.map((found) =>
                 found.length === 0 ? "Nothing in the transcript matches." : lines(found),
@@ -52,10 +59,11 @@ export const transcriptTools = Effect.gen(function* () {
           "Where to start: an entry's #seq (a number), or an ISO 8601 time such as 2026-11-20T08:00:00Z to start at the first entry at or after it",
       }),
       count: countBetween(50, 20, "How many entries to read, 1 to 50 (default 20)"),
+      include: includeParameter,
     }),
-    handler: ({ from, count }, context) =>
+    handler: ({ from, count, include }, context) =>
       store
-        .read(context.agentId, from, count)
+        .read(context.agentId, from, count, include)
         .pipe(
           Effect.map((found) =>
             found.length === 0
@@ -65,7 +73,7 @@ export const transcriptTools = Effect.gen(function* () {
         ),
   });
 
-  const tools: ReadonlyArray<Tool> = [search, read];
+  const tools: ReadonlyArray<Tool> = [search, read, yield* transcriptSqlTool];
 
   return tools;
 });

@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import {
   agentA,
   conversationOf,
+  fileSqlite,
   inConversation,
   sqlite,
   startPlugin,
@@ -16,6 +17,8 @@ import { entriesTable } from "./transcript-table.ts";
 const entries = 100_000;
 const searches = 50;
 const p95Budget = 50;
+const sqlQueries = 20;
+const sqlP95Budget = 150;
 
 /** A fixed linear congruential sequence in [0, 1), so every run seeds the same Transcript. */
 const sequence = (seed: number) => {
@@ -95,6 +98,48 @@ describe("transcript_search bench", () => {
         );
         expect(p95, `transcript_search p95: ${p95.toFixed(2)} ms`).toBeLessThan(p95Budget);
       }).pipe(Effect.provide(sqlite)),
+    120_000,
+  );
+
+  it.live(
+    `keeps transcript_sql p95 under ${sqlP95Budget} ms over ${entries} entries`,
+    () =>
+      Effect.gen(function* () {
+        const { call } = yield* startPlugin([conversationOf(agentA, "room")]);
+
+        yield* seed;
+
+        const tool = call(inConversation(conversationOf(agentA, "room")));
+        const next = sequence(11);
+
+        const queries = Array.makeBy(sqlQueries, (n) => {
+          const term = word(next);
+
+          return n % 2 === 0
+            ? `SELECT seq, excerpt(text, '${term}') FROM entries_fts WHERE fts MATCH '${term}' ORDER BY rank LIMIT 10`
+            : `SELECT count(*) FROM entries WHERE text LIKE '%${term}%'`;
+        });
+
+        const timings = yield* Effect.forEach(queries, (query) =>
+          Effect.gen(function* () {
+            const start = yield* Clock.currentTimeNanos;
+            yield* tool("transcript_sql", { query });
+            const end = yield* Clock.currentTimeNanos;
+
+            return Number(end - start) / 1_000_000;
+          }),
+        );
+
+        const p95 = percentile(
+          timings.toSorted((a, b) => a - b),
+          95,
+        );
+
+        expect(yield* tool("transcript_sql", { query: "SELECT count(*) FROM entries" })).toContain(
+          `\n[${entries}]\n`,
+        );
+        expect(p95, `transcript_sql p95: ${p95.toFixed(2)} ms`).toBeLessThan(sqlP95Budget);
+      }).pipe(Effect.provide(fileSqlite)),
     120_000,
   );
 });

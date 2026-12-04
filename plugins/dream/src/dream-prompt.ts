@@ -16,7 +16,7 @@ export const dreamPrompt = (since: Option.Option<DateTime.Utc>): string =>
   `<dream>
 This is a Dream: an offline pass over your Memories while nobody is talking to you. Nothing you write here is posted; only your final summary goes to Caw's log. Take the time it needs and do the work with your tools.
 
-1. Read your transcript ${readFrom(since)}. Keep calling transcript_read with from set to the last #seq you saw plus one until nothing is left. Use transcript_search when you need older context.
+1. Read your transcript ${readFrom(since)}. Keep calling transcript_read with from set to the last #seq you saw plus one until nothing is left. Use transcript_search when you need older context, and transcript_sql for counts or for what you did with your tools.
 2. Read your Memories: memory_list, then memory_read every Memory the transcript touches.
 3. Then fix your Memories:
    - Merge duplicates. Keep one Memory per person, project or topic: move what the others say into it with memory_update, then memory_forget them.
