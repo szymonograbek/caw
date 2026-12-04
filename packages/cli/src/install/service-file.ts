@@ -1,3 +1,4 @@
+import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import { Match, Option } from "effect";
 
@@ -29,7 +30,15 @@ export interface ServiceFile {
   readonly logs: string;
 }
 
-const label = "caw";
+/**
+ * The service's name, one per Caw home, so installing one home never unloads
+ * or overwrites another home's service. The default home keeps the plain
+ * `caw` it always had, so services installed before this rule still match.
+ */
+const labelOf = (target: ServiceTarget): string =>
+  NodePath.resolve(target.cawHome) === NodePath.resolve(target.userHome, ".caw")
+    ? "caw"
+    : `caw-${NodeCrypto.createHash("sha256").update(NodePath.resolve(target.cawHome)).digest("hex").slice(0, 8)}`;
 
 const xml = (value: string): string =>
   value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
@@ -37,6 +46,7 @@ const xml = (value: string): string =>
 const string = (value: string) => `<string>${xml(value)}</string>`;
 
 const launchdPlist = (target: ServiceTarget): ServiceFile => {
+  const label = labelOf(target);
   const path = NodePath.join(target.userHome, "Library", "LaunchAgents", `${label}.plist`);
   const log = NodePath.join(target.cawHome, "logs", "service.log");
   const domain = `gui/${Option.getOrElse(target.userId, () => 0)}`;
@@ -82,6 +92,7 @@ const quoted = (value: string): string =>
   `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 
 const systemdUnit = (target: ServiceTarget): ServiceFile => {
+  const label = labelOf(target);
   const path = NodePath.join(target.userHome, ".config", "systemd", "user", `${label}.service`);
 
   return {
