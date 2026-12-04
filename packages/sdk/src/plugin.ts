@@ -6,6 +6,7 @@ import type { Agent, AgentDescription } from "./agent.ts";
 import type { Channel } from "./channel.ts";
 import type { Conversation } from "./conversation.ts";
 import type { CawEvent } from "./events.ts";
+import type { EventKind, EventLog, EventName, LoggedEvent, PublishOptions } from "./event-log.ts";
 import type { Harness, HarnessError } from "./harness.ts";
 import type {
   AgentId,
@@ -154,6 +155,8 @@ export class Caw extends Context.Service<
       agentId: AgentId,
       prompt: string,
     ) => Effect.Effect<string, HarnessError | AgentNotFound>;
+    /** The durable Event log; publish to it with `PluginContext.publishEvent`. */
+    readonly eventLog: EventLog;
   }
 >()("@gloaming/caw-plugin-sdk/Caw") {}
 
@@ -172,6 +175,17 @@ export class PluginContext extends Context.Service<
       schema: Schema.Codec<A, I>,
     ) => Effect.Effect<Option.Option<A>>;
     readonly set: <A, I>(key: string, schema: Schema.Codec<A, I>, value: A) => Effect.Effect<void>;
+    /**
+     * Logs `<plugin name>.<name>` with `data` and wakes the log's readers. The
+     * Event is in the log when this returns. `None` when `options.key` is
+     * already logged for this type, so a Plugin that polls can publish again
+     * after a crash without duplicates.
+     */
+    readonly publishEvent: (
+      name: EventName,
+      data: Schema.Json,
+      options?: PublishOptions,
+    ) => Effect.Effect<Option.Option<LoggedEvent>>;
   }
 >()("@gloaming/caw-plugin-sdk/PluginContext") {}
 
@@ -188,6 +202,8 @@ export interface PluginDefinition<Settings> {
   readonly settings: Schema.Codec<Settings, unknown>;
   readonly migrations: ReadonlyArray<Migration>;
   readonly guide: ReadonlyArray<GuidePage>;
+  /** The kinds of Event the Plugin publishes, for `caw event kinds`. Pure data, like `guide`. */
+  readonly events: ReadonlyArray<EventKind>;
   /** A directory of agent skills loaded into every Session. */
   readonly skillDir: Option.Option<string>;
   /** The Plugin's part in `caw install`; leave it out for a feature Plugin. */

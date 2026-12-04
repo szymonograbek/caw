@@ -67,6 +67,9 @@
         "@effect/sql-sqlite-bun": "4.2.0",
         "effect": "4.2.0",
       },
+      "devDependencies": {
+        "@effect/vitest": "4.2.0",
+      },
     },
     "packages/web": {
       "name": "@caw/web",

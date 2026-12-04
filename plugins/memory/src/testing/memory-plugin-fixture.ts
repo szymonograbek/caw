@@ -47,6 +47,7 @@ export const startPlugin = Effect.gen(function* () {
     bindConversation: () => unused,
     deliverTask: () => unused,
     runBackgroundTurn: () => unused,
+    eventLog: { after: () => Stream.die("not used by the memory plugin"), latest: unused },
   });
 
   const pluginContext = Layer.succeed(PluginContext)({
@@ -55,6 +56,7 @@ export const startPlugin = Effect.gen(function* () {
     dataDir: "/nonexistent",
     get: () => unused,
     set: () => unused,
+    publishEvent: () => unused,
   });
 
   yield* Effect.forEach(memory.migrations, (migration) => migration.run);

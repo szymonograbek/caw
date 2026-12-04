@@ -147,12 +147,33 @@ const agentDescriptions = Effect.gen(function* () {
   yield* sql`ALTER TABLE agents ADD COLUMN description TEXT`;
 });
 
+/**
+ * The Event log. `AUTOINCREMENT` keeps a seq from being reused after
+ * retention deletes the newest rows, so a reader's cursor stays meaningful.
+ * sqlite treats NULL keys as distinct, so only keyed Events are deduplicated.
+ */
+const events = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  yield* sql`CREATE TABLE IF NOT EXISTS events (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL,
+    key TEXT,
+    data_json TEXT NOT NULL,
+    at INTEGER NOT NULL
+  )`;
+  yield* sql`CREATE UNIQUE INDEX IF NOT EXISTS events_by_type_key ON events (type, key)`;
+  yield* sql`CREATE INDEX IF NOT EXISTS events_by_type ON events (type, seq)`;
+  yield* sql`CREATE INDEX IF NOT EXISTS events_by_at ON events (at)`;
+});
+
 /** Core's numbered migrations, keyed `<id>_<name>`. */
 export const coreMigrations = {
   "1_initial": initial,
   "2_agents": agents,
   "3_session_owners": sessionOwners,
   "4_agent_descriptions": agentDescriptions,
+  "5_events": events,
 };
 
 /** Runs core's pending migrations; the Migrator records each in `effect_sql_migrations`. */

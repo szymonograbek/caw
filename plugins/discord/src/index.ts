@@ -12,6 +12,7 @@ export default definePlugin({
   settings: DiscordSettings,
   migrations: [],
   guide: [discordGuide],
+  events: [],
   skillDir: Option.none(),
   setup: discordSetup,
   layer: (settings) =>

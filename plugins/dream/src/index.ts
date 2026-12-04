@@ -29,6 +29,7 @@ export default definePlugin({
   settings: DreamSettings,
   migrations: [],
   guide: [dreamGuide],
+  events: [],
   skillDir: Option.none(),
   layer: pluginLayer,
 });

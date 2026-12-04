@@ -112,6 +112,7 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
       bindConversation: () => unused,
       deliverTask: () => unused,
       runBackgroundTurn: () => unused,
+      eventLog: { after: () => Stream.die("not used by the transcript plugin"), latest: unused },
     });
 
     const pluginContext = Layer.succeed(PluginContext)({
@@ -120,6 +121,7 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
       dataDir: "/nonexistent",
       get: () => unused,
       set: () => unused,
+      publishEvent: () => unused,
     });
 
     yield* Effect.forEach(transcript.migrations, (migration) => migration.run);

@@ -1,16 +1,20 @@
 import * as NodePath from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
+import { EventName } from "@gloaming/caw-plugin-sdk/event-log";
 import {
   AgentId,
   ChannelName,
   ConversationId,
   ExternalConversationId,
+  PluginName,
 } from "@gloaming/caw-plugin-sdk/ids";
-import { Effect, Exit, Layer, Option, Ref } from "effect";
+import { definePlugin } from "@gloaming/caw-plugin-sdk/plugin";
+import { Effect, Exit, Layer, Option, Ref, Schema } from "effect";
 import { writeAgentFiles } from "../home/agent-files.ts";
 import { CawHome } from "../home/caw-home.ts";
 import { HostFiles } from "../home/host-files.ts";
+import { fromDefinition } from "../plugins/loaded-plugin.ts";
 import { DaemonLifecycle } from "../rpc/daemon-lifecycle.ts";
 import { CawClient } from "../rpc/rpc-client.ts";
 import { rpcServerLayer } from "../rpc/rpc-server.ts";
@@ -21,6 +25,7 @@ import { makeFakeHarness } from "../testing/fake-harness.ts";
 import {
   eventually,
   message,
+  startHarnessWith,
   startPlugins,
   temporaryHome,
   testCoreLayer,
@@ -60,6 +65,28 @@ const sessionCount = (harness: FakeHarness, count: number) =>
   eventually(Effect.map(Ref.get(harness.sessions), (all) => all.length >= count));
 
 const failure = (text: string) => Exit.fail(expect.objectContaining({ message: text }));
+
+/** A Plugin that only declares the Events it publishes. */
+const mailPlugin = fromDefinition(
+  definePlugin({
+    name: PluginName.make("mail"),
+    settings: Schema.Struct({}),
+    migrations: [],
+    guide: [],
+    events: [
+      {
+        name: EventName.make("received"),
+        summary: "An email arrived",
+        fields: [
+          { path: "from", summary: "The sender" },
+          { path: "subject", summary: "The subject line" },
+        ],
+      },
+    ],
+    skillDir: Option.none(),
+    layer: () => Layer.empty,
+  }),
+);
 
 describe("core CLI commands", () => {
   it.live("list, disable, order and configure Plugins", () =>
@@ -275,6 +302,57 @@ describe("core CLI commands", () => {
 
       expect(shim).toContain(`exec '/opt/caw/bin/caw' "$@"`);
       expect(skill).toContain("Run `caw guide`");
+    }).pipe(Effect.provide(server), Effect.scoped),
+  );
+
+  it.effect("lists Event kinds, logs custom Events and shows the newest first", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeFakeHarness;
+
+      yield* startHarnessWith(harness, [mailPlugin]);
+      yield* DaemonLifecycle.use((daemon) => daemon.markReady);
+
+      const kinds = yield* caw(["event", "kinds"]);
+
+      expect(kinds).toContain(
+        "core.turn_ended  An Agent's Turn ended, in a Conversation or in the background",
+      );
+      expect(kinds).toContain(
+        [
+          "mail.received  An email arrived",
+          "  from     The sender",
+          "  subject  The subject line",
+        ].join("\n"),
+      );
+      expect(kinds).toMatch(/^custom\.\*  /m);
+
+      expect(yield* caw(["event", "list"])).toBe("No Events logged.");
+      expect(yield* caw(["event", "emit", "ping", "--data", '{"n":1}'])).toBe(
+        "Logged custom.ping as Event 1.",
+      );
+      expect(yield* caw(["event", "emit", "backup_done", "--key", "nightly"])).toBe(
+        "Logged custom.backup_done as Event 2.",
+      );
+      expect(yield* caw(["event", "emit", "backup_done", "--key", "nightly"])).toBe(
+        "custom.backup_done with key nightly is already logged.",
+      );
+      expect(yield* caw(["event", "list"])).toBe(
+        [
+          "2  custom.backup_done  1970-01-01T00:00:00.000Z  {}",
+          '1  custom.ping  1970-01-01T00:00:00.000Z  {"n":1}',
+        ].join("\n"),
+      );
+      expect(yield* caw(["event", "list", "--type", "custom.ping", "--limit", "1"])).toBe(
+        '1  custom.ping  1970-01-01T00:00:00.000Z  {"n":1}',
+      );
+
+      expect(Exit.isFailure(yield* Effect.exit(caw(["event", "emit", "Bad-Name"])))).toBe(true);
+      expect(
+        Exit.isFailure(yield* Effect.exit(caw(["event", "emit", "ping", "--data", "{oops"]))),
+      ).toBe(true);
+      expect(Exit.isFailure(yield* Effect.exit(caw(["event", "list", "--limit", "101"])))).toBe(
+        true,
+      );
     }).pipe(Effect.provide(server), Effect.scoped),
   );
 });

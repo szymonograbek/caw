@@ -28,6 +28,7 @@ export default definePlugin({
       body: guide,
     },
   ],
+  events: [],
   skillDir: Option.none(),
   setup: claudeSetup,
   layer: () =>

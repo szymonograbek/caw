@@ -109,6 +109,7 @@ describe("core migrations", () => {
         { migration_id: 2 },
         { migration_id: 3 },
         { migration_id: 4 },
+        { migration_id: 5 },
       ]);
       expect(after.foreignKeys).toEqual([{ foreign_keys: 1 }]);
     }).pipe(Effect.scoped),
@@ -156,6 +157,7 @@ describe("core migrations", () => {
         { migration_id: 2 },
         { migration_id: 3 },
         { migration_id: 4 },
+        { migration_id: 5 },
       ]);
       expect(migrated.foreignKeys).toEqual([{ foreign_keys: 1 }]);
       expect(migrated.violations).toEqual([]);

@@ -108,6 +108,7 @@ export const webPlugin = (clientFiles: Layer.Layer<WebClientFiles>) =>
     settings: WebSettings,
     migrations: webMigrations,
     guide: [webGuide, pagesGuide, dashboardGuide],
+    events: [],
     skillDir: Option.none(),
     layer: (settings) =>
       Layer.unwrap(

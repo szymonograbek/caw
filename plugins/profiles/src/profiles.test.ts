@@ -41,6 +41,7 @@ const startPlugin = Effect.gen(function* () {
     send: () => unused,
     deliverTask: () => unused,
     runBackgroundTurn: () => unused,
+    eventLog: { after: () => Stream.die("not used by the profiles plugin"), latest: unused },
   });
 
   const pluginContext = Layer.succeed(PluginContext)({
@@ -49,6 +50,7 @@ const startPlugin = Effect.gen(function* () {
     dataDir: "/nonexistent",
     get: () => unused,
     set: () => unused,
+    publishEvent: () => unused,
   });
 
   yield* Effect.forEach(profiles.migrations, (migration) => migration.run);

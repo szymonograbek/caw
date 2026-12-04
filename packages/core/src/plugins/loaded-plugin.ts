@@ -1,3 +1,4 @@
+import type { EventKind } from "@gloaming/caw-plugin-sdk/event-log";
 import type { PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import type {
   GuidePage,
@@ -25,6 +26,7 @@ export interface LoadedPlugin {
   readonly name: PluginName;
   readonly migrations: ReadonlyArray<Migration>;
   readonly guide: ReadonlyArray<GuidePage>;
+  readonly events: ReadonlyArray<EventKind>;
   readonly skillDir: Option.Option<string>;
   /** Its part in `caw install`; `None` for a feature Plugin. */
   readonly setup: Option.Option<PluginSetup>;
@@ -41,6 +43,7 @@ export const fromDefinition = <Settings>(definition: PluginDefinition<Settings>)
     name: definition.name,
     migrations: definition.migrations,
     guide: definition.guide,
+    events: definition.events,
     skillDir: definition.skillDir,
     setup: Option.fromNullishOr(definition.setup),
     layerFor: (settings) =>
