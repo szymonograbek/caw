@@ -15,7 +15,8 @@ propose the Event type, the filters, the condition and what you will do, and run
 that Trigger, that is the agreement.
 
 Find what you can react to:
-  caw event kinds             every Event type and the fields of its data
+  caw event kinds             every Event type Plugins declare, with its fields
+  caw executor watch list     the executor.<name> Event each Executor Watch logs
   caw event list --type <t>   recent Events of a type, with their seq
 
 Commands:
@@ -43,10 +44,11 @@ A Trigger reacts only to Events logged after it was added. It fires at most
 once per Event, and a delivery cut short by a restart is delivered again.
 
 Example, for "when a new email about coding arrives, prioritize it":
-  caw event kinds        (executor.email_received has account, from, subject...)
-  caw trigger add --on executor.email_received --where account=me@example.com \\
+  caw executor watch list   (a gmail-inbox Watch named inbox logs executor.inbox,
+                            with account, from, subject...; see caw guide executor)
+  caw trigger add --on executor.inbox --where account=me@example.com \\
     --if "the email is about programming or code review" \\
     "Read this email, decide how urgent it is and tell me if I should answer today."
-  caw event list --type executor.email_received
+  caw event list --type executor.inbox
   caw trigger check trg_abc123defg 42`,
 };

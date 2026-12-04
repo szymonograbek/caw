@@ -18,7 +18,7 @@ export const EventSource = Schema.Union([Schema.Literals(["core", "custom"]), Pl
 
 export type EventSource = typeof EventSource.Type;
 
-/** `<source>.<name>`, such as `core.turn_ended` or `executor.email_received`. */
+/** `<source>.<name>`, such as `core.turn_ended` or `executor.inbox`. */
 export const EventType = Schema.String.check(
   Schema.isPattern(/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/, { expected: "<source>.<name>" }),
 ).pipe(Schema.brand("EventType"));

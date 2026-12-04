@@ -87,7 +87,7 @@ export const triggerCommand = Effect.gen(function* () {
     {
       on: Flag.String("on").pipe(
         Flag.withSchema(EventType),
-        Flag.withDescription("The Event type to react to, e.g. executor.email_received"),
+        Flag.withDescription("The Event type to react to, e.g. executor.inbox"),
       ),
       where: Flag.String("where").pipe(
         Flag.atLeast(0),
@@ -146,7 +146,7 @@ export const triggerCommand = Effect.gen(function* () {
 
         if (!logged) {
           yield* Console.log(
-            `No ${input.on} Event is in the log yet. Check that \`caw event kinds\` lists it; if not, the Plugin that logs it may be disabled or the type misspelt.`,
+            `No ${input.on} Event is in the log yet. Check the type in \`caw event kinds\` or in the guide of the Plugin that logs it (some Plugins, such as executor, name types after what you set up); it may also be disabled or misspelt.`,
           );
         }
       }),

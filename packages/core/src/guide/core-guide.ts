@@ -137,7 +137,7 @@ const events: GuidePage = {
 can react to. Each Event has a number (seq), a type written <source>.<name>,
 JSON data and the time it was logged:
   core.*      Caw itself, e.g. core.turn_ended when any Agent's Turn ends
-  <plugin>.*  A Plugin, under its own name, e.g. executor.email_received
+  <plugin>.*  A Plugin, under its own name, e.g. executor.inbox from an Executor Watch
   custom.*    Anything a script or you log with \`caw event emit\`
 Events stay in the log for 30 days.
 
