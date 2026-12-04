@@ -4,12 +4,12 @@ Terms are defined in [GLOSSARY.md](../GLOSSARY.md). Key decisions are in [docs/a
 
 ## Goal
 
-A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent SDK first) through Channels (Discord first). Core stays small; everything else, including Discord and Claude, is a Plugin.
+A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent SDK first) through Channels (web first). Core stays small; everything else, including the web Channel and Claude, is a Plugin.
 
 ## Architecture
 
 - **Core**: daemon lifecycle, Channel and Harness interfaces, sqlite store, routing, plugin SDK (Events + Interceptors), CLI RPC, Guide.
-- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `triggers`, `executor`, `profiles`, `web`.
+- **Built-in plugins**: `web`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `triggers`, `executor`, `profiles`. A home enables each one the first time it records it, except `executor`, which needs the `executor` CLI; later starts keep the person's choice. `packages/cli/src/builtins.ts` lists them with that default. On each start the daemon removes the row of a built-in that no longer ships.
 - **Repo**: Bun workspaces monorepo.
   - `packages/sdk` — public plugin API (types, Event union, Interceptor types, services). The only thing plugins import.
   - `packages/core` — daemon, store, routing, RPC.
@@ -63,7 +63,7 @@ A Plugin can have an Agent work without writing into any chat: `runBackgroundTur
 - It opens like any Session: the Agent's Workspace and profile, the Plugins' `SessionOpening` contributions (Memory, tools) and Caw's skills. The Caw system prompt says it is a background task whose output nobody sees.
 - It runs outside the live-Session pool: open, send the prompt, collect text until the Turn ends, close. It fails after 10 min (`CAW_BACKGROUND_TURN_TIMEOUT`).
 - `SessionOpened`, `TurnStarted`, `HarnessEventReceived`, `TurnEnded` and `SessionClosed` (reason `finished`) are published; `ReplySent` is not, so the Transcript does not record it. `TurnInput` and `OutboundReply` interceptors do not run.
-- Channel tools such as `react` fail with a tool error there.
+- Tools that act on the current Conversation fail with a tool error there.
 
 ### Lost Session recovery
 
@@ -95,13 +95,10 @@ text
 
 ### Outbound (to the Channel)
 
-- Each finished assistant text block is posted as a message, chunked to 2000 chars. No streaming edits.
-- A typing indicator is refreshed while a Turn runs.
+- Each finished assistant text block is posted as a message; the Channel splits it to the platform's length limit. No streaming edits.
+- A typing indicator is shown while a Turn runs.
 - Tool calls are hidden; a plugin can surface them.
-- Reactions:
-  - The Discord plugin exposes a `react(messageId, emoji)` tool with a configurable allowed list (default 👀 ✅ 👍 ❤️ 😂 🤔 🎉 ⚠️).
-  - A Turn may end with a reaction only.
-  - ❌ (Turn failed, plus a short error reply) and ⏹️ (`/stop`) are set automatically on the triggering messages.
+- Reactions: ❌ (Turn failed, plus a short error reply) and ⏹️ (`/stop`) are set automatically on the triggering messages, on a Channel that keeps reactions.
 
 ## Harness interface
 
@@ -121,7 +118,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 - `effort` comes from the profile; the default is `medium`.
 - The system prompt is the `claude_code` preset plus a short fixed Caw append. It tells the agent:
   - it is Caw, talking through `<Channel>`;
-  - to write Discord markdown;
+  - to write the Channel's markup (Markdown on the web Channel);
   - to run `caw guide` to learn its controls.
 
   `snapshot` stays at its default so the prompt is stable for the Session's lifetime.
@@ -203,10 +200,10 @@ Core keeps no projection or message table: the Channel is the history. The `even
 - Commands:
   - `start | stop | status | install`
   - `install` is the first-run setup wizard. Each step lists what installed plugins offer, never a hardcoded menu:
-    1. Pick a Channel (Discord today) and enter its config. The Discord bot token is checked live and saved to `~/.caw/.env`. If the bot is in no server, the wizard prints an invite URL.
+    1. Pick a Channel (web today) and enter its config. Secrets a Channel checks are saved to `~/.caw/.env`. The web Channel asks nothing; the wizard's next steps name `caw web`, which prints the app's address.
     2. Pick a Harness (Claude today) and its options. These become the `default` Harness profile.
-    3. Pick which feature plugins to enable.
-    4. Ask whether to start Caw at login (default yes). Yes writes and loads a launchd plist (macOS first) or a systemd user unit; no starts the daemon in the background now. Either way Caw is running when the wizard ends, restarted if it already ran.
+    3. Pick which feature plugins to enable. The built-ins enabled by default are preselected and taken under `--yes`.
+    4. Ask whether to start Caw at login (default yes). Yes writes and loads a launchd plist (macOS first) or a systemd user unit; no starts the daemon in the background now and removes this Caw home's service if one exists. Each Caw home has its own service: the default `~/.caw` is labeled `caw`, any other home `caw-<first 8 hex characters of the SHA-256 of its path>`, so installing one home never touches another's. Either way Caw is running when the wizard ends, restarted if it already ran.
 
     Every prompt has a flag, so `install` also runs non-interactively. Plugins take part through an optional `setup` in their definition.
   - `logs [-f]`
@@ -223,14 +220,6 @@ Core keeps no projection or message table: the Channel is the history. The `even
 - Logs are structured JSON in `~/.caw/logs/caw.log`. No telemetry.
 
 ## Built-in plugins
-
-### discord
-
-- Channel implementation: guild channels, threads, and DMs.
-- Reply mode handling, typing indicator, 2000-char chunking.
-- The `react` tool and automatic ❌ / ⏹️.
-- Bot token comes from env (`~/.caw/.env`).
-- A bot with no avatar gets Caw's raven when it connects. An avatar set in the Discord developer portal is never replaced.
 
 ### claude
 

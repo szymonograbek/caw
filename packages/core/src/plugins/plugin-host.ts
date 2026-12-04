@@ -44,7 +44,10 @@ export interface PluginEntry {
 export class PluginHost extends Context.Service<
   PluginHost,
   {
-    /** Records new built-ins (enabled, last in order), loads installed ones, starts every enabled one. */
+    /**
+     * Records the built-ins (`PluginRows.syncBuiltins`), loads installed
+     * Plugins, and starts every enabled one.
+     */
     readonly start: (builtins: ReadonlyArray<LoadedPlugin>) => Effect.Effect<void>;
     /** Every installed Plugin, in Plugin order. */
     readonly list: Effect.Effect<ReadonlyArray<PluginEntry>>;
@@ -200,7 +203,7 @@ export class PluginHost extends Context.Service<
 
       return {
         start: Effect.fn("PluginHost.start")(function* (builtins: ReadonlyArray<LoadedPlugin>) {
-          yield* Effect.forEach(builtins, (plugin) => rows.add(plugin.name, "builtin", "builtin"));
+          yield* rows.syncBuiltins(builtins);
           yield* syncOrder;
 
           const all = yield* rows.list;
@@ -243,7 +246,12 @@ export class PluginHost extends Context.Service<
 
           yield* stop(installed.name);
           yield* Ref.update(known, (all) => new Map(all).set(plugin.name, plugin));
-          yield* rows.add(installed.name, source, installed.version);
+          yield* rows.add({
+            name: installed.name,
+            source,
+            version: installed.version,
+            enabled: true,
+          });
           yield* syncOrder;
           yield* pluginsChanged;
           yield* Effect.flatMap(rowOf(installed.name), startRow).pipe(Effect.orDie);

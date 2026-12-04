@@ -32,7 +32,7 @@ const room = ConversationId.make("room-1");
 const conversationRecord = (core: Core, id: ConversationId) =>
   new Conversation({
     id,
-    channel: ChannelName.make("discord"),
+    channel: ChannelName.make("web"),
     externalId: ExternalConversationId.make(`external-${id}`),
     parentId: Option.fromNullishOr(core.threads.get(id)),
     agentId: AgentId.make(core.threads.get(id) ?? id),

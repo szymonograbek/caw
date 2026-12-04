@@ -141,7 +141,7 @@ export const publish = (core: Core, type: string, data: Schema.Json) =>
 const conversationRecord = (id: ConversationId) =>
   new Conversation({
     id,
-    channel: ChannelName.make("discord"),
+    channel: ChannelName.make("web"),
     externalId: ExternalConversationId.make(`external-${id}`),
     parentId: Option.none(),
     agentId: ada,

@@ -10,7 +10,6 @@
   "dependencies": {
     "@caw/core": "workspace:*",
     "@caw/plugin-claude": "workspace:*",
-    "@caw/plugin-discord": "workspace:*",
     "@caw/plugin-dream": "workspace:*",
     "@caw/plugin-executor": "workspace:*",
     "@caw/plugin-memory": "workspace:*",

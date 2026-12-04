@@ -28,7 +28,7 @@ export const sqlite = SqliteClient.layer({ filename: ":memory:" });
 export const conversationOf = (agent: AgentId, id: string) =>
   new Conversation({
     id: ConversationId.make(id),
-    channel: ChannelName.make("discord"),
+    channel: ChannelName.make("web"),
     externalId: ExternalConversationId.make(`external-${id}`),
     parentId: Option.none(),
     agentId: agent,

@@ -13,7 +13,7 @@ import {
   taskDelivered,
 } from "./testing/transcript-plugin-fixture.ts";
 
-const discord = conversationOf(agentA, "discord-room");
+const room = conversationOf(agentA, "team-room");
 const web = conversationOf(agentA, "web-chat");
 const elsewhere = conversationOf(agentB, "b-room");
 
@@ -23,12 +23,12 @@ describe("transcript", () => {
   it.effect("numbers an Agent's entries from all its Conversations in one series", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-20T08:12:00Z")));
-      const { call, publish, recorded } = yield* startPlugin([discord, web, elsewhere]);
+      const { call, publish, recorded } = yield* startPlugin([room, web, elsewhere]);
 
       yield* publish(
-        said(discord, "Ada", "The deploy key lives in 1Password"),
+        said(room, "Ada", "The deploy key lives in 1Password"),
         said(elsewhere, "Bob", "Unrelated"),
-        replied(discord, "Noted."),
+        replied(room, "Noted."),
         said(web, "Ada", "And the staging host is kestrel"),
         taskDelivered(web, "Water the plants"),
       );
@@ -59,12 +59,12 @@ describe("transcript", () => {
 
   it.effect("never shows another Agent's entries", () =>
     Effect.gen(function* () {
-      const { call, publish, recorded } = yield* startPlugin([discord, elsewhere]);
+      const { call, publish, recorded } = yield* startPlugin([room, elsewhere]);
 
       yield* publish(said(elsewhere, "Bob", "The vault code is 4417"));
       yield* recorded(agentB, 1);
 
-      const tool = call(inConversation(discord));
+      const tool = call(inConversation(room));
 
       expect(yield* tool("transcript_search", { query: "vault code" })).toBe(
         "Nothing in the transcript matches.",
@@ -80,17 +80,17 @@ describe("transcript", () => {
 
   it.effect("ranks the entry with the exact phrase first", () =>
     Effect.gen(function* () {
-      const { call, publish, recorded } = yield* startPlugin([discord]);
+      const { call, publish, recorded } = yield* startPlugin([room]);
 
       yield* publish(
-        said(discord, "Ada", "The plan is green, and the light by the door is blue"),
-        said(discord, "Ada", "Light the green lamp tonight"),
-        said(discord, "Ada", "Our door is green; the green light means go"),
-        said(discord, "Ada", "Nothing to see here"),
+        said(room, "Ada", "The plan is green, and the light by the door is blue"),
+        said(room, "Ada", "Light the green lamp tonight"),
+        said(room, "Ada", "Our door is green; the green light means go"),
+        said(room, "Ada", "Nothing to see here"),
       );
       yield* recorded(agentA, 4);
 
-      const found = yield* call(inConversation(discord))("transcript_search", {
+      const found = yield* call(inConversation(room))("transcript_search", {
         query: "green light",
       });
 
@@ -107,10 +107,10 @@ describe("transcript", () => {
 
   it.effect("searches FTS syntax as plain words, and needs at least one word", () =>
     Effect.gen(function* () {
-      const { call, publish, recorded } = yield* startPlugin([discord]);
-      const tool = call(inConversation(discord));
+      const { call, publish, recorded } = yield* startPlugin([room]);
+      const tool = call(inConversation(room));
 
-      yield* publish(said(discord, "Ada", "Use the near-term plan, not the star one"));
+      yield* publish(said(room, "Ada", "Use the near-term plan, not the star one"));
       yield* recorded(agentA, 1);
 
       for (const query of [
@@ -137,11 +137,11 @@ describe("transcript", () => {
 
   it.effect("returns 10 search hits and 20 read entries by default, fewer when asked", () =>
     Effect.gen(function* () {
-      const { call, publish, recorded } = yield* startPlugin([discord]);
-      const tool = call(inConversation(discord));
+      const { call, publish, recorded } = yield* startPlugin([room]);
+      const tool = call(inConversation(room));
 
       yield* publish(
-        ...Array.from({ length: 25 }, (_, n) => said(discord, "Ada", `kettle note ${n + 1}`)),
+        ...Array.from({ length: 25 }, (_, n) => said(room, "Ada", `kettle note ${n + 1}`)),
       );
       yield* recorded(agentA, 25);
 
@@ -154,13 +154,13 @@ describe("transcript", () => {
   it.effect("reads from the first entry at or after an ISO time", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-20T08:00:00Z")));
-      const { call, publish, recorded } = yield* startPlugin([discord]);
-      const tool = call(inConversation(discord));
+      const { call, publish, recorded } = yield* startPlugin([room]);
+      const tool = call(inConversation(room));
 
-      yield* publish(said(discord, "Ada", "My favorite color is blue"));
+      yield* publish(said(room, "Ada", "My favorite color is blue"));
       yield* recorded(agentA, 1);
       yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-11-20T09:00:00Z")));
-      yield* publish(said(discord, "Ada", "It is green now"), replied(discord, "Noted."));
+      yield* publish(said(room, "Ada", "It is green now"), replied(room, "Noted."));
       yield* recorded(agentA, 3);
 
       expect(yield* tool("transcript_read", { from: "2026-11-20T08:30:00Z" })).toBe(

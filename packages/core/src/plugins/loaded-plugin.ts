@@ -30,13 +30,18 @@ export interface LoadedPlugin {
   readonly skillDir: Option.Option<string>;
   /** Its part in `caw install`; `None` for a feature Plugin. */
   readonly setup: Option.Option<PluginSetup>;
+  /** Whether a home that records it for the first time enables it; later runs keep the person's choice. */
+  readonly enabledByDefault: boolean;
   readonly layerFor: (
     settings: Schema.Json,
   ) => Effect.Effect<Layer.Layer<never, never, PluginServices>, InvalidPluginSettings>;
 }
 
 /** Erases a definition's settings type so built-ins of different Plugins fit one list. */
-export const fromDefinition = <Settings>(definition: PluginDefinition<Settings>): LoadedPlugin => {
+export const fromDefinition = <Settings>(
+  definition: PluginDefinition<Settings>,
+  options: { readonly enabledByDefault: boolean } = { enabledByDefault: true },
+): LoadedPlugin => {
   const decode = Schema.decodeUnknownEffect(definition.settings);
 
   return {
@@ -46,6 +51,7 @@ export const fromDefinition = <Settings>(definition: PluginDefinition<Settings>)
     events: definition.events,
     skillDir: definition.skillDir,
     setup: Option.fromNullishOr(definition.setup),
+    enabledByDefault: options.enabledByDefault,
     layerFor: (settings) =>
       decode(settings).pipe(
         Effect.mapError(

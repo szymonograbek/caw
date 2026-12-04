@@ -7,12 +7,12 @@ A minimal daemon that lets people talk to agent harnesses through chat platforms
 ### Messaging
 
 **Channel**:
-An integration with a chat platform through which messages arrive and replies are sent (e.g. Discord).
+An integration with a chat platform through which messages arrive and replies are sent (e.g. the web app).
 _Avoid_: Adapter, connector, platform, transport
 
 **Conversation**:
-One addressable place inside a Channel where messages are exchanged: a Discord text channel, thread, or DM. Each Conversation is bound to one Agent.
-_Avoid_: Chat, room, Discord channel (when meaning the concept)
+One addressable place inside a Channel where messages are exchanged, such as an Agent's web chat, or a room, thread or direct chat on a chat platform. Each Conversation is bound to one Agent.
+_Avoid_: Chat, room, channel (when meaning the concept)
 
 **Reply mode**:
 How a Conversation maps messages to Sessions: `threaded` (each top-level message opens a new thread with its own Session) or `inline` (the Conversation is one Session; a thread a person opens forks a new Session).
@@ -34,7 +34,7 @@ _Avoid_: Provider, backend, model, engine
 
 **Session**:
 One resumable Harness session, owned by a Conversation or by one Background Turn of an Agent.
-_Avoid_: Thread (Discord meaning), run, chat
+_Avoid_: Thread (chat-platform meaning), run, chat
 
 **Turn**:
 One cycle of the Harness working on input until it stops and waits for more.

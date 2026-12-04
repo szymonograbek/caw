@@ -1,25 +1,25 @@
 # Install wizard
 
-`caw install` is the first-run setup. It walks through Channel, Channel config (the Discord token is checked live), Harness and model (written as the `default` profile), feature plugins, and whether to start Caw at login (default yes: writes and loads a launchd agent; no: starts the daemon in the background). It ends with Caw running. Every prompt has a flag, so it also runs non-interactively.
+`caw install` is the first-run setup. It walks through the Channel (web, which asks nothing), the Harness and its model, effort and Claude Code settings (saved as the `default` profile), feature plugins (all on except executor), and whether to start Caw at login. Yes writes and loads this home's launchd agent or systemd unit; No starts the daemon in the background. It ends with Caw running. Every prompt has a flag, so it also runs non-interactively.
 
 ## Sub-features
 
 - `install-flags` is the full setup from flags (what `V setup` runs).
-- `install-interactive` is the prompted flow in a TTY.
-- `install-bad-token` re-asks after Discord rejects a token.
+- `install-interactive` is the prompted flow in a terminal.
 
 ## How to get to it (user POV)
 
-- Run `caw install` in a terminal.
+- `caw install` in a terminal, then `caw web` for the app's address.
 
-## Driving it with caw-verify.sh
+## Driving it
 
-Preconditions: a fresh `CAW_HOME` (point `CAW_HOME` at a new temp dir for this feature instead of the checkout's `.caw-dev`).
+Preconditions: a fresh home. Point `CAW_HOME` at a new temp directory and set `CAW_WEB_PORT=0`, instead of using the checkout's `.caw-dev`.
 
-- **Flags.** `CAW_HOME=<tmp> bun packages/cli/src/main.ts install --yes --channel discord --discord-token-file <file> --harness claude --model sonnet --plugins memory,scheduler,profiles --no-service`. Output includes `Bot: <bot name>`, `Servers: <test server name>`, `Saved profile default  harness=claude  model=sonnet`, `Caw is running (pid N)` and `Caw is set up.`, and no Message Content warning (the intent is on). `<tmp>/.env` is mode 600.
-- **Interactive.** Run `caw install` in a PTY (`script -q /dev/null bun packages/cli/src/main.ts install`). Pick Discord and paste a fake token: it prints `Discord rejected the bot token.` and asks again. Ctrl-C prints `Setup cancelled.` and exits 1.
+- **Flags.** `CAW_HOME=<tmp> CAW_WEB_PORT=0 bun packages/cli/src/main.ts install --yes --channel web --harness claude --model sonnet --no-service`. The output shows `Caw serves the web app on this computer only.`, the features `memory, transcript, scheduler, triggers, profiles, dream`, `No` under `Start Caw at login?`, `Caw is running (pid N)` and `Caw is set up. Say hello through the Web Channel.` Then `CAW_HOME=<tmp> bun packages/cli/src/main.ts status` lists every plugin `running` except `executor  disabled`, and `... web` prints `app http://caw.localhost:<port>`.
+- **Interactive.** Run it in a PTY: `CAW_HOME=<tmp> CAW_WEB_PORT=0 script -q /dev/null bun packages/cli/src/main.ts install`. Each step waits for a choice. Ctrl-C prints `Setup cancelled.` and exits 1.
+- **Clean up.** `CAW_HOME=<tmp> bun packages/cli/src/main.ts stop`, then delete `<tmp>`.
 
 ## Gotchas
 
-- Always pass `--no-service` on the operator's machine (or answer No): the default installs and loads a launchd agent. Stop the daemon it starts with `CAW_HOME=<tmp> caw stop` afterwards.
-- The interactive happy path with the real token has not been driven by hand. The flag path covers the same steps.
+- Pass `--no-service` (or answer No) on a shared machine. With Yes, each home gets its own service label, but it still starts at the person's login.
+- `caw web` prints the bearer token on its `token` line. Read only the `app` line.

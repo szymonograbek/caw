@@ -51,7 +51,7 @@ export type ChannelInput = Data.TaggedEnum<{
     readonly conversation: ExternalConversationId;
     readonly place: ConversationPlace;
     readonly command: ChannelCommandName;
-    /** Answers the command on the platform (e.g. a Discord interaction reply). Call exactly once. */
+    /** Answers the command on the platform (e.g. a reply only its sender sees). Call exactly once. */
     readonly respond: (text: string) => Effect.Effect<void, ChannelError>;
   };
 }>;
@@ -73,7 +73,7 @@ export class ChannelError extends Schema.TaggedError<
  */
 export interface Channel {
   readonly name: ChannelName;
-  /** Text for the system prompt naming the markup this platform renders, e.g. "Discord markdown". */
+  /** Text for the system prompt naming the markup this platform renders, e.g. "Markdown". */
   readonly markup: string;
   readonly inputs: Stream.Stream<ChannelInput, ChannelError>;
   /** Posts `text`, split into as many platform messages as needed, in order. */

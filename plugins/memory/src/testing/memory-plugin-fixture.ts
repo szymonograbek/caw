@@ -97,7 +97,7 @@ export const openSession = (registered: Registered, agent: AgentId) =>
     interceptor.handle({
       agent: new Agent({
         id: agent,
-        name: "discord room",
+        name: "team room",
         description: Option.none(),
         profile: Option.none(),
       }),

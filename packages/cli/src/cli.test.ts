@@ -44,14 +44,14 @@ const caw = (home: string, argv: ReadonlyArray<string>, extra: Record<string, st
     return { code, stdout: stdout.trim(), stderr: stderr.trim() };
   });
 
-/** `caw start` in the background, without a Discord token; killed with the scope. */
-const startDaemon = (home: string) =>
+/** `caw start` in the background with `extra` env; killed with the scope. */
+const startDaemon = (home: string, extra: Record<string, string> = {}) =>
   Effect.gen(function* () {
     yield* Effect.acquireRelease(
       Effect.sync(() =>
         Bun.spawn([process.execPath, main, "start"], {
           cwd: home,
-          env: environment(home),
+          env: environment(home, extra),
           stdout: "ignore",
           stderr: "ignore",
         }),
@@ -113,7 +113,8 @@ describe("caw", () => {
       Effect.gen(function* () {
         const home = yield* temporaryHome;
 
-        yield* startDaemon(home);
+        // An invalid port makes the web Plugin fail to start.
+        yield* startDaemon(home, { CAW_WEB_PORT: "not-a-port" });
 
         const again = yield* caw(home, ["start"]);
         const status = yield* caw(home, ["status"]);
@@ -128,7 +129,7 @@ describe("caw", () => {
           "default",
         ]);
 
-        const disabled = yield* caw(home, ["plugin", "disable", "discord"]);
+        const disabled = yield* caw(home, ["plugin", "disable", "web"]);
         const listed = yield* caw(home, ["plugin", "list"]);
         const unknown = yield* caw(home, ["nope"]);
 
@@ -150,14 +151,14 @@ describe("caw", () => {
         expect(again).toMatchObject({ code: 1 });
         expect(again.stderr).toMatch(/^Caw is already running \(pid \d+\)\.$/);
         expect(status.code).toBe(0);
-        expect(status.stdout).toMatch(/discord +failed: .*DISCORD_TOKEN/);
+        expect(status.stdout).toMatch(/web +failed: .*CAW_WEB_PORT/);
         expect(status.stdout).toMatch(/claude +running/);
         expect(added).toMatchObject({
           code: 0,
           stdout: "Saved profile default  harness=claude  model=sonnet",
         });
         expect(disabled.code).toBe(0);
-        expect(listed.stdout).toMatch(/^discord +disabled +\(built in\)$/m);
+        expect(listed.stdout).toMatch(/^web +disabled +\(built in\)$/m);
         expect(unknown).toMatchObject({ code: 1, stderr: "Unknown command: nope" });
         expect(outside).toMatchObject({ code: 1, stderr: "No conversation c-missing." });
         expect(fromShim).toMatch(/^Caw is running/);

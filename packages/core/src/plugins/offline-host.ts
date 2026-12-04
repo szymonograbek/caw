@@ -23,14 +23,14 @@ export class OfflineHost extends Context.Service<
   {
     /** Installed external Plugins; one that fails to load is left out. */
     readonly installed: Effect.Effect<ReadonlyArray<LoadedPlugin>>;
-    /** Sets entries in `<home>/.env`, keeping its other lines; the file stays private (0600). */
+    /** Sets entries in `<home>/.env`, keeping its other lines; the file stays private (0600). No entries leave it untouched. */
     readonly saveEnv: (
       entries: Readonly<Record<string, string>>,
     ) => Effect.Effect<void, HostFileError>;
     /** `caw plugin add` without a daemon; the daemon starts it on its next start. */
     readonly add: (source: string, cwd: string) => Effect.Effect<PluginName, PluginInstallError>;
     /**
-     * Records the built-ins as the daemon's first start would, then sets each
+     * Records the built-ins as the daemon's start does, then sets each
      * listed Plugin's enabled flag. Unlisted Plugins keep theirs.
      */
     readonly setEnabled: (
@@ -61,6 +61,10 @@ export class OfflineHost extends Context.Service<
       const saveEnv = Effect.fn("OfflineHost.saveEnv")(function* (
         entries: Readonly<Record<string, string>>,
       ) {
+        if (Object.keys(entries).length === 0) {
+          return;
+        }
+
         const contents = Option.getOrElse(yield* files.readText(home.envFile), () => "");
 
         yield* files.ensureDirectory(home.root);
@@ -88,7 +92,12 @@ export class OfflineHost extends Context.Service<
         const resolved = resolvePluginSource(source, cwd);
         const plugin = yield* installer.install(resolved);
 
-        yield* rows.add(plugin.name, resolved, plugin.version);
+        yield* rows.add({
+          name: plugin.name,
+          source: resolved,
+          version: plugin.version,
+          enabled: true,
+        });
 
         return plugin.name;
       });
@@ -97,7 +106,7 @@ export class OfflineHost extends Context.Service<
         builtins: ReadonlyArray<LoadedPlugin>,
         choices: ReadonlyArray<readonly [PluginName, boolean]>,
       ) {
-        yield* Effect.forEach(builtins, (plugin) => rows.add(plugin.name, "builtin", "builtin"));
+        yield* rows.syncBuiltins(builtins);
         yield* Effect.forEach(choices, ([name, enabled]) => rows.setEnabled(name, enabled));
       });
 

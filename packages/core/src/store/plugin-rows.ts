@@ -1,5 +1,5 @@
 import { PluginName } from "@gloaming/caw-plugin-sdk/ids";
-import { asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, max, notInArray } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { Database } from "./database.ts";
@@ -25,6 +25,13 @@ export class PluginRow extends Schema.Class<PluginRow, { readonly brand: unique 
   settings: Schema.fromJsonString(Schema.Json),
 }) {}
 
+export interface Builtin {
+  readonly name: PluginName;
+  readonly enabledByDefault: boolean;
+}
+
+const builtinSource = "builtin";
+
 const decodeRow = Schema.decodeUnknownEffect(PluginRow);
 const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
@@ -34,8 +41,22 @@ export class PluginRows extends Context.Service<
   {
     readonly list: Effect.Effect<ReadonlyArray<PluginRow>>;
     readonly get: (name: PluginName) => Effect.Effect<Option.Option<PluginRow>>;
-    /** Adds the Plugin enabled, last in order, with default settings; keeps an existing row. */
-    readonly add: (name: PluginName, source: string, version: string) => Effect.Effect<void>;
+    /**
+     * Adds the Plugin last in order, with default settings and `enabled`. An
+     * existing row is kept as it is, enabled flag included.
+     */
+    readonly add: (plugin: {
+      readonly name: PluginName;
+      readonly source: string;
+      readonly version: string;
+      readonly enabled: boolean;
+    }) => Effect.Effect<void>;
+    /**
+     * Makes the built-in rows match `builtins`: adds the missing ones with
+     * their default enabled flag, and removes rows of built-ins that no longer
+     * ship. Rows already recorded keep their enabled flag, order and settings.
+     */
+    readonly syncBuiltins: (builtins: ReadonlyArray<Builtin>) => Effect.Effect<void>;
     readonly setEnabled: (name: PluginName, enabled: boolean) => Effect.Effect<void>;
     readonly setSettings: (name: PluginName, settings: Schema.Json) => Effect.Effect<void>;
     /** Gives each Plugin its position in `order`, which lists every Plugin. */
@@ -57,6 +78,22 @@ export class PluginRows extends Context.Service<
         .orderBy(asc(pluginsTable.order))
         .pipe(Effect.orDie, Effect.flatMap(Effect.forEach(toRow)));
 
+      const add = Effect.fn("PluginRows.add")(function* (plugin: {
+        readonly name: PluginName;
+        readonly source: string;
+        readonly version: string;
+        readonly enabled: boolean;
+      }) {
+        const [last] = yield* db.select({ order: max(pluginsTable.order) }).from(pluginsTable);
+
+        const order = (last?.order ?? -1) + 1;
+
+        yield* db
+          .insert(pluginsTable)
+          .values({ ...plugin, order })
+          .onConflictDoNothing();
+      }, Effect.orDie);
+
       return {
         list,
         get: Effect.fn("PluginRows.get")(function* (name: PluginName) {
@@ -71,19 +108,36 @@ export class PluginRows extends Context.Service<
             onSome: (row) => Effect.asSome(toRow(row)),
           });
         }),
-        add: Effect.fn("PluginRows.add")(function* (
-          name: PluginName,
-          source: string,
-          version: string,
+        add,
+        syncBuiltins: Effect.fn("PluginRows.syncBuiltins")(function* (
+          builtins: ReadonlyArray<Builtin>,
         ) {
-          const [last] = yield* db.select({ order: max(pluginsTable.order) }).from(pluginsTable);
+          const dropped = yield* db
+            .delete(pluginsTable)
+            .where(
+              and(
+                eq(pluginsTable.source, builtinSource),
+                notInArray(
+                  pluginsTable.name,
+                  builtins.map((plugin) => plugin.name),
+                ),
+              ),
+            )
+            .returning({ name: pluginsTable.name });
 
-          const order = (last?.order ?? -1) + 1;
-
-          yield* db
-            .insert(pluginsTable)
-            .values({ name, source, version, enabled: true, order })
-            .onConflictDoNothing();
+          yield* Effect.forEach(dropped, ({ name }) =>
+            Effect.logInfo("Removed a built-in Plugin that no longer ships").pipe(
+              Effect.annotateLogs({ plugin: name }),
+            ),
+          );
+          yield* Effect.forEach(builtins, (plugin) =>
+            add({
+              name: plugin.name,
+              source: builtinSource,
+              version: builtinSource,
+              enabled: plugin.enabledByDefault,
+            }),
+          );
         }, Effect.orDie),
         setEnabled: Effect.fn("PluginRows.setEnabled")(function* (
           name: PluginName,

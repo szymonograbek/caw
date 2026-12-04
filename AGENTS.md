@@ -1,12 +1,12 @@
 # Caw
 
-A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent SDK first) through Channels (Discord first), with everything beyond the core built as Plugins.
+A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent SDK first) through Channels (the web app first), with everything beyond the core built as Plugins.
 
 `CLAUDE.md` is a symlink to this file: edit `AGENTS.md`.
 
 ## Stack
 
-Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plugins import), `packages/core` (`@caw/core`), `packages/cli` (`@gloaming/caw`, bin `caw` from `src/main.ts`), `packages/web` (`@caw/web`, the browser client for the web Channel), and `plugins/{discord,claude,memory,scheduler,profiles}` (`@caw/plugin-<name>`). Only `@gloaming/caw` and `@gloaming/caw-plugin-sdk` are meant for npm; `@caw/*` packages stay private. Packages reference each other with `workspace:*`, and each runtime dependency lives only in the package that uses it.
+Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plugins import), `packages/core` (`@caw/core`), `packages/cli` (`@gloaming/caw`, bin `caw` from `src/main.ts`), `packages/web` (`@caw/web`, the browser client for the web Channel), and `plugins/{web,claude,memory,transcript,dream,scheduler,triggers,executor,profiles}` (`@caw/plugin-<name>`). Only `@gloaming/caw` and `@gloaming/caw-plugin-sdk` are meant for npm; `@caw/*` packages stay private. Packages reference each other with `workspace:*`, and each runtime dependency lives only in the package that uses it.
 
 | Package                                           | Version    | Where                                                                              |
 | ------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------- |
@@ -18,7 +18,6 @@ Bun workspaces: `packages/sdk` (`@gloaming/caw-plugin-sdk`, the only package plu
 | `drizzle-orm` (`drizzle-orm/effect-sqlite-bun`)   | 1.0.0-rc.5 | core                                                                               |
 | `@typeonce/effect-machine`                        | 0.46.0     | core                                                                               |
 | `@anthropic-ai/claude-agent-sdk`                  | 0.3.329    | plugins/claude                                                                     |
-| `discord.js`                                      | 14.28.1    | plugins/discord                                                                    |
 | `@effect/ui-devtools`                             | 4.2.0      | packages/web (dev); the dev overlay and its MCP server, in `vite dev` only         |
 | `@effect/platform-node`                           | 4.2.0      | packages/web (dev); a peer of `@effect/ui-devtools`                                |
 | `@stylexjs/stylex`, `@stylexjs/unplugin`          | 0.19.2     | packages/web; `@stylexjs/eslint-plugin` 0.19.2 at root (dev)                       |

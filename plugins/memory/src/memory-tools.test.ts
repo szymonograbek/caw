@@ -32,12 +32,12 @@ describe("memory tools", () => {
   it.effect("shares agent Memories across the Agent's Conversations and no further", () =>
     Effect.gen(function* () {
       const registered = yield* startPlugin;
-      const fromDiscord = call(registered, inConversation(agentA, "discord-room"));
+      const fromRoom = call(registered, inConversation(agentA, "team-room"));
       const fromWeb = call(registered, inConversation(agentA, "web-chat"));
       const fromOtherAgent = call(registered, inConversation(agentB));
 
-      yield* fromDiscord("memory_save", { scope: "agent", title: "A only", body: "a" });
-      yield* fromDiscord("memory_save", { scope: "global", title: "Everyone", body: "g" });
+      yield* fromRoom("memory_save", { scope: "agent", title: "A only", body: "a" });
+      yield* fromRoom("memory_save", { scope: "global", title: "Everyone", body: "g" });
 
       const listedOnWeb = yield* fromWeb("memory_list", {});
       const readOnWeb = yield* fromWeb("memory_read", { id: 1 });

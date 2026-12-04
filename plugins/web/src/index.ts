@@ -13,6 +13,7 @@ import { dashboardGuide, pagesGuide, webGuide } from "./guide.ts";
 import { MainAgent } from "./main-agent.ts";
 import { listening } from "./listening.ts";
 import { WebSettings } from "./settings.ts";
+import { webSetup } from "./setup.ts";
 import { webApi } from "./web-api.ts";
 import { WebChat } from "./web-chat.ts";
 import { WebMessageStore } from "./web-message-store.ts";
@@ -110,6 +111,7 @@ export const webPlugin = (clientFiles: Layer.Layer<WebClientFiles>) =>
     guide: [webGuide, pagesGuide, dashboardGuide],
     events: [],
     skillDir: Option.none(),
+    setup: webSetup,
     layer: (settings) =>
       Layer.unwrap(
         Effect.map(webToken, (token) =>

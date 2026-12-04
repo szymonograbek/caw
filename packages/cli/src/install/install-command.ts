@@ -80,7 +80,10 @@ const pick = <R extends Role>(
       : found;
   });
 
-/** Which feature Plugins to enable: `--plugins`, all under `--yes`, or picked (all preselected). */
+/**
+ * Which feature Plugins to enable: `--plugins`, or the ones enabled by
+ * default, taken under `--yes` and preselected when picking.
+ */
 const pickFeatures = (
   asking: Asking,
   features: ReadonlyArray<LoadedPlugin>,
@@ -89,6 +92,7 @@ const pickFeatures = (
   Effect.gen(function* () {
     const ui = yield* WizardUi;
     const names = features.map((plugin) => plugin.name);
+    const defaults = features.flatMap((plugin) => (plugin.enabledByDefault ? [plugin.name] : []));
 
     const choices = features.map((plugin) => ({
       value: plugin.name,
@@ -99,10 +103,10 @@ const pickFeatures = (
     const chosen = yield* ask(asking, {
       message: "Features",
       given: Option.map(given, splitNames),
-      fallback: Option.some(names),
+      fallback: Option.some(defaults),
       missing: "Pass --plugins.",
       describe: (picked) => picked.join(", ") || "none",
-      prompt: ui.multiselect("Features", choices, names),
+      prompt: ui.multiselect("Features", choices, defaults),
     });
 
     const unknown = chosen.filter((name) => !names.some((known) => known === name));
@@ -180,11 +184,13 @@ export const installCommand = (
         const channel = yield* pick(asking, "Channel", channels, input.channel);
         const channelConfig = yield* configureWith(asking, answers, channel.setup);
 
+        const envKeys = Object.keys(channelConfig.env);
+
+        const saved =
+          envKeys.length === 0 ? [] : [`Saved ${envKeys.join(", ")} to ${home.envFile}`];
+
         yield* offline.saveEnv(channelConfig.env);
-        yield* ui.lines([
-          ...channelConfig.report,
-          `Saved ${Object.keys(channelConfig.env).join(", ")} to ${home.envFile}`,
-        ]);
+        yield* ui.lines([...channelConfig.report, ...saved]);
 
         const harness = yield* pick(asking, "Harness", harnesses, input.harness);
         const harnessConfig = yield* configureWith(asking, answers, harness.setup);
@@ -273,7 +279,8 @@ export const installCommand = (
 
         yield* startCaw(launch);
 
-        yield* ui.outro(`Caw is set up. Say hello on ${channel.setup.title}.`, [
+        yield* ui.outro(`Caw is set up. Say hello through the ${channel.setup.title} Channel.`, [
+          ...(channelConfig.open === undefined ? [] : [channelConfig.open]),
           ["caw status", "check on it"],
           ["caw guide", "what it can do"],
           ["caw logs -f", "follow its log"],
