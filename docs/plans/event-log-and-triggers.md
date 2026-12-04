@@ -1,0 +1,81 @@
+# Event log and Triggers
+
+Decisions are in [ADR 0007](../adr/0007-event-log-and-triggers.md). This plan is the contract the commits build to.
+
+## Commits in landing order
+
+| #   | Commit                                                     | Depends on |
+| --- | ---------------------------------------------------------- | ---------- |
+| 1   | `docs:` ADR 0007, glossary, spec, this plan                | none       |
+| 2   | `feat(core):` the Event log, `publishEvent`, `caw event`   | 1          |
+| 3   | `feat(core,claude):` structured answers from a small model | 1          |
+| 4   | `feat(triggers):` Triggers Plugin                          | 2, 3       |
+| 5   | `feat(executor):` Executor Plugin with Gmail Events        | 2          |
+
+## 2. The Event log
+
+- **Types** in `packages/sdk/src/event-log.ts`:
+  - `EventSource`: `core`, `custom` or a `PluginName`. `EventName`: lowercase letters, digits and `_`, starting with a letter. `EventType`: branded `<source>.<name>`, parsed by one function.
+  - `EventSeq`: branded positive integer.
+  - `LoggedEvent`: `Schema.Class` with `seq`, `type`, `data: Schema.Json`, `at: DateTime.Utc`.
+  - `EventKind`: `{ name: EventName, summary: string, fields: ReadonlyArray<{ path: string, summary: string }> }`, what `caw event kinds` prints so an Agent knows what it can filter on.
+- **Table** `events` (core migration): `seq INTEGER PRIMARY KEY AUTOINCREMENT`, `type TEXT NOT NULL`, `key TEXT` (nullable), `data_json TEXT NOT NULL`, `at` (follow how other core tables store time). Unique index on `(type, key)`; SQLite treats NULL keys as distinct. Index on `type`.
+- **Publishing**:
+  - `PluginContext.publishEvent(name: EventName, data: Schema.Json, options?: { key?: string })` returns `Option<LoggedEvent>`, `None` when the key was taken. The type is `<plugin name>.<name>`, so a Plugin can only publish under its own name.
+  - Core publishes `core.turn_ended` `{ agentId, sessionId, conversationId: string | null, outcome, background: boolean }` when a Turn ends.
+  - The insert finishes before the method returns; readers are woken after it.
+- **Reading**: `Caw.eventLog` with
+  - `after(seq: EventSeq | 0): Stream<LoggedEvent>`: every Event with a greater seq, in order, then each new one as it is logged. No gap and no duplicate between the replay and the live part (wake readers with a signal and re-query from the last seq, rather than streaming payloads from a PubSub).
+  - `latest: Effect<EventSeq | 0>`, so a new reader can start from now.
+- **Kinds**: `PluginDefinition` gains `events: ReadonlyArray<EventKind>` (pure data, like `guide`; existing Plugins declare `[]`). Core declares its own for `core.turn_ended`.
+- **Retention**: Events older than 30 days are deleted at start and once a day.
+- **CLI** (core command `event`):
+  - `caw event kinds`: every enabled source's kinds with their fields, plus `custom.*`.
+  - `caw event list [--type <type>] [--limit <n, default 20, max 100>]`: newest first, one line each with seq, type, time and the data as compact JSON.
+  - `caw event emit <name> [--data <json>] [--key <key>]`: logs `custom.<name>`; prints the seq, or says the key was already logged.
+- **Guide**: a core `events` page.
+
+## 3. Structured answers from a small model
+
+- `Harness` gains `answer(request: { profile: Profile, env, prompt: string, schema: JSON Schema object }): Effect<Schema.Json, HarnessError>`: one model call, no tools, no Session, no Memory, returning JSON valid for `schema`.
+- `Caw.answer({ agentId, prompt, schema: Schema.Codec<A, I> }): Effect<A, HarnessError | AgentNotFound>` uses the Agent's profile and its Harness, builds the JSON Schema from `schema`, and decodes the result with it (a result that does not decode is a `HarnessError`).
+- Claude: `query()` with `outputFormat: { type: "json_schema", schema }`, the model from a new `smallModel` setting of the claude Plugin (default `haiku`), no tools, no setting sources, one Turn; the result is the result message's `structured_output`.
+
+## 4. Triggers Plugin (`plugins/triggers`)
+
+- **Tables**:
+  - `plugin_triggers_triggers`: `id` (branded `TriggerId`, `trg_` plus random), `agent_id`, `conversation_id`, `event_type`, `filters_json`, `condition` (nullable), `prompt`, `max_per_hour` (default 10), `created_at`.
+  - `plugin_triggers_firings`: `trigger_id`, `event_seq`, `status` (`pending | delivered | skipped`), `reason` (nullable: why skipped, or the condition's reason), `at`; primary key `(trigger_id, event_seq)`. Removing a Trigger removes its firings.
+- **Filters**: a list of `{ path, op: Equals | Contains, value }` on dotted paths into `data`. `Equals` compares the scalar's string form; `Contains` is case-insensitive substring. Every filter must hold. Pure functions in the domain, property-tested.
+- **Matching** (`Triggers` service, one fiber in the Plugin's scope):
+  - At start: deliver `pending` firings, then read `cursor` (`EventSeq`) from the key-value store, defaulting to `eventLog.latest` so a new install never fires on old Events.
+  - For each Event from `eventLog.after(cursor)`, for each Trigger of that type, in order of creation: skip when a firing row exists; else check filters; then the hourly limit (delivered firings in the last hour, from the clock); then the condition through `Caw.answer` with schema `{ matches: boolean, reason: string }`, retried 3 times with backoff. No match or over the limit: write a `skipped` row with the reason (filter misses write no row). Match: write `pending`, deliver, mark `delivered`. A condition that fails after retries is logged and written `skipped` with reason `condition check failed`. Save the cursor after each Event.
+  - Delivery is `Caw.deliverTask(conversationId, text)`, where `text` is the prompt, then `Trigger <id> fired on <type> (Event <seq>)`, the condition's reason when it has one, and the Event as `<event type="…" seq="…" at="…">` with its data as JSON. A gone Conversation removes the Trigger, as the scheduler does.
+- **CLI** `caw trigger`:
+  - `add --on <type> [--where <path>=<value> | <path>~<text>]... [--if <condition>] [--max-per-hour <n>] [--conversation <id>] <prompt>`: the Conversation defaults to `CAW_CONVERSATION_ID` and is required in a Background Turn; the Agent is the Conversation's. Prints the id. An unknown type is allowed (Plugins may not be enabled yet) but the reply warns.
+  - `list [--conversation <id>]`: id, type, filters, condition, limit, last delivered time and the count in the last 24 hours.
+  - `remove <id>`.
+  - `check <id> <seq>`: runs filters and the condition against a logged Event and prints the verdict and reason, delivering nothing, so an Agent can test a condition with the person before relying on it.
+- **Guide** page `triggers`: what a Trigger is; to propose one and add it only once the person agreed; `caw event kinds` and `caw event list` to see what exists; `check` to test; an example for email.
+
+## 5. Executor Plugin (`plugins/executor`)
+
+Executor has no push channel for a local process (no webhook sink, its app events go only to subscribed MCP clients), so the Plugin polls.
+
+- **`Executor` service**: runs `executor execute` (command from the `command` setting, default `executor`) with a JavaScript program, parses its JSON output at the boundary, and fails with a typed `ExecutorError` (including `approval-required` or `input-required`, which a daemon cannot answer).
+- **Gmail**: settings `gmail.accounts` (email addresses, default none) and `gmail.everySeconds` (default 60). Per account, the key-value store keeps the Gmail `historyId`.
+  - No `historyId` yet: read it from `users.getProfile` and publish nothing.
+  - Otherwise `users.history.list` with `historyTypes: ["messageAdded"]`, `labelId: "INBOX"`, every page; for at most 25 new message ids, read their headers; publish `email_received` with key `<account>:<messageId>` and data `{ account, messageId, threadId, from, to, subject, snippet, date, labels }`; then save the response's `historyId`.
+  - A stale `historyId` (404): log a warning, take the current one from the profile, publish nothing.
+  - One `executor execute` program polls every account, so an empty poll is one process.
+- **Kinds**: `email_received` with its fields.
+- **Guide** page `executor`: how to watch an account (`caw plugin set executor ...`) and an example Trigger.
+
+## Live check
+
+On this checkout's daemon (`bun run dev:setup`, Discord `#smoke`):
+
+1. `caw event emit ping --data '{"n":1}'` with a Trigger on `custom.ping` posts the task in the Conversation, and the agent answers.
+2. Kill the daemon with a `pending` firing or between publish and cursor save, restart, and see the delivery happen once it is back.
+3. A Trigger with `--if` skips a non-matching Event with a reason and delivers a matching one.
+4. With a Gmail account set, a real email that arrives produces `executor.email_received`.

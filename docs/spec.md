@@ -9,7 +9,7 @@ A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent 
 ## Architecture
 
 - **Core**: daemon lifecycle, Channel and Harness interfaces, sqlite store, routing, plugin SDK (Events + Interceptors), CLI RPC, Guide.
-- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `profiles`, `web`.
+- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `triggers`, `executor`, `profiles`, `web`.
 - **Repo**: Bun workspaces monorepo.
   - `packages/sdk` — public plugin API (types, Event union, Interceptor types, services). The only thing plugins import.
   - `packages/core` — daemon, store, routing, RPC.
@@ -183,7 +183,16 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 | `plugins` | name, source, version, enabled, order, settings_json |
 | `plugin_kv` | plugin, key, value_json |
 
-Core keeps no event log, projection, or message table: the Channel is the history. The `transcript` plugin keeps a searchable copy of what was said, per Agent.
+Core keeps no projection or message table: the Channel is the history. The `events` table is the Event log (below), not a record of what was said. The `transcript` plugin keeps a searchable copy of what was said, per Agent.
+
+## Event log and Triggers (ADR 0007)
+
+- The Event log is the core table `events`: `seq`, `type` (`<source>.<name>`), `key` (nullable, unique per type), `data_json`, `at`. Events older than 30 days are deleted at start and daily.
+- Core logs `core.turn_ended` `{ agentId, sessionId, conversationId, outcome, background }`. A Plugin publishes with `publishEvent(name, data, { key })`, always under its own name; an Event whose type and key are already logged is dropped. `caw event emit <name>` logs `custom.<name>`.
+- Readers follow the log from a cursor with `eventLog.after(seq)`, which replays and then follows it with no gap.
+- Each Plugin declares the kinds it publishes, with their fields, in its definition; `caw event kinds` lists them and `caw event list` shows recent Events.
+- The Harness's `answer` makes one tool-less model call that returns JSON for a schema; Plugins reach it as `Caw.answer`, run on the Agent's profile. Claude uses the claude Plugin's `smallModel` setting (default `haiku`).
+- Triggers are the `triggers` Plugin; the Executor Plugin publishes Gmail Events. Both are specified in `docs/plans/event-log-and-triggers.md`.
 
 ## Control surface (ADR 0002)
 
@@ -207,6 +216,8 @@ Core keeps no event log, projection, or message table: the Channel is the histor
   - `agent add <name> [--purpose] [--description] [--profile] | list | set [--agent <id>] [--name] [--description] [--profile]`. `list` prints each Agent's id, name and profile, then its description and Workspace.
   - `conversation set | show`
   - `schedule add | list | remove`
+  - `event kinds | list | emit`
+  - `trigger add | list | remove | check`
   - `memory export`
   - `dream run | status`
 - Logs are structured JSON in `~/.caw/logs/caw.log`. No telemetry.

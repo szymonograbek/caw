@@ -70,6 +70,14 @@ _Avoid_: Extension, addon, module
 A notification of something that happened in Caw, which Plugins can observe but not change.
 _Avoid_: Hook, signal, notification
 
+**Event log**:
+The durable, numbered record of Events an Agent can react to, each with a type written `<source>.<name>` and JSON data: a few of core's (`core.turn_ended`), those each Plugin publishes under its name (`executor.email_received`) and `custom.*` ones from `caw event emit`.
+_Avoid_: Queue, feed, history
+
+**Trigger**:
+An Agent's standing instruction, agreed with the person, to take a Turn in a Conversation when a matching Event is logged: an Event type, optional field filters, an optional plain-language condition a small model checks, a prompt and an hourly firing limit.
+_Avoid_: Listener, watcher, hook, rule
+
 **Interceptor**:
 A Plugin's handler at a named interception point that can change, block, or take over what is about to happen.
 _Avoid_: Hook, middleware, filter
