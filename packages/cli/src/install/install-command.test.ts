@@ -118,9 +118,15 @@ const fakeCaw = (alreadyRunning: boolean, serviceLoaded: boolean) =>
     }),
   );
 
-/** `caw <argv>` in this process, on `home`, with the daemon faked and macOS as the platform. */
+/** A user's home directory and the Caw home an install sets up. */
+interface Homes {
+  readonly user: string;
+  readonly caw: string;
+}
+
+/** `caw <argv>` in this process, on `homes`, with the daemon faked and macOS as the platform. */
 const caw = (
-  home: string,
+  homes: Homes,
   argv: ReadonlyArray<string>,
   alreadyRunning = false,
   serviceLoaded = false,
@@ -134,7 +140,7 @@ const caw = (
         WizardUi.recording(printed),
         Layer.succeed(HttpClient.HttpClient, offline),
         Layer.succeed(Invocation, {
-          cwd: home,
+          cwd: homes.user,
           conversationId: Option.none(),
           agentId: Option.none(),
           platform: "darwin",
@@ -147,10 +153,10 @@ const caw = (
           ConfigProvider.layer(
             ConfigProvider.fromEnv({
               env: {
-                CAW_HOME: home,
-                HOME: home,
+                CAW_HOME: homes.caw,
+                HOME: homes.user,
                 PATH: "/usr/bin",
-                CLAUDE_CONFIG_DIR: NodePath.join(home, ".claude"),
+                CLAUDE_CONFIG_DIR: NodePath.join(homes.user, ".claude"),
               },
             }),
           ),
@@ -159,13 +165,25 @@ const caw = (
     ),
   );
 
-/** Starts a test from nothing printed or run, in a fresh home. */
+/** Starts a test from nothing printed or run, in a fresh user home whose Caw home is the default `~/.caw`. */
 const freshHome = Effect.gen(function* () {
   printed.length = 0;
   ran.length = 0;
 
-  return yield* temporaryHome;
+  const user = yield* temporaryHome;
+
+  return { user, caw: NodePath.join(user, ".caw") };
 });
+
+const launchAgents = (homes: Homes) => NodePath.join(homes.user, "Library", "LaunchAgents");
+
+const exists = (path: string) =>
+  Effect.promise(() =>
+    Fs.access(path).then(
+      () => true,
+      () => false,
+    ),
+  );
 
 /** The `default` profile's env and effort, as the profiles Plugin stored them. */
 const defaultProfile = (home: string) => {
@@ -199,12 +217,13 @@ const pluginsTable = (home: string) => {
 describe("caw install", () => {
   it.live("sets Caw up from flags alone and starts it at login", () =>
     Effect.gen(function* () {
-      const home = yield* freshHome;
-      const env = NodePath.join(home, ".env");
+      const homes = yield* freshHome;
+      const env = NodePath.join(homes.caw, ".env");
 
+      yield* Effect.promise(() => Fs.mkdir(homes.caw, { recursive: true }));
       yield* Effect.promise(() => Fs.writeFile(env, "# mine\nOTHER=1\n"));
 
-      yield* caw(home, [
+      yield* caw(homes, [
         "install",
         "--yes",
         "--model",
@@ -217,7 +236,7 @@ describe("caw install", () => {
         "memory,profiles",
       ]);
 
-      const plist = NodePath.join(home, "Library", "LaunchAgents", "caw.plist");
+      const plist = NodePath.join(launchAgents(homes), "caw.plist");
 
       expect(printed).toEqual([
         "Caw setup",
@@ -230,7 +249,7 @@ describe("caw install", () => {
         "Claude Code settings to load: user, local",
         "Claude settings checked",
         expect.stringMatching(/^Claude Code: /),
-        `Claude config: ${NodePath.join(home, ".claude")}`,
+        `Claude config: ${NodePath.join(homes.user, ".claude")}`,
         "Features: memory, profiles",
         "Saved them as the default profile (caw profile list)",
         "Start Caw at login?: Yes",
@@ -249,11 +268,11 @@ describe("caw install", () => {
 
       expect(yield* Effect.promise(() => Fs.readFile(env, "utf8"))).toBe("# mine\nOTHER=1\n");
 
-      expect(defaultProfile(home)).toEqual({
-        env: { CLAUDE_CONFIG_DIR: NodePath.join(home, ".claude") },
+      expect(defaultProfile(homes.caw)).toEqual({
+        env: { CLAUDE_CONFIG_DIR: NodePath.join(homes.user, ".claude") },
         effort: "high",
       });
-      expect(pluginsTable(home)).toEqual([
+      expect(pluginsTable(homes.caw)).toEqual([
         { name: "web", enabled: 1 },
         { name: "claude", enabled: 1 },
         { name: "memory", enabled: 1 },
@@ -267,7 +286,7 @@ describe("caw install", () => {
 
       const contents = yield* Effect.promise(() => Fs.readFile(plist, "utf8"));
 
-      expect(contents).toContain(`<key>CAW_HOME</key>\n    <string>${home}</string>`);
+      expect(contents).toContain(`<key>CAW_HOME</key>\n    <string>${homes.caw}</string>`);
       expect(contents).toContain(
         "<string>/usr/local/bin/bun</string>\n    <string>/opt/caw/main.ts</string>\n    <string>start</string>",
       );
@@ -276,14 +295,14 @@ describe("caw install", () => {
 
   it.live("restarts a running Caw through the service, so it picks up the new settings", () =>
     Effect.gen(function* () {
-      const home = yield* freshHome;
+      const homes = yield* freshHome;
 
-      yield* caw(home, ["install", "--yes"], true);
+      yield* caw(homes, ["install", "--yes"], true);
 
       expect(ran).toEqual([
         "launchctl bootout gui/501/caw",
         "Shutdown RPC",
-        `launchctl bootstrap gui/501 ${NodePath.join(home, "Library", "LaunchAgents", "caw.plist")}`,
+        `launchctl bootstrap gui/501 ${NodePath.join(launchAgents(homes), "caw.plist")}`,
       ]);
       expect(printed).toContain("Stopped the running Caw");
       expect(printed).toContain("Caw is running (pid 4242)");
@@ -292,13 +311,13 @@ describe("caw install", () => {
 
   it.live("reinstalls over a loaded service, waiting until launchd lets go of it", () =>
     Effect.gen(function* () {
-      const home = yield* freshHome;
+      const homes = yield* freshHome;
 
-      yield* caw(home, ["install", "--yes"], true, true);
+      yield* caw(homes, ["install", "--yes"], true, true);
 
       expect(ran).toEqual([
         "launchctl bootout gui/501/caw",
-        `launchctl bootstrap gui/501 ${NodePath.join(home, "Library", "LaunchAgents", "caw.plist")}`,
+        `launchctl bootstrap gui/501 ${NodePath.join(launchAgents(homes), "caw.plist")}`,
       ]);
       expect(printed).toContain("Caw is running (pid 4242)");
     }).pipe(Effect.scoped),
@@ -306,36 +325,99 @@ describe("caw install", () => {
 
   it.live("with --no-service, starts Caw in the background and writes no service", () =>
     Effect.gen(function* () {
-      const home = yield* freshHome;
+      const homes = yield* freshHome;
 
-      yield* caw(home, ["install", "--yes", "--no-service"]);
+      yield* caw(homes, ["install", "--yes", "--no-service"]);
 
       expect(ran).toEqual([
-        `detached /usr/local/bin/bun /opt/caw/main.ts start CAW_HOME=${home} >> ${NodePath.join(home, "logs", "daemon.out")}`,
+        `detached /usr/local/bin/bun /opt/caw/main.ts start CAW_HOME=${homes.caw} >> ${NodePath.join(homes.caw, "logs", "daemon.out")}`,
       ]);
       expect(printed).toContain("Start Caw at login?: No");
       expect(printed).toContain("Caw is running (pid 4242)");
+      expect(yield* exists(NodePath.join(launchAgents(homes), "caw.plist"))).toBe(false);
+    }).pipe(Effect.scoped),
+  );
+
+  it.live(
+    "leaves the default Caw home's service alone when another home installs without one",
+    () =>
+      Effect.gen(function* () {
+        const homes = yield* freshHome;
+        const defaultPlist = NodePath.join(launchAgents(homes), "caw.plist");
+        const other = { user: homes.user, caw: NodePath.join(homes.user, "work-caw") };
+
+        yield* Effect.promise(() => Fs.mkdir(launchAgents(homes), { recursive: true }));
+        yield* Effect.promise(() => Fs.writeFile(defaultPlist, "the default home's service"));
+
+        yield* caw(other, ["install", "--yes", "--no-service"], false, true);
+
+        expect(ran).toEqual([
+          `detached /usr/local/bin/bun /opt/caw/main.ts start CAW_HOME=${other.caw} >> ${NodePath.join(other.caw, "logs", "daemon.out")}`,
+        ]);
+        expect(yield* Effect.promise(() => Fs.readFile(defaultPlist, "utf8"))).toBe(
+          "the default home's service",
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.live("gives another Caw home its own login service beside the default home's", () =>
+    Effect.gen(function* () {
+      const homes = yield* freshHome;
+      const defaultPlist = NodePath.join(launchAgents(homes), "caw.plist");
+      const other = { user: homes.user, caw: NodePath.join(homes.user, "work-caw") };
+
+      yield* Effect.promise(() => Fs.mkdir(launchAgents(homes), { recursive: true }));
+      yield* Effect.promise(() => Fs.writeFile(defaultPlist, "the default home's service"));
+
+      yield* caw(other, ["install", "--yes"]);
+
+      const written = (yield* Effect.promise(() => Fs.readdir(launchAgents(homes)))).filter(
+        (name) => name !== "caw.plist",
+      );
+
+      expect(written).toEqual([expect.stringMatching(/^caw-[0-9a-f]{8}\.plist$/)]);
+
+      const label = written[0]?.replace(/\.plist$/, "");
+      const plist = NodePath.join(launchAgents(homes), `${label}.plist`);
+
+      expect(ran).toEqual([
+        `launchctl bootout gui/501/${label}`,
+        `launchctl bootstrap gui/501 ${plist}`,
+      ]);
+      expect(yield* Effect.promise(() => Fs.readFile(plist, "utf8"))).toContain(
+        `<key>Label</key>\n  <string>${label}</string>`,
+      );
+      expect(yield* Effect.promise(() => Fs.readFile(defaultPlist, "utf8"))).toBe(
+        "the default home's service",
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.live("keeps the label caw for the default Caw home", () =>
+    Effect.gen(function* () {
+      const homes = yield* freshHome;
+
+      yield* caw(homes, ["install", "--yes"]);
+
+      expect(yield* Effect.promise(() => Fs.readdir(launchAgents(homes)))).toEqual(["caw.plist"]);
       expect(
         yield* Effect.promise(() =>
-          Fs.access(NodePath.join(home, "Library", "LaunchAgents", "caw.plist")).then(
-            () => true,
-            () => false,
-          ),
+          Fs.readFile(NodePath.join(launchAgents(homes), "caw.plist"), "utf8"),
         ),
-      ).toBe(false);
+      ).toContain("<key>Label</key>\n  <string>caw</string>");
     }).pipe(Effect.scoped),
   );
 
   it.live("enables every built-in feature except Executor under --yes", () =>
     Effect.gen(function* () {
-      const home = yield* freshHome;
+      const homes = yield* freshHome;
 
-      yield* caw(home, ["install", "--yes"]);
+      yield* caw(homes, ["install", "--yes"]);
 
       expect(printed).toContain(
         "Features: memory, transcript, scheduler, triggers, profiles, dream",
       );
-      expect(pluginsTable(home)).toEqual([
+      expect(pluginsTable(homes.caw)).toEqual([
         { name: "web", enabled: 1 },
         { name: "claude", enabled: 1 },
         { name: "memory", enabled: 1 },
@@ -351,10 +433,10 @@ describe("caw install", () => {
 
   it.live("fails with the Plugin's reason when an answer is rejected", () =>
     Effect.gen(function* () {
-      const home = yield* freshHome;
+      const homes = yield* freshHome;
 
       expect(
-        yield* Effect.exit(caw(home, ["install", "--yes", "--settings-sources", "user,global"])),
+        yield* Effect.exit(caw(homes, ["install", "--yes", "--settings-sources", "user,global"])),
       ).toEqual(
         Exit.fail(
           expect.objectContaining({
