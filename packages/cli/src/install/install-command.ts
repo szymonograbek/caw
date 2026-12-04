@@ -186,14 +186,11 @@ export const installCommand = (
 
         const envKeys = Object.keys(channelConfig.env);
 
-        if (envKeys.length > 0) {
-          yield* offline.saveEnv(channelConfig.env);
-        }
+        const saved =
+          envKeys.length === 0 ? [] : [`Saved ${envKeys.join(", ")} to ${home.envFile}`];
 
-        yield* ui.lines([
-          ...channelConfig.report,
-          ...(envKeys.length > 0 ? [`Saved ${envKeys.join(", ")} to ${home.envFile}`] : []),
-        ]);
+        yield* offline.saveEnv(channelConfig.env);
+        yield* ui.lines([...channelConfig.report, ...saved]);
 
         const harness = yield* pick(asking, "Harness", harnesses, input.harness);
         const harnessConfig = yield* configureWith(asking, answers, harness.setup);

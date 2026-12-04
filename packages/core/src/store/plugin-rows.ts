@@ -25,7 +25,6 @@ export class PluginRow extends Schema.Class<PluginRow, { readonly brand: unique 
   settings: Schema.fromJsonString(Schema.Json),
 }) {}
 
-/** A Plugin that ships with Caw, as `syncBuiltins` records it. */
 export interface Builtin {
   readonly name: PluginName;
   readonly enabledByDefault: boolean;
@@ -113,13 +112,22 @@ export class PluginRows extends Context.Service<
         syncBuiltins: Effect.fn("PluginRows.syncBuiltins")(function* (
           builtins: ReadonlyArray<Builtin>,
         ) {
-          yield* db.delete(pluginsTable).where(
-            and(
-              eq(pluginsTable.source, builtinSource),
-              notInArray(
-                pluginsTable.name,
-                builtins.map((plugin) => plugin.name),
+          const dropped = yield* db
+            .delete(pluginsTable)
+            .where(
+              and(
+                eq(pluginsTable.source, builtinSource),
+                notInArray(
+                  pluginsTable.name,
+                  builtins.map((plugin) => plugin.name),
+                ),
               ),
+            )
+            .returning({ name: pluginsTable.name });
+
+          yield* Effect.forEach(dropped, ({ name }) =>
+            Effect.logInfo("Removed a built-in Plugin that no longer ships").pipe(
+              Effect.annotateLogs({ plugin: name }),
             ),
           );
           yield* Effect.forEach(builtins, (plugin) =>

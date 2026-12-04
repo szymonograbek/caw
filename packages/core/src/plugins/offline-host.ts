@@ -23,7 +23,7 @@ export class OfflineHost extends Context.Service<
   {
     /** Installed external Plugins; one that fails to load is left out. */
     readonly installed: Effect.Effect<ReadonlyArray<LoadedPlugin>>;
-    /** Sets entries in `<home>/.env`, keeping its other lines; the file stays private (0600). */
+    /** Sets entries in `<home>/.env`, keeping its other lines; the file stays private (0600). No entries leave it untouched. */
     readonly saveEnv: (
       entries: Readonly<Record<string, string>>,
     ) => Effect.Effect<void, HostFileError>;
@@ -61,6 +61,10 @@ export class OfflineHost extends Context.Service<
       const saveEnv = Effect.fn("OfflineHost.saveEnv")(function* (
         entries: Readonly<Record<string, string>>,
       ) {
+        if (Object.keys(entries).length === 0) {
+          return;
+        }
+
         const contents = Option.getOrElse(yield* files.readText(home.envFile), () => "");
 
         yield* files.ensureDirectory(home.root);

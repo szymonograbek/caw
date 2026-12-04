@@ -21,7 +21,6 @@ const daemon = Layer.unwrap(Effect.map(temporaryHome, (home) => testCoreLayer(ho
 
 const fake = PluginName.make("fake");
 
-/** A built-in that registers nothing. */
 const idle = (name: string, options = { enabledByDefault: true }) =>
   fromDefinition(
     definePlugin({
