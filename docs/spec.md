@@ -203,7 +203,7 @@ Core keeps no projection or message table: the Channel is the history. The `even
     1. Pick a Channel (web today) and enter its config. Secrets a Channel checks are saved to `~/.caw/.env`. The web Channel asks nothing; the wizard's next steps name `caw web`, which prints the app's address.
     2. Pick a Harness (Claude today) and its options. These become the `default` Harness profile.
     3. Pick which feature plugins to enable. The built-ins enabled by default are preselected and taken under `--yes`.
-    4. Ask whether to start Caw at login (default yes). Yes writes and loads a launchd plist (macOS first) or a systemd user unit; no starts the daemon in the background now. Either way Caw is running when the wizard ends, restarted if it already ran.
+    4. Ask whether to start Caw at login (default yes). Yes writes and loads a launchd plist (macOS first) or a systemd user unit; no starts the daemon in the background now and removes this Caw home's service if one exists. Each Caw home has its own service: the default `~/.caw` is labeled `caw`, any other home `caw-<first 8 hex characters of the SHA-256 of its path>`, so installing one home never touches another's. Either way Caw is running when the wizard ends, restarted if it already ran.
 
     Every prompt has a flag, so `install` also runs non-interactively. Plugins take part through an optional `setup` in their definition.
   - `logs [-f]`
