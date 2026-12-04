@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** Caw's own id for a Conversation (a Discord channel, thread or DM). */
+/** Caw's own id for a Conversation (such as an Agent's web chat). */
 export const ConversationId = Schema.String.pipe(Schema.brand("ConversationId"));
 
 export type ConversationId = typeof ConversationId.Type;
@@ -15,12 +15,12 @@ export const SessionId = Schema.String.pipe(Schema.brand("SessionId"));
 
 export type SessionId = typeof SessionId.Type;
 
-/** The registered name of a Channel, e.g. `discord`. */
+/** The registered name of a Channel, e.g. `web`. */
 export const ChannelName = Schema.String.pipe(Schema.brand("ChannelName"));
 
 export type ChannelName = typeof ChannelName.Type;
 
-/** The chat platform's id for a Conversation (a Discord channel or thread snowflake). */
+/** The chat platform's id for a Conversation (for a web chat, its Agent's id). */
 export const ExternalConversationId = Schema.String.pipe(Schema.brand("ExternalConversationId"));
 
 export type ExternalConversationId = typeof ExternalConversationId.Type;

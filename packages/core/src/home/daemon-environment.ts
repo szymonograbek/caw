@@ -23,7 +23,7 @@ export class DaemonEnvironment extends Context.Service<
     }).pipe(Effect.orDie),
   );
 
-  /** Makes `Config` reads (plugin tokens such as `DISCORD_TOKEN`) see the `.env` file. */
+  /** Makes `Config` reads (plugin secrets and settings such as `CAW_WEB_PORT`) see the `.env` file. */
   static readonly configProvider = Layer.unwrap(
     DaemonEnvironment.useSync(({ vars }) =>
       ConfigProvider.layer(ConfigProvider.fromEnv({ env: { ...vars } })),

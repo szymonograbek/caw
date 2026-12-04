@@ -27,7 +27,7 @@ bun -e '
 	await Bun.write(target, JSON.stringify({
 		name: cli.name,
 		version: cli.version,
-		description: "Talk to Claude Code from Discord. A small daemon that runs on your own computer.",
+		description: "Talk to Claude Code from your browser. A small daemon that runs on your own computer.",
 		license: "MIT",
 		type: "module",
 		bin: { caw: "caw.js" },

@@ -65,10 +65,15 @@ export class SetupError extends Schema.TaggedError<SetupError, { readonly brand:
 
 /** A Channel's checked config. */
 export interface ChannelConfigured {
-  /** Lines the wizard prints, e.g. the bot's name and servers. */
+  /** Lines the wizard prints, e.g. the account the Channel signs in as. */
   readonly report: ReadonlyArray<string>;
-  /** Written into `<home>/.env`, keeping its other entries. */
+  /** Written into `<home>/.env`, keeping its other entries; leave it empty when nothing is secret. */
   readonly env: Readonly<Record<string, string>>;
+  /**
+   * A `caw` command that shows people where to talk to Caw once it runs, and
+   * what it does. The wizard lists it first among its next steps.
+   */
+  readonly open?: readonly [command: string, purpose: string];
 }
 
 /** A Harness's chosen options; they become the `default` Harness profile. */
@@ -91,9 +96,9 @@ export interface HarnessConfigured {
  */
 export type PluginSetup = Data.TaggedEnum<{
   Channel: {
-    /** The name people pick from, e.g. `Discord`. */
+    /** The name people pick from, e.g. `Web`. */
     readonly title: string;
-    /** A few words shown beside the title, e.g. `Discord bot`. */
+    /** A few words shown beside the title, e.g. `browser app on this computer`. */
     readonly hint?: string;
     readonly questions: ReadonlyArray<SetupQuestion>;
     readonly configure: (

@@ -8,7 +8,7 @@ import { OfflineHost } from "@caw/core/offline-host";
 import { CawHome } from "@caw/core/caw-home";
 import { DaemonStatus } from "@caw/core/caw-rpcs";
 import { ConfigProvider, DateTime, Effect, Exit, Layer, Option, Ref, Schema } from "effect";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import { HttpClient } from "effect/http";
 import { runLocal } from "../cli.ts";
 import { Daemon, DaemonNotRunning } from "../daemon.ts";
 import { Invocation } from "../invocation.ts";
@@ -20,30 +20,10 @@ const temporaryHome = Effect.acquireRelease(
   (path) => Effect.promise(() => Fs.rm(path, { recursive: true, force: true })),
 );
 
-/** Discord's REST API for a valid token whose bot is in no server yet. */
-const fakeDiscord = HttpClient.make((request) => {
-  const body = (json: string, status = 200) =>
-    Effect.succeed(
-      HttpClientResponse.fromWeb(
-        request,
-        new Response(json, { status, headers: { "content-type": "application/json" } }),
-      ),
-    );
-
-  if (request.headers["authorization"] !== "Bot good-token") {
-    return body('{"message":"401: Unauthorized"}', 401);
-  }
-
-  if (request.url.endsWith("/users/@me")) {
-    return body('{"id":"bot-1","username":"caw-bot"}');
-  }
-
-  if (request.url.endsWith("/users/@me/guilds")) {
-    return body("[]");
-  }
-
-  return body('{"id":"app-1"}');
-});
+/** The web Channel's setup checks nothing online, so a request is a bug. */
+const offline = HttpClient.make((request) =>
+  Effect.die(`Setup sent an unexpected request to ${request.url}`),
+);
 
 const printed: Array<string> = [];
 const ran: Array<string> = [];
@@ -138,7 +118,7 @@ const fakeCaw = (alreadyRunning: boolean, serviceLoaded: boolean) =>
     }),
   );
 
-/** `caw <argv>` in this process, on `home`, with Discord and the daemon faked and macOS as the platform. */
+/** `caw <argv>` in this process, on `home`, with the daemon faked and macOS as the platform. */
 const caw = (
   home: string,
   argv: ReadonlyArray<string>,
@@ -152,6 +132,7 @@ const caw = (
         CawHome.layer,
         fakeCaw(alreadyRunning, serviceLoaded),
         WizardUi.recording(printed),
+        Layer.succeed(HttpClient.HttpClient, offline),
         Layer.succeed(Invocation, {
           cwd: home,
           conversationId: Option.none(),
@@ -160,7 +141,6 @@ const caw = (
           cli: ["/usr/local/bin/bun", "/opt/caw/main.ts"],
           userId: Option.some(501),
         }),
-        Layer.succeed(HttpClient.HttpClient, fakeDiscord),
         BunServices.layer,
       ).pipe(
         Layer.provideMerge(
@@ -179,16 +159,12 @@ const caw = (
     ),
   );
 
-/** Starts a test from nothing printed or run, with a token file in a fresh home. */
+/** Starts a test from nothing printed or run, in a fresh home. */
 const freshHome = Effect.gen(function* () {
-  const home = yield* temporaryHome;
-  const tokenFile = NodePath.join(home, "token");
-
   printed.length = 0;
   ran.length = 0;
-  yield* Effect.promise(() => Fs.writeFile(tokenFile, "good-token\n"));
 
-  return { home, tokenFile };
+  return yield* temporaryHome;
 });
 
 /** The `default` profile's env and effort, as the profiles Plugin stored them. */
@@ -223,15 +199,14 @@ const pluginsTable = (home: string) => {
 describe("caw install", () => {
   it.live("sets Caw up from flags alone and starts it at login", () =>
     Effect.gen(function* () {
-      const { home, tokenFile } = yield* freshHome;
+      const home = yield* freshHome;
+      const env = NodePath.join(home, ".env");
 
-      yield* Effect.promise(() => Fs.writeFile(NodePath.join(home, ".env"), "# mine\nOTHER=1\n"));
+      yield* Effect.promise(() => Fs.writeFile(env, "# mine\nOTHER=1\n"));
 
       yield* caw(home, [
         "install",
         "--yes",
-        "--discord-token-file",
-        tokenFile,
         "--model",
         "sonnet",
         "--effort",
@@ -246,16 +221,9 @@ describe("caw install", () => {
 
       expect(printed).toEqual([
         "Caw setup",
-        "Channel: Discord",
-        `Discord bot token: read from ${tokenFile}`,
-        "Discord settings checked",
-        "Bot: caw-bot",
-        "The bot is in no server yet. Add it with:",
-        expect.stringContaining(
-          "  https://discord.com/oauth2/authorize?client_id=app-1&scope=bot%20applications.commands&permissions=",
-        ),
-        expect.stringContaining("Turn on the Message Content intent"),
-        `Saved DISCORD_TOKEN to ${NodePath.join(home, ".env")}`,
+        "Channel: Web",
+        "Web settings checked",
+        "Caw serves the web app on this computer only.",
         "Harness: Claude",
         "Claude model: Sonnet",
         "Claude effort: High",
@@ -268,29 +236,25 @@ describe("caw install", () => {
         "Start Caw at login?: Yes",
         `Wrote ${plist}`,
         "Caw is running (pid 4242)",
+        "caw web  the web app's address, to say hello",
         "caw status  check on it",
         "caw guide  what it can do",
         "caw logs -f  follow its log",
-        "Caw is set up. Say hello on Discord.",
+        "Caw is set up. Say hello through the Web Channel.",
       ]);
       expect(ran).toEqual([
         "launchctl bootout gui/501/caw",
         `launchctl bootstrap gui/501 ${plist}`,
       ]);
 
-      const env = NodePath.join(home, ".env");
-
-      expect(yield* Effect.promise(() => Fs.readFile(env, "utf8"))).toBe(
-        "# mine\nOTHER=1\nDISCORD_TOKEN=good-token\n",
-      );
-      expect(((yield* Effect.promise(() => Fs.stat(env))).mode & 0o777).toString(8)).toBe("600");
+      expect(yield* Effect.promise(() => Fs.readFile(env, "utf8"))).toBe("# mine\nOTHER=1\n");
 
       expect(defaultProfile(home)).toEqual({
         env: { CLAUDE_CONFIG_DIR: NodePath.join(home, ".claude") },
         effort: "high",
       });
       expect(pluginsTable(home)).toEqual([
-        { name: "discord", enabled: 1 },
+        { name: "web", enabled: 1 },
         { name: "claude", enabled: 1 },
         { name: "memory", enabled: 1 },
         { name: "transcript", enabled: 0 },
@@ -298,7 +262,6 @@ describe("caw install", () => {
         { name: "triggers", enabled: 0 },
         { name: "executor", enabled: 0 },
         { name: "profiles", enabled: 1 },
-        { name: "web", enabled: 0 },
         { name: "dream", enabled: 0 },
       ]);
 
@@ -313,9 +276,9 @@ describe("caw install", () => {
 
   it.live("restarts a running Caw through the service, so it picks up the new settings", () =>
     Effect.gen(function* () {
-      const { home, tokenFile } = yield* freshHome;
+      const home = yield* freshHome;
 
-      yield* caw(home, ["install", "--yes", "--discord-token-file", tokenFile], true);
+      yield* caw(home, ["install", "--yes"], true);
 
       expect(ran).toEqual([
         "launchctl bootout gui/501/caw",
@@ -329,9 +292,9 @@ describe("caw install", () => {
 
   it.live("reinstalls over a loaded service, waiting until launchd lets go of it", () =>
     Effect.gen(function* () {
-      const { home, tokenFile } = yield* freshHome;
+      const home = yield* freshHome;
 
-      yield* caw(home, ["install", "--yes", "--discord-token-file", tokenFile], true, true);
+      yield* caw(home, ["install", "--yes"], true, true);
 
       expect(ran).toEqual([
         "launchctl bootout gui/501/caw",
@@ -343,9 +306,9 @@ describe("caw install", () => {
 
   it.live("with --no-service, starts Caw in the background and writes no service", () =>
     Effect.gen(function* () {
-      const { home, tokenFile } = yield* freshHome;
+      const home = yield* freshHome;
 
-      yield* caw(home, ["install", "--yes", "--discord-token-file", tokenFile, "--no-service"]);
+      yield* caw(home, ["install", "--yes", "--no-service"]);
 
       expect(ran).toEqual([
         `detached /usr/local/bin/bun /opt/caw/main.ts start CAW_HOME=${home} >> ${NodePath.join(home, "logs", "daemon.out")}`,
@@ -363,31 +326,35 @@ describe("caw install", () => {
     }).pipe(Effect.scoped),
   );
 
+  it.live("enables every built-in feature except Executor under --yes", () =>
+    Effect.gen(function* () {
+      const home = yield* freshHome;
+
+      yield* caw(home, ["install", "--yes"]);
+
+      expect(printed).toContain(
+        "Features: memory, transcript, scheduler, triggers, profiles, dream",
+      );
+      expect(pluginsTable(home)).toEqual([
+        { name: "web", enabled: 1 },
+        { name: "claude", enabled: 1 },
+        { name: "memory", enabled: 1 },
+        { name: "transcript", enabled: 1 },
+        { name: "scheduler", enabled: 1 },
+        { name: "triggers", enabled: 1 },
+        { name: "executor", enabled: 0 },
+        { name: "profiles", enabled: 1 },
+        { name: "dream", enabled: 1 },
+      ]);
+    }).pipe(Effect.scoped),
+  );
+
   it.live("fails with the Plugin's reason when an answer is rejected", () =>
     Effect.gen(function* () {
-      const { home, tokenFile } = yield* freshHome;
-      const badToken = NodePath.join(home, "bad-token");
-
-      yield* Effect.promise(() => Fs.writeFile(badToken, "bad-token"));
+      const home = yield* freshHome;
 
       expect(
-        yield* Effect.exit(caw(home, ["install", "--yes", "--discord-token-file", badToken])),
-      ).toEqual(Exit.fail(expect.objectContaining({ message: "Discord rejected the bot token." })));
-      expect(printed).toContain("Discord settings rejected");
-      expect(yield* Effect.exit(caw(home, ["install", "--yes"]))).toEqual(
-        Exit.fail(expect.objectContaining({ message: "Pass --discord-token-file." })),
-      );
-      expect(
-        yield* Effect.exit(
-          caw(home, [
-            "install",
-            "--yes",
-            "--discord-token-file",
-            tokenFile,
-            "--settings-sources",
-            "user,global",
-          ]),
-        ),
+        yield* Effect.exit(caw(home, ["install", "--yes", "--settings-sources", "user,global"])),
       ).toEqual(
         Exit.fail(
           expect.objectContaining({
@@ -395,6 +362,7 @@ describe("caw install", () => {
           }),
         ),
       );
+      expect(printed).toContain("Claude settings rejected");
       expect(ran).toEqual([]);
     }).pipe(Effect.scoped),
   );

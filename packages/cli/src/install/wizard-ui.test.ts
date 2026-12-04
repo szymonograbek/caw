@@ -31,8 +31,8 @@ describe("WizardUi", () => {
       const { exit } = yield* typing("\x03", (ui) =>
         ui.select(
           "Channel",
-          [{ value: "discord", title: "Discord", hint: "Discord bot" }],
-          "discord",
+          [{ value: "web", title: "Web", hint: "browser app on this computer" }],
+          "web",
         ),
       );
 

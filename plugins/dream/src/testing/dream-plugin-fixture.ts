@@ -34,7 +34,7 @@ export const bob = agentNamed("bob");
 const roomOf = (agent: Agent) =>
   new Conversation({
     id: ConversationId.make(`room-of-${agent.id}`),
-    channel: ChannelName.make("discord"),
+    channel: ChannelName.make("web"),
     externalId: ExternalConversationId.make(`external-${agent.id}`),
     parentId: Option.none(),
     agentId: agent.id,
@@ -46,7 +46,7 @@ export const said = (agent: Agent, text: string) =>
   CawEvent.MessageReceived({
     conversation: roomOf(agent),
     message: {
-      channel: ChannelName.make("discord"),
+      channel: ChannelName.make("web"),
       conversation: roomOf(agent).externalId,
       place: ConversationPlace.Room(),
       messageId: ChannelMessageId.make(text),
