@@ -29,6 +29,7 @@ const decodeRow = (row: MemoryRow): Memory =>
     body: row.body,
     pinned: row.pinned,
     createdAt: DateTime.makeUnsafe(row.createdAt),
+    updatedAt: DateTime.makeUnsafe(row.updatedAt),
     lastUsedAt: DateTime.makeUnsafe(row.lastUsedAt),
   });
 
@@ -142,7 +143,13 @@ export class MemoryStore extends Context.Service<
 
         const rows = yield* db
           .insert(memoriesTable)
-          .values({ ...scopeColumns(scope), ...draft, createdAt: now, lastUsedAt: now })
+          .values({
+            ...scopeColumns(scope),
+            ...draft,
+            createdAt: now,
+            updatedAt: now,
+            lastUsedAt: now,
+          })
           .returning()
           .pipe(Effect.orDie);
 
@@ -166,6 +173,7 @@ export class MemoryStore extends Context.Service<
         return yield* updateVisible(agent, id, {
           ...Option.match(changes.title, { onNone: () => ({}), onSome: (title) => ({ title }) }),
           ...Option.match(changes.body, { onNone: () => ({}), onSome: (body) => ({ body }) }),
+          updatedAt: now,
           lastUsedAt: now,
         });
       });

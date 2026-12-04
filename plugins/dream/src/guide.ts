@@ -7,7 +7,9 @@ export const dreamGuide: GuidePage = {
 task in a Session of its own, so it spends none of a chat's context and posts
 nothing. It reads the transcript since the last Dream, then merges duplicate
 Memories, corrects the ones the transcript contradicts, forgets stale ones,
-saves what is missing and keeps pins within the budget. It ends with a short
+saves what is missing and keeps pins within the budget. In agent Memories it
+cites the transcript entry behind each fact as #<seq>; global Memories carry
+none, because each Agent numbers its own transcript. It ends with a short
 summary of what changed.
 
 When an Agent has had activity since its last Dream, a Dream runs at most once

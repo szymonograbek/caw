@@ -41,3 +41,10 @@ export const formatLine = (line: TranscriptLine): string => {
 
   return `#${line.seq} ${minute} ${line.author}: ${line.text}`;
 };
+
+/** How far an Agent's Transcript reaches. Seq has no gaps, so `last` is also the entry count. */
+export interface TranscriptExtent {
+  readonly last: TranscriptSeq;
+  readonly firstAt: DateTime.Utc;
+  readonly lastAt: DateTime.Utc;
+}

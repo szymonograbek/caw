@@ -85,7 +85,7 @@ _Avoid_: Hook, middleware, filter
 ### Built-in plugins
 
 **Memory**:
-One durable page the agent keeps about a person, project or topic, for one Agent or globally; pinned Memories are always in context, the rest are listed by title and read on demand.
+One durable page the agent keeps about a person, project or topic, for one Agent or globally; pinned Memories are always in context, the rest are listed by title and searched or read on demand. A Memory is a cache over the Transcript: it carries its last update time, and the facts in an Agent's own Memories cite the Transcript entries they come from as `#<seq>`.
 _Avoid_: Note, fact, knowledge
 
 **Transcript**:

@@ -234,10 +234,15 @@ The Claude Agent SDK Harness (see above).
 
 ### memory (ADR 0003)
 
-- Rows: scope (`global | agent`), title, body, pinned, created_at, last_used_at.
-- Tools: `memory_save`, `memory_update`, `memory_forget`, `memory_list` (titles only), `memory_read`, `memory_pin`.
+- Rows: scope (`global | agent`), title, body, pinned, created_at, updated_at (the last save or `memory_update`), last_used_at (the last save, update or read).
+- Tools: `memory_save`, `memory_update`, `memory_forget`, `memory_list` (titles and update days), `memory_read`, `memory_search`, `memory_pin`.
 - One Memory is a page about one person, project or topic; the agent updates it rather than saving a near-duplicate.
+- Memories are a cache over the Transcript. By convention, taught in the `memory_save` and `memory_update` descriptions, the Guide page and the Dream prompt, each fact in an agent Memory cites the Transcript entry it comes from as `#<seq>` right after it. The agent finds the number with `transcript_search` or `transcript_read` and leaves a fact uncited rather than guessing one. Global Memories carry no `#<seq>`, because each Agent numbers its own Transcript. A Memory stays short, pointing into the Transcript rather than copying it. There is no sources column.
+- `memory_read` ends with the Memory's update time and says Memories can be out of date. For an agent Memory it also tells the agent to check what was said since with `transcript_read` from that time when a detail must be current.
+- `memory_search(query, limit ≤ 20, default 5)` searches the titles and bodies of the Memories the Agent can see, in memory, case-insensitively. Words are runs of letters, marks and digits; the query's one-character words are dropped, and a query with no other word is refused. A Memory matches when one of its words starts with a query word, so `deploy` finds `deployment` but `art` does not find `start`. Memories with all the query's words in a row (whatever separates them) rank first, then by how many query words they contain, how many of those are in the title, and the most recent update. Each hit shows its heading, update day and a ~200-char snippet of the body around the first match. Searching does not mark Memories used.
+- Every tool and prompt names a Memory `#<id> (<scope>[, pinned]) <title>`. Where the agent may rely on a Memory without opening it (pinned Memories, `memory_list`, `memory_search`) the heading adds ` · updated YYYY-MM-DD`.
 - Pinned Memories are injected at `SessionOpening` within a ~2000-char budget.
+- The memory tools' texts refer to `transcript_search` and `transcript_read`, so they assume the `transcript` plugin is enabled; both plugins are built in.
 - A Memory index follows them: the titles of the Agent's and global unpinned Memories, most recently used first, within a ~1500-char budget, plus how many were left out.
 - Hard caps: 100 per scope, 8000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
 - `caw memory export` writes markdown.
@@ -249,12 +254,12 @@ The Claude Agent SDK Harness (see above).
 - An FTS5 index over the text, kept in sync by a trigger.
 - Tools: `transcript_search(query, limit ≤ 20)`, best bm25 match first, an exact phrase above scattered words; `transcript_read(from, count ≤ 50)`, full text in order, where `from` is a seq or an ISO 8601 time (the first entry at or after it). Both see only the calling Agent's entries.
 - The query is reduced to its words, so FTS syntax is searched as text and never fails to parse.
-- The Guide page `transcript` tells the agent to search before saying it does not remember something said earlier. Nothing is added at `SessionOpening`.
+- At `SessionOpening`, when the Agent's Transcript has entries, a `<transcript>` section says how many it holds (`#1` to the last seq), the UTC days of the first and last entries (read through the `(agent_id, seq)` primary key), and tells the agent to `transcript_search` before saying it does not know or remember something said earlier. Nothing is added while the Transcript is empty.
 
 ### dream
 
 - A Dream is a Background Turn that tidies one Agent's Memories from its Transcript, so the chat Session spends no context on it.
-- Its fixed prompt tells the agent to read the Transcript since its last Dream began (`transcript_read` with that time, or from seq 1 before the first), compare it with its Memories, then merge duplicates, correct what the Transcript contradicts, forget what is stale, keep one Memory per person, project or topic, pin only what every Conversation needs within the pin budget, and end with a short summary of the changes.
+- Its fixed prompt tells the agent to read the Transcript since its last Dream began (`transcript_read` with that time, or from seq 1 before the first), compare it with its Memories, then merge duplicates, correct what the Transcript contradicts (replacing the fact's `#<seq>` citation with the newer entry's), forget what is stale, keep one Memory per person, project or topic, cite the entry behind each fact it saves or rewrites in an agent Memory as `#<seq>` (none in global Memories), keep Memories short pointers into the Transcript, pin only what every Conversation needs within the pin budget, and end with a short summary of the changes.
 - Activity is a `MessageReceived`, `ReplySent` or `TaskDelivered` in one of the Agent's Conversations. The plugin's key-value store keeps each Agent's latest activity and the time its last successful Dream began; a Dream's own Turn posts nothing, so it is never activity.
 - Every hour the plugin runs a Dream, one Agent after another, for each Agent with activity after its last Dream began (or any activity before its first) whose last Dream began at least `everyHours` ago (default 24). `enabled=false` stops this; `caw dream run` still works.
 - At most one Dream runs per Agent: a manual run during one fails with "already dreaming" and the schedule skips the Agent.

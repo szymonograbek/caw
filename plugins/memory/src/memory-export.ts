@@ -12,7 +12,7 @@ const renderMemory = (memory: Memory): string =>
   [
     `### ${memory.title}${memory.pinned ? " (pinned)" : ""}`,
     memory.body,
-    `_#${memory.id} · saved ${DateTime.formatIsoDateUtc(memory.createdAt)} · last used ${DateTime.formatIsoDateUtc(memory.lastUsedAt)}_`,
+    `_#${memory.id} · saved ${DateTime.formatIsoDateUtc(memory.createdAt)} · updated ${DateTime.formatIsoDateUtc(memory.updatedAt)} · last used ${DateTime.formatIsoDateUtc(memory.lastUsedAt)}_`,
   ].join("\n\n");
 
 const title = "# Caw Memories";

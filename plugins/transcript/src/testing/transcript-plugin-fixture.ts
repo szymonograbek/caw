@@ -3,7 +3,8 @@ import { Array, DateTime, Effect, Layer, Option, PubSub, Queue, Stream } from "e
 import { TestClock } from "effect/testing";
 import type { ChannelMessage } from "@gloaming/caw-plugin-sdk/channel";
 import { ConversationPlace } from "@gloaming/caw-plugin-sdk/channel";
-import { Conversation, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
+import { Agent } from "@gloaming/caw-plugin-sdk/agent";
+import { Conversation, Session, SessionOwner } from "@gloaming/caw-plugin-sdk/conversation";
 import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import {
   AgentId,
@@ -11,10 +12,14 @@ import {
   ChannelName,
   ConversationId,
   ExternalConversationId,
+  HarnessName,
+  ProfileName,
   SessionId,
 } from "@gloaming/caw-plugin-sdk/ids";
+import { Interceptor } from "@gloaming/caw-plugin-sdk/interceptors";
 import type { PluginMessage } from "@gloaming/caw-plugin-sdk/plugin";
 import { Caw, ConversationNotFound, PluginContext } from "@gloaming/caw-plugin-sdk/plugin";
+import { Profile } from "@gloaming/caw-plugin-sdk/profile";
 import type { Tool, ToolContext } from "@gloaming/caw-plugin-sdk/tool";
 import transcript from "../index.ts";
 
@@ -63,6 +68,16 @@ export const replied = (conversation: Conversation, text: string) =>
 export const taskDelivered = (conversation: Conversation, prompt: string) =>
   CawEvent.TaskDelivered({ conversationId: conversation.id, prompt });
 
+const session = (id: string, owner: SessionOwner) =>
+  new Session({
+    id: SessionId.make(id),
+    owner,
+    harness: HarnessName.make("claude"),
+    profile: ProfileName.make("default"),
+    status: "live",
+    forkedFrom: Option.none(),
+  });
+
 export const inConversation = (conversation: Conversation): ToolContext => ({
   owner: SessionOwner.cases.Conversation.make({ conversationId: conversation.id }),
   agentId: conversation.agentId,
@@ -86,6 +101,7 @@ const eventually = <E, R>(check: Effect.Effect<boolean, E, R>) =>
 export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
   Effect.gen(function* () {
     const tools: Array<Tool> = [];
+    const interceptors: Array<Interceptor> = [];
     const events = yield* Queue.unbounded<CawEvent>();
     const unused = Effect.die("not used by the transcript plugin");
 
@@ -93,7 +109,7 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
       registerChannel: () => unused,
       registerHarness: () => unused,
       registerTool: (tool) => Effect.sync(() => tools.push(tool)),
-      registerInterceptor: () => unused,
+      registerInterceptor: (interceptor) => Effect.sync(() => interceptors.push(interceptor)),
       registerCliCommand: () => unused,
       registerProfiles: () => unused,
       events: Stream.fromQueue(events),
@@ -150,5 +166,28 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
         ),
       );
 
-    return { call, publish, recorded };
+    /** What the plugin adds to the system prompt of a Session opening for `agent`. */
+    const openSession = (agent: AgentId) =>
+      Effect.forEach(interceptors.filter(Interceptor.$is("SessionOpening")), (interceptor) =>
+        interceptor.handle({
+          agent: new Agent({
+            id: agent,
+            name: "discord room",
+            description: Option.none(),
+            profile: Option.none(),
+          }),
+          session: session("session-1", SessionOwner.cases.Background.make({ agentId: agent })),
+          profile: new Profile({
+            name: ProfileName.make("default"),
+            harness: HarnessName.make("claude"),
+            env: {},
+            model: Option.none(),
+            cwd: Option.none(),
+            settingSources: Option.none(),
+            effort: Option.none(),
+          }),
+        }),
+      ).pipe(Effect.map((contributions) => contributions.flatMap((c) => c.systemPrompt)));
+
+    return { call, publish, recorded, openSession };
   });

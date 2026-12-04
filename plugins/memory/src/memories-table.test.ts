@@ -42,13 +42,37 @@ describe("memory migrations", () => {
       const migrated = yield* rows;
       const reapplied = yield* migrate(memoryMigrations);
 
-      expect(applied).toEqual([[2, "scope_to_agent"]]);
+      expect(applied).toEqual([
+        [2, "scope_to_agent"],
+        [3, "add_updated_at"],
+      ]);
       expect(migrated).toEqual([
         { id: 1, scope: "agent", agent_id: "room-x", title: "Editor" },
         { id: 2, scope: "global", agent_id: null, title: "Name" },
       ]);
       expect(reapplied).toEqual([]);
       expect(yield* rows).toEqual(migrated);
+    }).pipe(Effect.provide(sqlite)),
+  );
+
+  it.effect("dates existing Memories as updated when they were created", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+
+      yield* migrate(memoryMigrations.filter((migration) => migration.id < 3));
+      yield* sql`
+        INSERT INTO plugin_memory_memories
+          (scope, agent_id, title, body, pinned, created_at, last_used_at)
+        VALUES ('agent', 'room-x', 'Editor', 'helix', 0, 1000, 5000)
+      `;
+
+      const applied = yield* migrate(memoryMigrations);
+
+      const dated =
+        yield* sql`SELECT created_at, updated_at, last_used_at FROM plugin_memory_memories`;
+
+      expect(applied).toEqual([[3, "add_updated_at"]]);
+      expect(dated).toEqual([{ created_at: 1000, updated_at: 1000, last_used_at: 5000 }]);
     }).pipe(Effect.provide(sqlite)),
   );
 

@@ -7,8 +7,9 @@ export const transcriptGuide: GuidePage = {
 replies and scheduled tasks, from every Conversation bound to you. It outlives
 Sessions and compaction, so what dropped out of your context is still there.
 
-Before you say you don't know or don't remember something said earlier, search
-the Transcript.
+Each new Session's system prompt says how many entries your Transcript holds
+and the days they span, and reminds you to search it before saying you don't
+know or don't remember something said earlier.
 
 Tools:
   transcript_search  Full-text search, best match first (query, optional limit

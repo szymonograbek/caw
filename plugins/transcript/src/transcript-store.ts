@@ -1,8 +1,13 @@
-import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-bun";
-import { Array, Clock, Context, DateTime, Effect, Layer } from "effect";
+import { Array, Clock, Context, DateTime, Effect, Layer, Option } from "effect";
 import type { AgentId, ConversationId } from "@gloaming/caw-plugin-sdk/ids";
-import type { EntryKind, TranscriptLine, TranscriptStart } from "./transcript-entry.ts";
+import type {
+  EntryKind,
+  TranscriptExtent,
+  TranscriptLine,
+  TranscriptStart,
+} from "./transcript-entry.ts";
 import { TranscriptSeq } from "./transcript-entry.ts";
 import { entriesIndex, entriesTable } from "./transcript-table.ts";
 
@@ -48,6 +53,8 @@ export class TranscriptStore extends Context.Service<
       from: TranscriptStart,
       count: number,
     ) => Effect.Effect<ReadonlyArray<TranscriptLine>>;
+    /** How far the Agent's Transcript reaches; `None` while it is empty. */
+    readonly extent: (agent: AgentId) => Effect.Effect<Option.Option<TranscriptExtent>>;
   }
 >()("@caw/plugin-transcript/TranscriptStore") {
   static readonly layer = Layer.effect(
@@ -109,7 +116,30 @@ export class TranscriptStore extends Context.Service<
             .pipe(Effect.orDie, Effect.map(Array.map(toLine))),
       );
 
-      return { append, search, read };
+      /** The first or last entry, found through the (agent_id, seq) primary key. */
+      const edge = (agent: AgentId, order: typeof asc) =>
+        db
+          .select({ seq: entriesTable.seq, at: entriesTable.at })
+          .from(entriesTable)
+          .where(eq(entriesTable.agentId, agent))
+          .orderBy(order(entriesTable.seq))
+          .limit(1)
+          .pipe(Effect.orDie, Effect.map(Array.head));
+
+      const extent = Effect.fn("TranscriptStore.extent")(function* (agent: AgentId) {
+        const first = yield* edge(agent, asc);
+        const last = yield* edge(agent, desc);
+
+        return Option.all({ first, last }).pipe(
+          Option.map((edges): TranscriptExtent => ({
+            last: TranscriptSeq.make(edges.last.seq),
+            firstAt: DateTime.makeUnsafe(edges.first.at),
+            lastAt: DateTime.makeUnsafe(edges.last.at),
+          })),
+        );
+      });
+
+      return { append, search, read, extent };
     }),
   );
 }
