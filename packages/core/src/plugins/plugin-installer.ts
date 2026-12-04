@@ -200,6 +200,7 @@ export class PluginInstaller extends Context.Service<
           events: definition.events,
           skillDir: definition.skillDir,
           setup: Option.fromNullishOr(definition.setup),
+          enabledByDefault: true,
           layerFor: (settings) =>
             decodeSettings(settings).pipe(
               Effect.mapError(

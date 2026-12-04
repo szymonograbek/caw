@@ -30,7 +30,7 @@ export class OfflineHost extends Context.Service<
     /** `caw plugin add` without a daemon; the daemon starts it on its next start. */
     readonly add: (source: string, cwd: string) => Effect.Effect<PluginName, PluginInstallError>;
     /**
-     * Records the built-ins as the daemon's first start would, then sets each
+     * Records the built-ins as the daemon's start does, then sets each
      * listed Plugin's enabled flag. Unlisted Plugins keep theirs.
      */
     readonly setEnabled: (
@@ -88,7 +88,12 @@ export class OfflineHost extends Context.Service<
         const resolved = resolvePluginSource(source, cwd);
         const plugin = yield* installer.install(resolved);
 
-        yield* rows.add(plugin.name, resolved, plugin.version);
+        yield* rows.add({
+          name: plugin.name,
+          source: resolved,
+          version: plugin.version,
+          enabled: true,
+        });
 
         return plugin.name;
       });
@@ -97,7 +102,7 @@ export class OfflineHost extends Context.Service<
         builtins: ReadonlyArray<LoadedPlugin>,
         choices: ReadonlyArray<readonly [PluginName, boolean]>,
       ) {
-        yield* Effect.forEach(builtins, (plugin) => rows.add(plugin.name, "builtin", "builtin"));
+        yield* rows.syncBuiltins(builtins);
         yield* Effect.forEach(choices, ([name, enabled]) => rows.setEnabled(name, enabled));
       });
 
