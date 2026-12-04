@@ -79,6 +79,7 @@ const startPlugin = (core: Core) =>
           Effect.andThen(Effect.sync(() => core.deliveries.push({ conversationId, prompt }))),
         ),
       runBackgroundTurn: () => unused,
+      answer: () => unused,
       eventLog: { after: () => Stream.die("not used by the scheduler plugin"), latest: unused },
     });
 

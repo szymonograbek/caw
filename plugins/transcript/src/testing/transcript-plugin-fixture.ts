@@ -112,6 +112,7 @@ export const startPlugin = (conversations: ReadonlyArray<Conversation>) =>
       bindConversation: () => unused,
       deliverTask: () => unused,
       runBackgroundTurn: () => unused,
+      answer: () => unused,
       eventLog: { after: () => Stream.die("not used by the transcript plugin"), latest: unused },
     });
 

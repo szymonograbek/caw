@@ -136,6 +136,7 @@ export const startPlugin = (settings: typeof DreamSettings.Encoded = {}) =>
               Effect.flatten,
             )
           : Effect.fail(new AgentNotFound({ agentId })),
+      answer: () => unused,
       eventLog: { after: () => Stream.die("not used by the dream plugin"), latest: unused },
     });
 

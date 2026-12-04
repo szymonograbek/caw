@@ -12,6 +12,7 @@ import { EventBus } from "../events/event-bus.ts";
 import { EventLog } from "../events/event-log.ts";
 import { CawHome } from "../home/caw-home.ts";
 import { Router } from "../routing/router.ts";
+import { Answers } from "../sessions/answers.ts";
 import { BackgroundTurns } from "../sessions/background-turns.ts";
 import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
@@ -44,6 +45,7 @@ export class PluginScopes extends Context.Service<
       const agents = yield* Agents;
       const control = yield* AgentControl;
       const backgroundTurns = yield* BackgroundTurns;
+      const answers = yield* Answers;
       const kv = yield* PluginKv;
       const sql = yield* SqlClient.SqlClient;
       const sqlite = yield* SqliteClient.SqliteClient;
@@ -87,6 +89,7 @@ export class PluginScopes extends Context.Service<
           send: router.send,
           deliverTask: router.deliverTask,
           runBackgroundTurn: backgroundTurns.run,
+          answer: answers.answer,
           eventLog: { after: eventLog.after, latest: eventLog.latest },
         });
 

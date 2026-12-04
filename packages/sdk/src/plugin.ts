@@ -155,6 +155,16 @@ export class Caw extends Context.Service<
       agentId: AgentId,
       prompt: string,
     ) => Effect.Effect<string, HarnessError | AgentNotFound>;
+    /**
+     * Asks the Agent's Harness, on the Agent's profile, one question that it
+     * answers as JSON for `schema` (`Harness.answer`), decoded with `schema`.
+     * An answer that does not decode is a `HarnessError`.
+     */
+    readonly answer: <A, I>(request: {
+      readonly agentId: AgentId;
+      readonly prompt: string;
+      readonly schema: Schema.Codec<A, I>;
+    }) => Effect.Effect<A, HarnessError | AgentNotFound>;
     /** The durable Event log; publish to it with `PluginContext.publishEvent`. */
     readonly eventLog: EventLog;
   }

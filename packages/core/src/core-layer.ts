@@ -13,6 +13,7 @@ import { Attachments } from "./routing/attachments.ts";
 import { ConversationPlaces } from "./routing/conversation-places.ts";
 import { Router } from "./routing/router.ts";
 import { SessionRouting } from "./routing/session-routing.ts";
+import { Answers } from "./sessions/answers.ts";
 import { BackgroundTurns } from "./sessions/background-turns.ts";
 import { HarnessSessions } from "./sessions/harness-sessions.ts";
 import { SessionLinks } from "./sessions/session-link-live.ts";
@@ -65,7 +66,12 @@ const sessionWork = Layer.mergeAll(SessionLinks.layer, SessionRecovery.layer).pi
 
 const sessions = SessionPool.layer.pipe(Layer.provideMerge(sessionWork));
 
-const routing = Layer.mergeAll(Router.layer, AgentControl.layer, BackgroundTurns.layer).pipe(
+const routing = Layer.mergeAll(
+  Router.layer,
+  AgentControl.layer,
+  BackgroundTurns.layer,
+  Answers.layer,
+).pipe(
   Layer.provideMerge(
     Layer.mergeAll(ConversationPlaces.layer, Attachments.layer, SessionRouting.layer),
   ),

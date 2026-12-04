@@ -1,7 +1,6 @@
 import type {
   SDKAssistantMessage,
   SDKMessage,
-  SDKResultMessage,
   SDKSystemMessage,
   SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
@@ -10,6 +9,7 @@ import { Option } from "effect";
 import { HarnessEvent, SessionNotFound } from "@gloaming/caw-plugin-sdk/harness";
 import { claudeError, claudeHarnessName } from "./claude-error.ts";
 import { ClaudeSessionId, encodeCursor } from "./cursor.ts";
+import { resultBase } from "./testing/result-message.ts";
 import type { ReportedSession } from "./events.ts";
 import { toHarnessEvents } from "./events.ts";
 
@@ -80,33 +80,6 @@ const user = (content: UserContent, parentToolUseId: string | null): SDKMessage 
   message: { role: "user", content },
   parent_tool_use_id: parentToolUseId,
 });
-
-const resultBase = {
-  duration_ms: 0,
-  duration_api_ms: 0,
-  is_error: true,
-  num_turns: 1,
-  stop_reason: null,
-  total_cost_usd: 0,
-  usage: {
-    cache_creation: { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0 },
-    cache_creation_input_tokens: 0,
-    cache_read_input_tokens: 0,
-    fallback_credit: null,
-    inference_geo: "",
-    input_tokens: 0,
-    iterations: [],
-    output_tokens: 0,
-    output_tokens_details: { thinking_tokens: 0 },
-    server_tool_use: { web_fetch_requests: 0, web_search_requests: 0 },
-    service_tier: "standard",
-    speed: "standard",
-  },
-  modelUsage: {},
-  permission_denials: [],
-  uuid,
-  session_id: "s-1",
-} satisfies Partial<SDKResultMessage>;
 
 const success = (isError: boolean, result: string): SDKMessage => ({
   ...resultBase,

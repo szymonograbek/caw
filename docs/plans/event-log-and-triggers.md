@@ -16,7 +16,7 @@ Decisions are in [ADR 0007](../adr/0007-event-log-and-triggers.md). This plan is
 
 - **Types** in `packages/sdk/src/event-log.ts`:
   - `EventSource`: `core`, `custom` or a `PluginName`. `EventName`: lowercase letters, digits and `_`, starting with a letter. `EventType`: branded `<source>.<name>`, parsed by one function.
-  - `EventSeq`: branded positive integer.
+  - `EventSeq`: branded positive integer. Seqs grow but may skip numbers: a publish dropped for its key can use one up.
   - `LoggedEvent`: `Schema.Class` with `seq`, `type`, `data: Schema.Json`, `at: DateTime.Utc`.
   - `EventKind`: `{ name: EventName, summary: string, fields: ReadonlyArray<{ path: string, summary: string }> }`, what `caw event kinds` prints so an Agent knows what it can filter on.
 - **Table** `events` (core migration): `seq INTEGER PRIMARY KEY AUTOINCREMENT`, `type TEXT NOT NULL`, `key TEXT` (nullable), `data_json TEXT NOT NULL`, `at` (follow how other core tables store time). Unique index on `(type, key)`; SQLite treats NULL keys as distinct. Index on `type`.
@@ -39,7 +39,7 @@ Decisions are in [ADR 0007](../adr/0007-event-log-and-triggers.md). This plan is
 
 - `Harness` gains `answer(request: { profile: Profile, env, prompt: string, schema: JSON Schema object }): Effect<Schema.Json, HarnessError>`: one model call, no tools, no Session, no Memory, returning JSON valid for `schema`.
 - `Caw.answer({ agentId, prompt, schema: Schema.Codec<A, I> }): Effect<A, HarnessError | AgentNotFound>` uses the Agent's profile and its Harness, builds the JSON Schema from `schema`, and decodes the result with it (a result that does not decode is a `HarnessError`).
-- Claude: `query()` with `outputFormat: { type: "json_schema", schema }`, the model from a new `smallModel` setting of the claude Plugin (default `haiku`), no tools, no setting sources, one Turn; the result is the result message's `structured_output`.
+- Claude: `query()` with `outputFormat: { type: "json_schema", schema }`, the model from a new `smallModel` setting of the claude Plugin (default `haiku`), no tools (`tools: []`), no setting sources, no saved transcript, one Turn of at most 3 model calls so an answer that misses the schema can be retried; the result is the result message's `structured_output`. The env is the daemon's and the profile's, without Plugins' Session env.
 
 ## 4. Triggers Plugin (`plugins/triggers`)
 

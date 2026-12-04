@@ -47,6 +47,7 @@ export const startPlugin = Effect.gen(function* () {
     bindConversation: () => unused,
     deliverTask: () => unused,
     runBackgroundTurn: () => unused,
+    answer: () => unused,
     eventLog: { after: () => Stream.die("not used by the memory plugin"), latest: unused },
   });
 
