@@ -17,7 +17,7 @@ export const runLocal = (argv: ReadonlyArray<string>) =>
 
     const caw = Command.make("caw").pipe(
       Command.withDescription(
-        "Control Caw. Commands not listed here (plugin, conversation, profile, schedule, memory) run in the daemon; see `caw guide`.",
+        "Control Caw. Commands not listed here (plugin, conversation, event, profile, schedule, memory) run in the daemon; see `caw guide`.",
       ),
       Command.withSubcommands([
         installCommand(builtins, installed),

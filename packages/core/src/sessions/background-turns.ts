@@ -15,6 +15,7 @@ import { Agents } from "../store/agents.ts";
 import { newSessionId } from "../store/new-ids.ts";
 import { Sessions } from "../store/sessions.ts";
 import { HarnessSessions } from "./harness-sessions.ts";
+import { TurnEnds } from "./turn-ends.ts";
 
 const backgroundPrompt =
   "You are Caw, working on a background task for this Agent. Nobody is chatting with you: nothing you write is posted to any Channel or person, and your final reply goes back only to the Plugin that asked for the task. Run `caw guide` to learn how to control Caw (schedules, memory, profiles, plugins).";
@@ -53,6 +54,7 @@ export class BackgroundTurns extends Context.Service<
       const sessions = yield* Sessions;
       const harnessSessions = yield* HarnessSessions;
       const bus = yield* EventBus;
+      const turnEnds = yield* TurnEnds;
 
       const find = (agentId: AgentId) =>
         agents.get(agentId).pipe(
@@ -104,25 +106,33 @@ export class BackgroundTurns extends Context.Service<
           return texts.join("\n\n");
         });
 
-      const answer = (live: LiveSession, sessionId: SessionId, profile: Profile, prompt: string) =>
+      const runTurn = (
+        live: LiveSession,
+        turn: { session: Session; agent: Agent; profile: Profile },
+        prompt: string,
+      ) =>
         Effect.gen(function* () {
           yield* live.send(prompt);
 
-          return yield* replyOf(live, sessionId, profile);
+          return yield* replyOf(live, turn.session.id, turn.profile);
         }).pipe(
           Effect.timeoutOrElse({
             duration: config.backgroundTurnTimeout,
             orElse: () =>
               Effect.fail(
                 new HarnessError({
-                  harness: profile.harness,
+                  harness: turn.profile.harness,
                   message: `The Background Turn took longer than ${Duration.format(config.backgroundTurnTimeout)}.`,
                   cause: undefined,
                 }),
               ),
           }),
           Effect.onExit((exit) =>
-            bus.publish(CawEvent.TurnEnded({ sessionId, outcome: outcomeOf(exit) })),
+            turnEnds.announce({
+              session: turn.session,
+              agentId: turn.agent.id,
+              outcome: outcomeOf(exit),
+            }),
           ),
         );
 
@@ -152,7 +162,7 @@ export class BackgroundTurns extends Context.Service<
 
           yield* bus.publish(CawEvent.TurnStarted({ sessionId: session.id }));
 
-          return yield* answer(live, session.id, profile, prompt);
+          return yield* runTurn(live, { session, agent, profile }, prompt);
         }).pipe(
           Effect.scoped,
           Effect.catchTag("SessionNotFound", (cause) => Effect.fail(sessionLost(profile, cause))),

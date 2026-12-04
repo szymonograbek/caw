@@ -13,6 +13,7 @@
     "./profile": "./src/profile.ts",
     "./conversation": "./src/conversation.ts",
     "./events": "./src/events.ts",
+    "./event-log": "./src/event-log.ts",
     "./interceptors": "./src/interceptors.ts",
     "./plugin": "./src/plugin.ts",
     "./cli-command": "./src/cli-command.ts",
@@ -21,5 +22,8 @@
   "dependencies": {
     "@effect/sql-sqlite-bun": "4.2.0",
     "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0"
   }
 }

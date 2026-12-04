@@ -1,3 +1,4 @@
+import type { TurnOutcome } from "@gloaming/caw-plugin-sdk/events";
 import { CawEvent } from "@gloaming/caw-plugin-sdk/events";
 import type { ChannelError } from "@gloaming/caw-plugin-sdk/channel";
 import type { HarnessEvent, LiveSession } from "@gloaming/caw-plugin-sdk/harness";
@@ -7,6 +8,7 @@ import { InterceptorChains } from "../plugins/interceptor-chains.ts";
 import { MessageMap } from "../store/message-map.ts";
 import { Sessions } from "../store/sessions.ts";
 import { HarnessSessions } from "./harness-sessions.ts";
+import { TurnEnds } from "./turn-ends.ts";
 import type { SessionInput, TurnFailure } from "./session-link.ts";
 import { DeliverySignal, HarnessSignal, SessionLink } from "./session-link.ts";
 import type { SessionTarget } from "./session-target.ts";
@@ -42,6 +44,7 @@ export class SessionLinks extends Context.Service<
       const sessions = yield* Sessions;
       const messageMap = yield* MessageMap;
       const harnessSessions = yield* HarnessSessions;
+      const turnEnds = yield* TurnEnds;
 
       return {
         make: Effect.fn("SessionLinks.make")(function* (
@@ -51,6 +54,9 @@ export class SessionLinks extends Context.Service<
           const opened = yield* Deferred.make<LiveSession>();
           const { channel, conversation, agent, session, profile } = target;
           const sessionId = session.id;
+
+          const endTurn = (outcome: TurnOutcome) =>
+            turnEnds.announce({ session, agentId: agent.id, outcome });
 
           const reply = Effect.fn("SessionLink.reply")(function* (text: string) {
             const outgoing = yield* chains.outboundReply(text, { conversation, session });
@@ -84,15 +90,13 @@ export class SessionLinks extends Context.Service<
                 CursorUpdated: ({ cursor }) =>
                   Effect.as(sessions.saveCursor(sessionId, cursor), none),
                 TurnEnded: () =>
-                  Effect.as(bus.publish(CawEvent.TurnEnded({ sessionId, outcome: "completed" })), [
-                    HarnessSignal.cases.TurnCompleted.make({}),
-                  ]),
+                  Effect.as(endTurn("completed"), [HarnessSignal.cases.TurnCompleted.make({})]),
                 Failed: ({ error }) =>
                   Match.valueTags(error, {
                     SessionNotFound: () =>
                       Effect.succeed([HarnessSignal.cases.SessionMissing.make({})]),
                     HarnessError: ({ message }) =>
-                      Effect.as(bus.publish(CawEvent.TurnEnded({ sessionId, outcome: "failed" })), [
+                      Effect.as(endTurn("failed"), [
                         HarnessSignal.cases.TurnFailed.make({ message }),
                       ]),
                   }),
@@ -155,7 +159,7 @@ export class SessionLinks extends Context.Service<
                   Effect.catch((error) => Effect.logWarning("Interrupting the Turn failed", error)),
                 );
                 yield* Effect.forEach(inFlight, (input) => react(input, "⏹️"));
-                yield* bus.publish(CawEvent.TurnEnded({ sessionId, outcome: "interrupted" }));
+                yield* endTurn("interrupted");
               }).pipe(Effect.uninterruptible),
             reportFailure: (failure: TurnFailure) =>
               Effect.gen(function* () {

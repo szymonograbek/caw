@@ -136,6 +136,8 @@ export const startPlugin = (settings: typeof DreamSettings.Encoded = {}) =>
               Effect.flatten,
             )
           : Effect.fail(new AgentNotFound({ agentId })),
+      answer: () => unused,
+      eventLog: { after: () => Stream.die("not used by the dream plugin"), latest: unused },
     });
 
     const pluginContext = Layer.succeed(PluginContext)({
@@ -158,6 +160,7 @@ export const startPlugin = (settings: typeof DreamSettings.Encoded = {}) =>
         Effect.orDie(Schema.encodeEffect(Schema.fromJsonString(schema))(value)).pipe(
           Effect.flatMap((json) => Ref.update(store, (all) => new Map(all).set(key, json))),
         ),
+      publishEvent: () => unused,
     });
 
     const decoded = yield* Schema.decodeEffect(dream.settings)(settings).pipe(Effect.orDie);

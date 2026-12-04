@@ -113,6 +113,12 @@ export class PluginHost extends Context.Service<
               .pipe(Scope.provide(scope)),
         });
 
+        if (plugin.events.length > 0) {
+          yield* registry
+            .add(Registration.EventKinds({ plugin: plugin.name, kinds: plugin.events }))
+            .pipe(Scope.provide(scope));
+        }
+
         const built = yield* scopes.launch(plugin, layer, scope).pipe(Effect.exit);
 
         if (Exit.isFailure(built)) {

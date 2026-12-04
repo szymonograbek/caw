@@ -22,6 +22,7 @@ export default definePlugin({
   settings: Schema.Struct({}),
   migrations: transcriptMigrations,
   guide: [transcriptGuide],
+  events: [],
   skillDir: Option.none(),
   layer: () => pluginLayer,
 });

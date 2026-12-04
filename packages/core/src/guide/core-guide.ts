@@ -19,8 +19,10 @@ Commands:
   caw plugin ...               Install, enable, order and configure plugins
   caw agent add | list | set   Agents: their purpose, description, name and profile
   caw conversation set | show  A Conversation's Agent and Reply mode
+  caw event ...                The Event log: kinds, recent Events, custom ones
   caw profile ...              Harness profiles (profiles plugin)
   caw schedule ...             Prompts delivered on a schedule (scheduler plugin)
+  caw trigger ...              Work done when a matching Event is logged (triggers plugin)
   caw memory ...               Saved Memories (memory plugin)
 
 Run \`caw guide\` for every topic, and \`caw <command> --help\` for flags.`,
@@ -128,11 +130,40 @@ Every question has a flag, so it runs without a terminal:
 Run \`caw install --help\` for every flag.`,
 };
 
+const events: GuidePage = {
+  topic: "events",
+  summary: "The Event log: what happened in Caw and its Plugins, and logging your own",
+  body: `The Event log is Caw's durable record of things that happened, which an Agent
+can react to. Each Event has a number (seq), a type written <source>.<name>,
+JSON data and the time it was logged:
+  core.*      Caw itself, e.g. core.turn_ended when any Agent's Turn ends
+  <plugin>.*  A Plugin, under its own name, e.g. executor.inbox from an Executor Watch
+  custom.*    Anything a script or you log with \`caw event emit\`
+Events stay in the log for 30 days.
+
+Commands:
+  caw event kinds
+      Every kind of Event the enabled sources log, with the fields of its data.
+      Read it before relying on an Event type or a field.
+  caw event list [--type <type>] [--limit <n>]
+      Recent Events, newest first (20 by default, at most 100): seq, type, time
+      and data as JSON.
+  caw event emit <name> [--data <json>] [--key <key>]
+      Logs custom.<name> and prints its seq. With --key, a second Event with the
+      same name and key is not logged, so a script can safely run twice.
+
+To act when an Event is logged, propose a Trigger (\`caw guide triggers\`).
+
+Example:
+  caw event emit backup_finished --data '{"host":"nas","ok":true}'`,
+};
+
 /** Core's own `caw guide` pages, listed before every Plugin's. */
 export const coreGuide: ReadonlyArray<GuidePage> = [
   overview,
   install,
   agent,
   conversation,
+  events,
   plugins,
 ];

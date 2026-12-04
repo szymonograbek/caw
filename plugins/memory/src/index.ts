@@ -41,6 +41,7 @@ export default definePlugin({
   settings: Schema.Struct({}),
   migrations: memoryMigrations,
   guide: [memoryGuide],
+  events: [],
   skillDir: Option.none(),
   layer: () => pluginLayer,
 });

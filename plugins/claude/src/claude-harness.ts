@@ -8,10 +8,12 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { Cause } from "effect";
 import { Effect, FiberSet, Option, Predicate, Queue, Schema, Stream } from "effect";
 import type { Harness, HarnessError, OpenSession } from "@gloaming/caw-plugin-sdk/harness";
+import { claudeAnswer } from "./claude-answer.ts";
 import { HarnessEvent, SessionStart } from "@gloaming/caw-plugin-sdk/harness";
 import { claudeError, claudeHarnessName } from "./claude-error.ts";
 import { claudeExecutable } from "./claude-executable.ts";
 import { decodeCursor } from "./cursor.ts";
+import type { ClaudeSettings } from "./settings.ts";
 import { toHarnessEvents } from "./events.ts";
 import { preToolUse } from "./pre-tool-use.ts";
 import { sessionEnv } from "./session-env.ts";
@@ -135,4 +137,9 @@ const open = Effect.fn("ClaudeHarness.open")(function* (request: OpenSession) {
   };
 });
 
-export const claudeHarness: Harness = { name: claudeHarnessName, open };
+/** The Claude Harness; `answer` runs on `smallModel`. */
+export const claudeHarness = (settings: ClaudeSettings): Harness => ({
+  name: claudeHarnessName,
+  open,
+  answer: claudeAnswer(settings.smallModel),
+});

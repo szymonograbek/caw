@@ -23,6 +23,7 @@ export default definePlugin({
   settings: Schema.Struct({}),
   migrations: profilesMigrations,
   guide: [profilesGuide],
+  events: [],
   skillDir: Option.none(),
   layer: () => pluginLayer,
 });

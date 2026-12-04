@@ -1,4 +1,5 @@
 import type { Channel } from "@gloaming/caw-plugin-sdk/channel";
+import type { EventKind } from "@gloaming/caw-plugin-sdk/event-log";
 import type { Harness } from "@gloaming/caw-plugin-sdk/harness";
 import type { ChannelName, HarnessName, PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import type { Interceptor } from "@gloaming/caw-plugin-sdk/interceptors";
@@ -17,6 +18,8 @@ export type Registration = Data.TaggedEnum<{
   Profiles: { readonly plugin: PluginName; readonly lookup: ProfileLookup };
   /** A Plugin's agent skill directory, loaded into every Session that opens. */
   SkillDir: { readonly plugin: PluginName; readonly path: string };
+  /** The kinds of Event a Plugin publishes, from its definition. */
+  EventKinds: { readonly plugin: PluginName; readonly kinds: ReadonlyArray<EventKind> };
 }>;
 
 export const Registration = Data.taggedEnum<Registration>();

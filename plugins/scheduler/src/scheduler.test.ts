@@ -79,6 +79,8 @@ const startPlugin = (core: Core) =>
           Effect.andThen(Effect.sync(() => core.deliveries.push({ conversationId, prompt }))),
         ),
       runBackgroundTurn: () => unused,
+      answer: () => unused,
+      eventLog: { after: () => Stream.die("not used by the scheduler plugin"), latest: unused },
     });
 
     const pluginContext = Layer.succeed(PluginContext)({
@@ -87,6 +89,7 @@ const startPlugin = (core: Core) =>
       dataDir: "/nonexistent",
       get: () => unused,
       set: () => unused,
+      publishEvent: () => unused,
     });
 
     const scope = yield* Scope.make();

@@ -68,6 +68,7 @@ const fakePlugin = (harness: FakeHarness, channel: Option.Option<FakeChannel>) =
       settings: Schema.Struct({}),
       migrations: [],
       guide: [],
+      events: [],
       skillDir: Option.none(),
       layer: () =>
         Layer.effectDiscard(

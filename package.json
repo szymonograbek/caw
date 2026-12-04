@@ -16,7 +16,7 @@
     "build:web": "bun run --cwd packages/web build",
     "install:global": "bun run build && sh scripts/install-global.sh",
     "publish:npm": "sh scripts/publish.sh",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/sdk && tsc --noEmit -p packages/core && tsc --noEmit -p packages/cli && tsc --noEmit -p plugins/discord && tsc --noEmit -p plugins/claude && tsc --noEmit -p plugins/memory && tsc --noEmit -p plugins/scheduler && tsc --noEmit -p plugins/transcript && tsc --noEmit -p plugins/profiles && tsc --noEmit -p plugins/web && tsc --noEmit -p plugins/dream && tsc --noEmit -p packages/web && tsc --noEmit -p packages/web/tsconfig.node.json && tsc --noEmit -p tools/oxlint",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/sdk && tsc --noEmit -p packages/core && tsc --noEmit -p packages/cli && tsc --noEmit -p plugins/discord && tsc --noEmit -p plugins/claude && tsc --noEmit -p plugins/memory && tsc --noEmit -p plugins/scheduler && tsc --noEmit -p plugins/triggers && tsc --noEmit -p plugins/executor && tsc --noEmit -p plugins/transcript && tsc --noEmit -p plugins/profiles && tsc --noEmit -p plugins/web && tsc --noEmit -p plugins/dream && tsc --noEmit -p packages/web && tsc --noEmit -p packages/web/tsconfig.node.json && tsc --noEmit -p tools/oxlint",
     "i18n:extract": "bun run --cwd packages/web lingui extract --clean",
     "i18n:check": "bun run --cwd packages/web lingui check sync --clean && bun run --cwd packages/web lingui check missing",
     "lint": "oxlint --type-aware --deny-warnings",

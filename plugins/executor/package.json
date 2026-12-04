@@ -1,0 +1,24 @@
+{
+  "name": "@caw/plugin-executor",
+  "version": "1.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.2.0",
+    "@effect/sql-sqlite-bun": "4.2.0",
+    "@gloaming/caw-plugin-sdk": "workspace:*",
+    "drizzle-orm": "1.0.0-rc.5",
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.2.0"
+  },
+  "caw": {
+    "name": "executor",
+    "version": "1.0.1"
+  }
+}

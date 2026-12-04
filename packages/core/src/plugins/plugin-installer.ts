@@ -1,5 +1,6 @@
 import * as Fs from "node:fs/promises";
 import * as NodePath from "node:path";
+import { EventKind } from "@gloaming/caw-plugin-sdk/event-log";
 import { PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import type { Migration, PluginServices } from "@gloaming/caw-plugin-sdk/plugin";
 import { PluginSetup } from "@gloaming/caw-plugin-sdk/setup";
@@ -50,6 +51,8 @@ const PluginModule = Schema.Struct({
     guide: Schema.Array(
       Schema.Struct({ topic: Schema.String, summary: Schema.String, body: Schema.String }),
     ),
+    // Plugins built before the Event log declare no kinds.
+    events: Schema.Array(EventKind).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
     skillDir: Schema.Option(Schema.String),
     setup: Schema.optional(Schema.declare(isPluginSetup)),
     layer: Schema.declare(isLayerFactory),
@@ -194,6 +197,7 @@ export class PluginInstaller extends Context.Service<
           name: definition.name,
           migrations: definition.migrations,
           guide: definition.guide,
+          events: definition.events,
           skillDir: definition.skillDir,
           setup: Option.fromNullishOr(definition.setup),
           layerFor: (settings) =>

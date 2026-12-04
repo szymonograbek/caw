@@ -295,6 +295,8 @@ describe("caw install", () => {
         { name: "memory", enabled: 1 },
         { name: "transcript", enabled: 0 },
         { name: "scheduler", enabled: 0 },
+        { name: "triggers", enabled: 0 },
+        { name: "executor", enabled: 0 },
         { name: "profiles", enabled: 1 },
         { name: "web", enabled: 0 },
         { name: "dream", enabled: 0 },

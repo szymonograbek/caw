@@ -1,4 +1,4 @@
-import type { Effect, Scope, Stream } from "effect";
+import type { Effect, JsonSchema, Scope, Stream } from "effect";
 import { Data, Schema } from "effect";
 import type { SessionOwner } from "./conversation.ts";
 import type { AgentId, HarnessName, SessionId } from "./ids.ts";
@@ -99,9 +99,26 @@ export interface LiveSession {
   readonly events: Stream.Stream<HarnessEvent>;
 }
 
+/** One question for a model, answered as JSON. */
+export interface AnswerRequest {
+  /** The Agent's profile; the Harness picks its own small model. */
+  readonly profile: Profile;
+  /** Merged env: process env and profile env. */
+  readonly env: Readonly<Record<string, string>>;
+  readonly prompt: string;
+  /** A JSON Schema object the answer must be valid for. */
+  readonly schema: JsonSchema.JsonSchema;
+}
+
 export interface Harness {
   readonly name: HarnessName;
   readonly open: (
     request: OpenSession,
   ) => Effect.Effect<LiveSession, HarnessError | SessionNotFound, Scope.Scope>;
+  /**
+   * One model call with no tools, Session or Memory, returning JSON valid for
+   * `request.schema`. For quick checks such as whether an Event matches a
+   * condition, where a Turn would cost too much.
+   */
+  readonly answer: (request: AnswerRequest) => Effect.Effect<Schema.Json, HarnessError>;
 }

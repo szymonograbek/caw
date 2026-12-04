@@ -31,10 +31,12 @@
         "@caw/plugin-claude": "workspace:*",
         "@caw/plugin-discord": "workspace:*",
         "@caw/plugin-dream": "workspace:*",
+        "@caw/plugin-executor": "workspace:*",
         "@caw/plugin-memory": "workspace:*",
         "@caw/plugin-profiles": "workspace:*",
         "@caw/plugin-scheduler": "workspace:*",
         "@caw/plugin-transcript": "workspace:*",
+        "@caw/plugin-triggers": "workspace:*",
         "@caw/plugin-web": "workspace:*",
         "@clack/prompts": "1.9.0",
         "@effect/platform-bun": "4.2.0",
@@ -66,6 +68,9 @@
       "dependencies": {
         "@effect/sql-sqlite-bun": "4.2.0",
         "effect": "4.2.0",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.2.0",
       },
     },
     "packages/web": {
@@ -131,6 +136,20 @@
         "@effect/vitest": "4.2.0",
       },
     },
+    "plugins/executor": {
+      "name": "@caw/plugin-executor",
+      "version": "1.0.1",
+      "dependencies": {
+        "@effect/platform-bun": "4.2.0",
+        "@effect/sql-sqlite-bun": "4.2.0",
+        "@gloaming/caw-plugin-sdk": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.5",
+        "effect": "4.2.0",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.2.0",
+      },
+    },
     "plugins/memory": {
       "name": "@caw/plugin-memory",
       "version": "1.0.1",
@@ -172,6 +191,19 @@
     },
     "plugins/transcript": {
       "name": "@caw/plugin-transcript",
+      "version": "1.0.1",
+      "dependencies": {
+        "@effect/sql-sqlite-bun": "4.2.0",
+        "@gloaming/caw-plugin-sdk": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.5",
+        "effect": "4.2.0",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.2.0",
+      },
+    },
+    "plugins/triggers": {
+      "name": "@caw/plugin-triggers",
       "version": "1.0.1",
       "dependencies": {
         "@effect/sql-sqlite-bun": "4.2.0",
@@ -276,6 +308,8 @@
 
     "@caw/plugin-dream": ["@caw/plugin-dream@workspace:plugins/dream"],
 
+    "@caw/plugin-executor": ["@caw/plugin-executor@workspace:plugins/executor"],
+
     "@caw/plugin-memory": ["@caw/plugin-memory@workspace:plugins/memory"],
 
     "@caw/plugin-profiles": ["@caw/plugin-profiles@workspace:plugins/profiles"],
@@ -283,6 +317,8 @@
     "@caw/plugin-scheduler": ["@caw/plugin-scheduler@workspace:plugins/scheduler"],
 
     "@caw/plugin-transcript": ["@caw/plugin-transcript@workspace:plugins/transcript"],
+
+    "@caw/plugin-triggers": ["@caw/plugin-triggers@workspace:plugins/triggers"],
 
     "@caw/plugin-web": ["@caw/plugin-web@workspace:plugins/web"],
 

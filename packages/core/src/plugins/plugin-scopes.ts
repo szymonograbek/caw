@@ -1,5 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-bun";
 import type { Channel } from "@gloaming/caw-plugin-sdk/channel";
+import { eventType } from "@gloaming/caw-plugin-sdk/event-log";
 import type { ConversationId, PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import type { PluginServices } from "@gloaming/caw-plugin-sdk/plugin";
 import { ConversationNotFound, Caw, PluginContext } from "@gloaming/caw-plugin-sdk/plugin";
@@ -8,8 +9,10 @@ import type { Scope } from "effect";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { EventBus } from "../events/event-bus.ts";
+import { EventLog } from "../events/event-log.ts";
 import { CawHome } from "../home/caw-home.ts";
 import { Router } from "../routing/router.ts";
+import { Answers } from "../sessions/answers.ts";
 import { BackgroundTurns } from "../sessions/background-turns.ts";
 import { Agents } from "../store/agents.ts";
 import { Conversations } from "../store/conversations.ts";
@@ -37,10 +40,12 @@ export class PluginScopes extends Context.Service<
       const registry = yield* Registry;
       const router = yield* Router;
       const bus = yield* EventBus;
+      const eventLog = yield* EventLog;
       const conversations = yield* Conversations;
       const agents = yield* Agents;
       const control = yield* AgentControl;
       const backgroundTurns = yield* BackgroundTurns;
+      const answers = yield* Answers;
       const kv = yield* PluginKv;
       const sql = yield* SqlClient.SqlClient;
       const sqlite = yield* SqliteClient.SqliteClient;
@@ -84,6 +89,8 @@ export class PluginScopes extends Context.Service<
           send: router.send,
           deliverTask: router.deliverTask,
           runBackgroundTurn: backgroundTurns.run,
+          answer: answers.answer,
+          eventLog: { after: eventLog.after, latest: eventLog.latest },
         });
 
         const context = PluginContext.of({
@@ -104,6 +111,8 @@ export class PluginScopes extends Context.Service<
               Effect.orDie(Schema.encodeEffect(Schema.fromJsonString(schema))(value)),
               (json) => kv.set(plugin, key, json),
             ),
+          publishEvent: (name, data, options) =>
+            eventLog.publish(eventType(plugin, name), data, options ?? {}),
         });
 
         return Context.make(Caw, caw).pipe(

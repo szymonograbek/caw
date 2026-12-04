@@ -1,11 +1,16 @@
-import type { Harness, HarnessEvent, OpenSession } from "@gloaming/caw-plugin-sdk/harness";
+import type {
+  AnswerRequest,
+  Harness,
+  HarnessEvent,
+  OpenSession,
+} from "@gloaming/caw-plugin-sdk/harness";
 import {
   HarnessEvent as Events,
   SessionNotFound,
   SessionStart,
 } from "@gloaming/caw-plugin-sdk/harness";
 import { HarnessName } from "@gloaming/caw-plugin-sdk/ids";
-import type { Cause } from "effect";
+import type { Cause, Schema } from "effect";
 import { Effect, Queue, Ref, Stream } from "effect";
 
 /** One Session the fake Harness opened. */
@@ -21,10 +26,13 @@ export interface FakeSession {
  * A Harness driven by the test. In `auto` mode each input gets a reply and a
  * finished Turn; in `manual` mode the test emits events itself. Resuming the
  * cursor `"gone"` reports `SessionNotFound` on the first input, like Claude.
+ * `answer` records each request and answers with `nextAnswer`.
  */
 export const makeFakeHarness = Effect.gen(function* () {
   const sessions = yield* Ref.make<ReadonlyArray<FakeSession>>([]);
   const manual = yield* Ref.make(false);
+  const answerRequests = yield* Ref.make<ReadonlyArray<AnswerRequest>>([]);
+  const nextAnswer = yield* Ref.make<Schema.Json>({});
 
   const harness: Harness = {
     name: HarnessName.make("fake"),
@@ -73,9 +81,14 @@ export const makeFakeHarness = Effect.gen(function* () {
           events: Stream.fromQueue(events),
         };
       }),
+    answer: (request) =>
+      Effect.andThen(
+        Ref.update(answerRequests, (all) => [...all, request]),
+        Ref.get(nextAnswer),
+      ),
   };
 
-  return { harness, sessions, manual };
+  return { harness, sessions, manual, answerRequests, nextAnswer };
 });
 
 export type FakeHarness = Effect.Success<typeof makeFakeHarness>;

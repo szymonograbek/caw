@@ -23,6 +23,7 @@ export default definePlugin({
   settings: Schema.Struct({}),
   migrations: schedulerMigrations,
   guide: [scheduleGuide],
+  events: [],
   skillDir: Option.none(),
   layer: () => pluginLayer,
 });

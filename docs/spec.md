@@ -9,7 +9,7 @@ A minimal daemon that lets trusted people talk to agent Harnesses (Claude Agent 
 ## Architecture
 
 - **Core**: daemon lifecycle, Channel and Harness interfaces, sqlite store, routing, plugin SDK (Events + Interceptors), CLI RPC, Guide.
-- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `profiles`, `web`.
+- **Built-in plugins**: `discord`, `claude`, `memory`, `transcript`, `dream`, `scheduler`, `triggers`, `executor`, `profiles`, `web`.
 - **Repo**: Bun workspaces monorepo.
   - `packages/sdk` — public plugin API (types, Event union, Interceptor types, services). The only thing plugins import.
   - `packages/core` — daemon, store, routing, RPC.
@@ -183,7 +183,16 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 | `plugins` | name, source, version, enabled, order, settings_json |
 | `plugin_kv` | plugin, key, value_json |
 
-Core keeps no event log, projection, or message table: the Channel is the history. The `transcript` plugin keeps a searchable copy of what was said, per Agent.
+Core keeps no projection or message table: the Channel is the history. The `events` table is the Event log (below), not a record of what was said. The `transcript` plugin keeps a searchable copy of what was said, per Agent.
+
+## Event log and Triggers (ADR 0007)
+
+- The Event log is the core table `events`: `seq`, `type` (`<source>.<name>`), `key` (nullable, unique per type), `data_json`, `at`. Events older than 30 days are deleted at start and daily.
+- Core logs `core.turn_ended` `{ agentId, sessionId, conversationId, outcome, background }`. A Plugin publishes with `publishEvent(name, data, { key })`, always under its own name; an Event whose type and key are already logged is dropped. `caw event emit <name>` logs `custom.<name>`.
+- Readers follow the log from a cursor with `eventLog.after(seq)`, which replays and then follows it with no gap.
+- Each Plugin declares the kinds it publishes, with their fields, in its definition; `caw event kinds` lists them and `caw event list` shows recent Events.
+- The Harness's `answer` makes one tool-less model call that returns JSON for a schema; Plugins reach it as `Caw.answer`, run on the Agent's profile. Claude uses the claude Plugin's `smallModel` setting (default `haiku`).
+- Triggers are the `triggers` Plugin; the `executor` Plugin publishes Events from Watches (below). Both are specified in `docs/plans/event-log-and-triggers.md`.
 
 ## Control surface (ADR 0002)
 
@@ -207,6 +216,8 @@ Core keeps no event log, projection, or message table: the Channel is the histor
   - `agent add <name> [--purpose] [--description] [--profile] | list | set [--agent <id>] [--name] [--description] [--profile]`. `list` prints each Agent's id, name and profile, then its description and Workspace.
   - `conversation set | show`
   - `schedule add | list | remove`
+  - `event kinds | list | emit`
+  - `trigger add | list | remove | check`
   - `memory export`
   - `dream run | status`
 - Logs are structured JSON in `~/.caw/logs/caw.log`. No telemetry.
@@ -266,6 +277,24 @@ The Claude Agent SDK Harness (see above).
 - A Schedule is a cron expression or a one-off time, plus a target Conversation and a prompt. It is created via `caw schedule add` (by the user or the agent).
 - When it fires, it is delivered as a `<task>` message following the Conversation's Reply mode: a new thread when `threaded`, the main Session when `inline`.
 - Missed runs: at most one catch-up per Schedule, and only if the missed run was due within the last 24h.
+
+### triggers
+
+- A Trigger is `plugin_triggers_triggers`: an id (`trg_` and 10 random characters), the Agent and Conversation, an Event type, field filters (`<path>=<value>` exact, `<path>~<text>` case-insensitive contains, on dotted paths into the data), an optional condition, a prompt, a firing limit per hour (default 10) and a mode, `chat` (default) or `background` (`--background`). `caw trigger add` creates it; the Agent proposes it and adds it only once the person agreed (the `triggers` Guide page and the command's help say so). The Conversation defaults to the top-level Conversation of `CAW_CONVERSATION_ID`, and the Agent is that Conversation's.
+- One fiber follows the Event log from a cursor in the Plugin's key-value store, saved after each Event; a new install starts at the newest Event. A Trigger reacts only to Events of its type logged after it was added, in order of creation: filters first (a miss writes nothing), then the hourly limit (pending and delivered firings in the last hour), then the condition through `Caw.answer` (`{ matches, reason }`, 60 s per attempt, retried 3 times with backoff).
+- Each reaction is a row of `plugin_triggers_firings`, unique per Trigger and Event: `skipped` with its reason (over the limit, the condition's reason, or `condition check failed`), or `pending` written before delivery and `delivered` after. Pending firings are delivered again at start, and an Event read again finds its row, so a crash can repeat a delivery but never lose one or fire twice on a re-read.
+- A chat firing's delivery is `deliverTask` with the prompt, `Trigger <id> fired on <type> (Event <seq>)`, the condition's reason and the Event as an `<event type seq at>` block holding its data as JSON. A gone Conversation removes the Trigger.
+- A background firing is a quiet one: the matching fiber writes it `pending` and moves on, and a second fiber runs pending background firings one at a time, oldest Event first, at start and whenever one is written. Each runs `runBackgroundTurn(agentId, prompt)`, where the prompt is the chat task's text followed by a paragraph saying that this is quiet work nobody sees, to run `caw trigger tell <trigger id>:<seq> "<message>"` when the person needs to know, and otherwise to finish without it. The firing is `delivered` when the Turn returns and `skipped` with reason `background turn failed` (logged) when it fails or times out; a firing still `pending` at start runs again. The Turn's text is dropped.
+- `caw trigger tell <trigger id>:<seq> "<message>"` delivers, with `deliverTask` into the Trigger's Conversation, a task saying that the background work on Trigger `<id>` found something the person should know, to pass on, with the message and the `<event>` block. It fails when the firing does not exist, is a chat firing, is no longer `pending`, or `CAW_AGENT_ID` is not the Trigger's Agent. It may run more than once per firing.
+- `caw trigger check <id> <seq>` judges a logged Event against the filters and condition and records and delivers nothing; `list` shows each Trigger with its mode, its last delivery and the count fired in the last 24 hours.
+
+### executor
+
+- A Watch is a named program in Executor (the person's app host, reached with the `executor` CLI) that the plugin runs every `--every` seconds (default 60, at least 10). Executor has no push channel for a local process, so Watches poll.
+- The program has its previous `state` in scope (`null` at first) and returns `{ events: [{ key, data }], state, warnings? }`. Each event is published as `executor.<watch name>` with its key, so a repeated run never logs it twice; the state is saved only after publishing. A failed run publishes nothing and keeps the state; `watch list` shows the error.
+- Runs go through `executor execute`; a tool call that waits for approval or input fails the run, since the daemon cannot answer it. The `command` setting names the CLI (default `executor`).
+- Templates ship with the plugin. `gmail-inbox --param account=<address>` publishes each new INBOX email's headers (`account`, `messageId`, `threadId`, `from`, `to`, `subject`, `snippet`, `date`, `labels`), at most 25 a run, keyed `<account>:<messageId>`; its first run only records where the mailbox is.
+- `caw executor watch add <name> (--template <t> [--param k=v]... | --program <file>) [--every <s>]`, `list`, `remove <name>`, `run <name>` (runs now and prints the Events). Changes take effect without a restart. Watches live in `plugin_executor_watches`.
 
 ### web
 

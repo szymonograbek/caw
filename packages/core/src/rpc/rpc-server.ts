@@ -4,6 +4,7 @@ import { Effect, Layer, Option } from "effect";
 import { RpcSerialization, RpcServer } from "effect/rpc";
 import { agentCommand } from "../commands/agent-command.ts";
 import { conversationCommand } from "../commands/conversation-command.ts";
+import { eventCommand } from "../commands/event-command.ts";
 import { pluginCommand } from "../commands/plugin-command.ts";
 import { HostFiles } from "../home/host-files.ts";
 import { CawHome } from "../home/caw-home.ts";
@@ -19,7 +20,13 @@ const handlers = CawRpcs.toLayer(
     const plugins = yield* PluginHost;
     const pool = yield* SessionPool;
     const registry = yield* Registry;
-    const coreCommands = [yield* pluginCommand, yield* agentCommand, yield* conversationCommand];
+
+    const coreCommands = [
+      yield* pluginCommand,
+      yield* agentCommand,
+      yield* conversationCommand,
+      yield* eventCommand,
+    ];
 
     return CawRpcs.of({
       Status: () =>
