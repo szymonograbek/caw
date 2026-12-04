@@ -10,7 +10,7 @@ Decisions are in [ADR 0007](../adr/0007-event-log-and-triggers.md). This plan is
 | 2   | `feat(core):` the Event log, `publishEvent`, `caw event`   | 1          |
 | 3   | `feat(core,claude):` structured answers from a small model | 1          |
 | 4   | `feat(triggers):` Triggers Plugin                          | 2, 3       |
-| 5   | `feat(executor):` Executor Plugin with Gmail Events        | 2          |
+| 5   | `feat(executor):` Watches: polled Executor programs        | 2          |
 
 ## 2. The Event log
 
@@ -62,14 +62,17 @@ Decisions are in [ADR 0007](../adr/0007-event-log-and-triggers.md). This plan is
 
 Executor has no push channel for a local process (no webhook sink, its app events go only to subscribed MCP clients), so the Plugin polls.
 
-- **`Executor` service**: runs `executor execute` (command from the `command` setting, default `executor`) with a JavaScript program, parses its JSON output at the boundary, and fails with a typed `ExecutorError` (including `approval-required` or `input-required`, which a daemon cannot answer).
-- **Gmail**: settings `gmail.accounts` (email addresses, default none) and `gmail.everySeconds` (default 60). Per account, the key-value store keeps the Gmail `historyId`.
-  - No `historyId` yet: read it from `users.getProfile` and publish nothing.
-  - Otherwise `users.history.list` with `historyTypes: ["messageAdded"]`, `labelId: "INBOX"`, every page; for at most 25 new message ids, read their headers; publish `email_received` with key `<account>:<messageId>` and data `{ account, messageId, threadId, from, to, subject, snippet, date, labels }`; then save the response's `historyId`.
-  - A stale `historyId` (404): log a warning, take the current one from the profile, publish nothing.
-  - One `executor execute` program polls every account, so an empty poll is one process.
-- **Kinds**: `email_received` with its fields.
-- **Guide** page `executor`: how to watch an account (`caw plugin set executor ...`) and an example Trigger.
+- **`Executor` service**: runs `executor execute --file -` (command from the `command` setting, default `executor`) with a JavaScript program on stdin, parses its JSON output at the boundary, and fails with a typed `ExecutorError` (including `approval-required` or `input-required`, which a daemon cannot answer). A run is stopped after 2 minutes.
+- **Watch**: a named Executor program run every `everySeconds` (default 60, at least 10). The program has its previous `state` in scope (JSON, `null` on the first run) and returns `{ events: Array<{ key, data }>, state, warnings? }`. The Plugin publishes each item as `executor.<watch name>` with its `key`, then saves `state`; warnings are logged. A failed run (an `ExecutorError`, or output of another shape) publishes nothing, keeps the state, and is logged and recorded as the Watch's last error. The name is an `EventName`.
+- **Table** `plugin_executor_watches`: `name` (primary key), `program`, `every_seconds`, `state_json`, `last_run_at`, `last_error`, `created_at`.
+- **Running**: one fiber in the Plugin's scope runs due Watches (never run, or `everySeconds` since the last run, failed or not), then sleeps until the next is due or Watches change. One run happens at a time, so `run` from the CLI never overlaps a scheduled run.
+- **CLI** `caw executor watch`:
+  - `add <name> (--template <template> [--param k=v]... | --program <file>) [--every <seconds>]`: a template's program gets its params bound into the stored program; a file is read relative to where `caw` ran. The first run starts at once.
+  - `list`: each Watch with its Event type, last run, next run and last error.
+  - `remove <name>`; `run <name>`: runs it now and prints the Events it published.
+- **Templates** ship in the Plugin as program sources with declared params. `gmail-inbox` (param `account`): the first run finds the account's Executor id (the gmail namespace lists `acc_` ids; each profile names its address) and the mailbox `historyId`, and publishes nothing. Later runs list INBOX `messageAdded` history after `historyId`, read headers only (`format: metadata`) of at most 25 messages, and publish data `{ account, messageId, threadId, from, to, subject, snippet, date, labels }` keyed `<account>:<messageId>`. With more than 25, `historyId` stops after the last history record taken whole, so the next run continues there. A 404 starts again from the current `historyId` with a warning.
+- **Kinds**: none declared, since a Watch's Event name is its own; `watch list` shows each Event type.
+- **Guide** page `executor`: what a Watch is, to propose one and add it after the person agreed, the templates and their params, how to write a program against Executor tools (`executor search`, `executor describe`), and an example Trigger.
 
 ## Live check
 
@@ -78,4 +81,4 @@ On this checkout's daemon (`bun run dev:setup`, Discord `#smoke`):
 1. `caw event emit ping --data '{"n":1}'` with a Trigger on `custom.ping` posts the task in the Conversation, and the agent answers.
 2. Kill the daemon with a `pending` firing or between publish and cursor save, restart, and see the delivery happen once it is back.
 3. A Trigger with `--if` skips a non-matching Event with a reason and delivers a matching one.
-4. With a Gmail account set, a real email that arrives produces `executor.email_received`.
+4. With a `gmail-inbox` Watch, a real email that arrives produces an `executor.<watch name>` Event.

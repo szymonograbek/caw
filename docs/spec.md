@@ -192,7 +192,7 @@ Core keeps no projection or message table: the Channel is the history. The `even
 - Readers follow the log from a cursor with `eventLog.after(seq)`, which replays and then follows it with no gap.
 - Each Plugin declares the kinds it publishes, with their fields, in its definition; `caw event kinds` lists them and `caw event list` shows recent Events.
 - The Harness's `answer` makes one tool-less model call that returns JSON for a schema; Plugins reach it as `Caw.answer`, run on the Agent's profile. Claude uses the claude Plugin's `smallModel` setting (default `haiku`).
-- Triggers are the `triggers` Plugin; the Executor Plugin publishes Gmail Events. Both are specified in `docs/plans/event-log-and-triggers.md`.
+- Triggers are the `triggers` Plugin; the `executor` Plugin publishes Events from Watches (below). Both are specified in `docs/plans/event-log-and-triggers.md`.
 
 ## Control surface (ADR 0002)
 
@@ -285,6 +285,14 @@ The Claude Agent SDK Harness (see above).
 - Each reaction is a row of `plugin_triggers_firings`, unique per Trigger and Event: `skipped` with its reason (over the limit, the condition's reason, or `condition check failed`), or `pending` written before delivery and `delivered` after. Pending firings are delivered again at start, and an Event read again finds its row, so a crash can repeat a delivery but never lose one or fire twice on a re-read.
 - Delivery is `deliverTask` with the prompt, `Trigger <id> fired on <type> (Event <seq>)`, the condition's reason and the Event as an `<event type seq at>` block holding its data as JSON. A gone Conversation removes the Trigger.
 - `caw trigger check <id> <seq>` judges a logged Event against the filters and condition and records and delivers nothing; `list` shows each Trigger with its last delivery and the count in the last 24 hours.
+
+### executor
+
+- A Watch is a named program in Executor (the person's app host, reached with the `executor` CLI) that the plugin runs every `--every` seconds (default 60, at least 10). Executor has no push channel for a local process, so Watches poll.
+- The program has its previous `state` in scope (`null` at first) and returns `{ events: [{ key, data }], state, warnings? }`. Each event is published as `executor.<watch name>` with its key, so a repeated run never logs it twice; the state is saved only after publishing. A failed run publishes nothing and keeps the state; `watch list` shows the error.
+- Runs go through `executor execute`; a tool call that waits for approval or input fails the run, since the daemon cannot answer it. The `command` setting names the CLI (default `executor`).
+- Templates ship with the plugin. `gmail-inbox --param account=<address>` publishes each new INBOX email's headers (`account`, `messageId`, `threadId`, `from`, `to`, `subject`, `snippet`, `date`, `labels`), at most 25 a run, keyed `<account>:<messageId>`; its first run only records where the mailbox is.
+- `caw executor watch add <name> (--template <t> [--param k=v]... | --program <file>) [--every <s>]`, `list`, `remove <name>`, `run <name>` (runs now and prints the Events). Changes take effect without a restart. Watches live in `plugin_executor_watches`.
 
 ### web
 

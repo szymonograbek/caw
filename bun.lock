@@ -31,6 +31,7 @@
         "@caw/plugin-claude": "workspace:*",
         "@caw/plugin-discord": "workspace:*",
         "@caw/plugin-dream": "workspace:*",
+        "@caw/plugin-executor": "workspace:*",
         "@caw/plugin-memory": "workspace:*",
         "@caw/plugin-profiles": "workspace:*",
         "@caw/plugin-scheduler": "workspace:*",
@@ -132,6 +133,20 @@
       },
       "devDependencies": {
         "@effect/sql-sqlite-bun": "4.2.0",
+        "@effect/vitest": "4.2.0",
+      },
+    },
+    "plugins/executor": {
+      "name": "@caw/plugin-executor",
+      "version": "1.0.1",
+      "dependencies": {
+        "@effect/platform-bun": "4.2.0",
+        "@effect/sql-sqlite-bun": "4.2.0",
+        "@gloaming/caw-plugin-sdk": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.5",
+        "effect": "4.2.0",
+      },
+      "devDependencies": {
         "@effect/vitest": "4.2.0",
       },
     },
@@ -292,6 +307,8 @@
     "@caw/plugin-discord": ["@caw/plugin-discord@workspace:plugins/discord"],
 
     "@caw/plugin-dream": ["@caw/plugin-dream@workspace:plugins/dream"],
+
+    "@caw/plugin-executor": ["@caw/plugin-executor@workspace:plugins/executor"],
 
     "@caw/plugin-memory": ["@caw/plugin-memory@workspace:plugins/memory"],
 

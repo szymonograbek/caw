@@ -71,7 +71,7 @@ A notification of something that happened in Caw, which Plugins can observe but 
 _Avoid_: Hook, signal, notification
 
 **Event log**:
-The durable, numbered record of Events an Agent can react to, each with a type written `<source>.<name>` and JSON data: a few of core's (`core.turn_ended`), those each Plugin publishes under its name (`executor.email_received`) and `custom.*` ones from `caw event emit`.
+The durable, numbered record of Events an Agent can react to, each with a type written `<source>.<name>` and JSON data: a few of core's (`core.turn_ended`), those each Plugin publishes under its name (`executor.inbox`) and `custom.*` ones from `caw event emit`.
 _Avoid_: Queue, feed, history
 
 **Trigger**:
@@ -95,6 +95,10 @@ _Avoid_: History, log, chat log
 **Dream**:
 An offline Background Turn that reads an Agent's Transcript since its last Dream and rewrites its Memories to match: merging duplicates, correcting what the Transcript contradicts, forgetting what is stale and keeping pins within budget.
 _Avoid_: Consolidation job, reflection, sleep
+
+**Watch**:
+A named Executor program the `executor` plugin runs on an interval, publishing what it returns as `executor.<watch name>` Events and keeping the state it returns for its next run.
+_Avoid_: Poller, monitor, feed, subscription
 
 **Schedule**:
 A recurring or one-off prompt delivered to a Conversation at a set time.
