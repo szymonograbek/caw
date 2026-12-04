@@ -45,3 +45,27 @@ export class ConditionCheckFailed extends Schema.TaggedError<
   ConditionCheckFailed,
   { readonly brand: unique symbol }
 >()("ConditionCheckFailed", { triggerId: Schema.String, cause: Schema.Defect() }) {}
+
+/** `caw trigger tell` named a Trigger or firing that does not exist. */
+export class FiringNotFound extends Schema.TaggedError<
+  FiringNotFound,
+  { readonly brand: unique symbol }
+>()("FiringNotFound", { ref: Schema.String }) {}
+
+/** `caw trigger tell` named a firing of a chat Trigger, which already delivers to the chat. */
+export class ChatFiring extends Schema.TaggedError<ChatFiring, { readonly brand: unique symbol }>()(
+  "ChatFiring",
+  { ref: Schema.String },
+) {}
+
+/** `caw trigger tell` named a firing whose Background Turn has ended. */
+export class FiringFinished extends Schema.TaggedError<
+  FiringFinished,
+  { readonly brand: unique symbol }
+>()("FiringFinished", { ref: Schema.String }) {}
+
+/** `caw trigger tell` ran as another Agent than the Trigger's. */
+export class NotTriggerAgent extends Schema.TaggedError<
+  NotTriggerAgent,
+  { readonly brand: unique symbol }
+>()("NotTriggerAgent", { ref: Schema.String, agentId: Schema.String }) {}

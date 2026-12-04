@@ -5,9 +5,10 @@ import type { Conversation } from "@gloaming/caw-plugin-sdk/conversation";
 import { EventSeq, EventType } from "@gloaming/caw-plugin-sdk/event-log";
 import { ConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import { CliCommandError, Caw } from "@gloaming/caw-plugin-sdk/plugin";
+import { BackgroundFirings } from "./background-firings.ts";
 import { hasLogged } from "./event-lookup.ts";
 import { parseFilter, printFilter } from "./filter.ts";
-import { MaxPerHour, TriggerId } from "./trigger.ts";
+import { MaxPerHour, parseFiringRef, TriggerId } from "./trigger.ts";
 import type { TriggerSummary } from "./triggers.ts";
 import { Triggers } from "./triggers.ts";
 import { Verdict } from "./verdict.ts";
@@ -27,9 +28,11 @@ const describeTrigger = ({ trigger, activity }: TriggerSummary): string => {
     onSome: DateTime.formatIso,
   });
 
+  const mode = trigger.mode === "background" ? "  background" : "";
+
   return [
-    `${trigger.id}  on ${trigger.eventType}${filters}${condition}  max ${trigger.maxPerHour}/hour  conversation ${trigger.conversationId}`,
-    `    last delivered ${last}, ${activity.deliveredSince} in the last 24 hours`,
+    `${trigger.id}  on ${trigger.eventType}${filters}${condition}  max ${trigger.maxPerHour}/hour${mode}  conversation ${trigger.conversationId}`,
+    `    last delivered ${last}, ${activity.firedSince} fired in the last 24 hours`,
     `    ${trigger.prompt}`,
   ].join("\n");
 };
@@ -58,6 +61,7 @@ const rootOf = (conversation: Conversation): ConversationId =>
 export const triggerCommand = Effect.gen(function* () {
   const caw = yield* Caw;
   const triggers = yield* Triggers;
+  const background = yield* BackgroundFirings;
 
   const findConversation = (id: ConversationId) =>
     caw.conversation(id).pipe(Effect.mapError(() => usageError(`No Conversation ${id}.`)));
@@ -113,6 +117,12 @@ export const triggerCommand = Effect.gen(function* () {
           "Where the work is delivered (default: the top-level Conversation of CAW_CONVERSATION_ID)",
         ),
       ),
+      background: Flag.Boolean("background").pipe(
+        Flag.withDefault(false),
+        Flag.withDescription(
+          'Work on each firing in a Background Turn nobody sees, and post to the Conversation only by running `caw trigger tell <ref> "<message>"` when the person needs to know',
+        ),
+      ),
       prompt: Argument.String("prompt").pipe(
         Argument.withDescription("What you are asked to do with each matching Event"),
       ),
@@ -136,6 +146,7 @@ export const triggerCommand = Effect.gen(function* () {
           condition: input.condition,
           prompt: input.prompt,
           maxPerHour: input.maxPerHour,
+          mode: input.background ? "background" : "chat",
         });
 
         const logged = yield* hasLogged(caw.eventLog, input.on);
@@ -211,12 +222,73 @@ export const triggerCommand = Effect.gen(function* () {
     ),
   );
 
+  const tell = Command.make(
+    "tell",
+    {
+      ref: Argument.String("ref").pipe(
+        Argument.withDescription(
+          "The firing, as the Background Turn's prompt names it: <trigger id>:<seq>",
+        ),
+      ),
+      message: Argument.String("message").pipe(
+        Argument.withDescription("What the person needs to know"),
+      ),
+    },
+    (input) =>
+      Effect.gen(function* () {
+        const ref = yield* Result.match(parseFiringRef(input.ref), {
+          onFailure: (message) => Effect.fail(usageError(message)),
+          onSuccess: Effect.succeed,
+        });
+
+        const context = yield* CurrentCliContext;
+
+        const agentId = yield* Effect.fromOption(context.agentId).pipe(
+          Effect.mapError(() =>
+            usageError(
+              `Run this in the Background Turn of ${input.ref}; there is no CAW_AGENT_ID here.`,
+            ),
+          ),
+        );
+
+        yield* background.tell({ ref, agentId, message: input.message }).pipe(
+          Effect.catchTags({
+            FiringNotFound: () => Effect.fail(usageError(`No firing ${input.ref}.`)),
+            ChatFiring: () =>
+              Effect.fail(
+                usageError(
+                  `${input.ref} is a firing of a chat Trigger, which is already delivered to the chat.`,
+                ),
+              ),
+            NotTriggerAgent: ({ agentId: owner }) =>
+              Effect.fail(
+                usageError(
+                  `Only Agent ${owner}, whose Trigger it is, can tell about ${input.ref}.`,
+                ),
+              ),
+            FiringFinished: () =>
+              Effect.fail(usageError(`The Background Turn of ${input.ref} has ended.`)),
+            ConversationNotFound: ({ conversationId }) =>
+              Effect.fail(
+                usageError(`Conversation ${conversationId} is gone, so its Trigger was removed.`),
+              ),
+          }),
+        );
+
+        yield* Console.log(`Passed on to the person in the Trigger's Conversation.`);
+      }),
+  ).pipe(
+    Command.withDescription(
+      "From a background Trigger's Turn, pass a message on to the person in the Trigger's Conversation; run it only when they need to know",
+    ),
+  );
+
   return fromCommand(
     Command.make("trigger").pipe(
       Command.withDescription(
         "Manage Triggers: work an Agent does when a matching Event is logged",
       ),
-      Command.withSubcommands([add, list, remove, check]),
+      Command.withSubcommands([add, list, remove, check, tell]),
     ),
     "React to logged Events with Triggers",
   );

@@ -37,6 +37,19 @@ const inRoom: CliContext = {
   cwd: "/",
 };
 
+/** A Background Turn of the Trigger's Agent, which has no Conversation. */
+export const inBackground: CliContext = {
+  conversationId: Option.none(),
+  agentId: Option.some(ada),
+  cwd: "/",
+};
+
+export const asOtherAgent: CliContext = {
+  conversationId: Option.none(),
+  agentId: Option.some(AgentId.make("bob")),
+  cwd: "/",
+};
+
 export const outside: CliContext = {
   conversationId: Option.none(),
   agentId: Option.none(),
@@ -56,12 +69,18 @@ export const answering =
   () =>
     Effect.succeed({ matches, reason });
 
-export const failing: Answerer = () =>
-  Effect.fail(new HarnessError({ harness: "fake", message: "model down", cause: undefined }));
+const modelDown = new HarnessError({ harness: "fake", message: "model down", cause: undefined });
+
+export const failing: Answerer = () => Effect.fail(modelDown);
+
+/** What the Agent does in a Background Turn on `prompt`; its text is returned. */
+export type TurnWork = (prompt: string) => Effect.Effect<string, HarnessError>;
+
+export const failingTurn: TurnWork = () => Effect.fail(modelDown);
 
 /**
  * The fake core, which outlives Plugin restarts: its Event log, key-value
- * store and Conversations, and what the Plugin asked of it.
+ * store, Conversations and migrated tables, and what the Plugin asked of it.
  */
 export interface Core {
   readonly log: Ref.Ref<ReadonlyArray<LoggedEvent>>;
@@ -71,7 +90,10 @@ export interface Core {
   readonly deliveries: Array<Delivery>;
   /** Every condition prompt the Plugin sent. */
   readonly questions: Array<string>;
+  /** Every Background Turn's prompt, when the Turn started. */
+  readonly backgroundPrompts: Array<string>;
   answer: Answerer;
+  work: TurnWork;
   /** While false, deliveries never finish, as when the daemon dies mid-delivery. */
   delivering: boolean;
 }
@@ -84,11 +106,15 @@ export const makeCore = Effect.gen(function* () {
     conversations: new Set([room]),
     deliveries: [],
     questions: [],
+    backgroundPrompts: [],
     answer: answering(true, "It matches."),
+    work: () => Effect.succeed("Done."),
     delivering: true,
   };
 
   yield* PubSub.publish(core.wakes, undefined);
+  // Core records each migration it ran, so it runs them once, not at every start.
+  yield* Effect.forEach(triggers.migrations, (migration) => migration.run);
 
   return core;
 });
@@ -179,7 +205,12 @@ export const startPlugin = (core: Core) =>
           Effect.andThen(core.delivering ? Effect.void : Effect.never),
           Effect.andThen(Effect.sync(() => core.deliveries.push({ conversationId, text }))),
         ),
-      runBackgroundTurn: () => unused,
+      runBackgroundTurn: (agentId, prompt) =>
+        agentId === ada
+          ? Effect.sync(() => core.backgroundPrompts.push(prompt)).pipe(
+              Effect.andThen(Effect.suspend(() => core.work(prompt))),
+            )
+          : unused,
       answer: (request) =>
         Effect.sync(() => core.questions.push(request.prompt)).pipe(
           Effect.andThen(Effect.suspend(() => core.answer(request.prompt))),
@@ -218,7 +249,6 @@ export const startPlugin = (core: Core) =>
 
     const scope = yield* Scope.make();
 
-    yield* Effect.forEach(triggers.migrations, (migration) => migration.run);
     yield* Layer.buildWithScope(
       triggers.layer({}).pipe(Layer.provide(Layer.merge(caw, pluginContext))),
       scope,

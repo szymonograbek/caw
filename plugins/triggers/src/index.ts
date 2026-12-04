@@ -1,13 +1,16 @@
 import { Effect, Layer, Option, Schema } from "effect";
 import { PluginName } from "@gloaming/caw-plugin-sdk/ids";
 import { definePlugin, Caw } from "@gloaming/caw-plugin-sdk/plugin";
+import { BackgroundFirings } from "./background-firings.ts";
 import { triggersGuide } from "./guide.ts";
 import { triggerCommand } from "./trigger-command.ts";
 import { TriggerStore } from "./trigger-store.ts";
 import { Triggers } from "./triggers.ts";
 import { triggersMigrations } from "./triggers-table.ts";
 
-const triggersLayer = Triggers.layer.pipe(Layer.provide(TriggerStore.layer));
+const backgroundFiringsLayer = BackgroundFirings.layer.pipe(Layer.provideMerge(TriggerStore.layer));
+
+const triggersLayer = Triggers.layer.pipe(Layer.provideMerge(backgroundFiringsLayer));
 
 const pluginLayer = Layer.effectDiscard(
   Effect.gen(function* () {

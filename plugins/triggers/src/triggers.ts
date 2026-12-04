@@ -3,6 +3,7 @@ import type { EventSeq, LoggedEvent } from "@gloaming/caw-plugin-sdk/event-log";
 import { EventSeq as EventSeqSchema } from "@gloaming/caw-plugin-sdk/event-log";
 import type { ConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import { Caw, PluginContext } from "@gloaming/caw-plugin-sdk/plugin";
+import { BackgroundFirings } from "./background-firings.ts";
 import { eventAt } from "./event-lookup.ts";
 import { firstMiss } from "./filter.ts";
 import type { Trigger, TriggerId } from "./trigger.ts";
@@ -20,7 +21,7 @@ import {
 
 export interface TriggerSummary {
   readonly trigger: Trigger;
-  /** Delivered firings: the last one, and how many in the last 24 hours. */
+  /** The last delivered firing, and how many fired in the last 24 hours. */
   readonly activity: Activity;
 }
 
@@ -35,7 +36,8 @@ const conditionRetry = { schedule: Schedule.exponential("2 seconds"), times: 3 }
 /**
  * Owns Triggers and the fiber that matches logged Events against them. The
  * fiber resumes from the saved cursor, so Events logged while Caw was down
- * are handled at start; a new install starts at the newest Event.
+ * are handled at start; a new install starts at the newest Event. A chat
+ * firing is delivered by the fiber; a background one is left to `BackgroundFirings`.
  */
 export class Triggers extends Context.Service<
   Triggers,
@@ -58,6 +60,7 @@ export class Triggers extends Context.Service<
       const caw = yield* Caw;
       const plugin = yield* PluginContext;
       const store = yield* TriggerStore;
+      const background = yield* BackgroundFirings;
 
       /** Asks the Trigger's Agent's small model; a Trigger without a condition matches. */
       const judgeCondition = Effect.fn("Triggers.judgeCondition")(function* (
@@ -115,9 +118,16 @@ export class Triggers extends Context.Service<
           store.record(id, seq, { status: "skipped", reason }, now),
         );
 
+      const fire = (trigger: Trigger, event: LoggedEvent, reason: Option.Option<string>) =>
+        Match.value(trigger.mode).pipe(
+          Match.when("chat", () => deliver(trigger, event, reason)),
+          Match.when("background", () => background.wake),
+          Match.exhaustive,
+        );
+
       /** What to do with an Event for a Trigger, cheapest checks first. */
       const decide = Effect.fn("Triggers.decide")(function* (trigger: Trigger, event: LoggedEvent) {
-        const handled = yield* store.hasFiring(trigger.id, event.seq);
+        const handled = Option.isSome(yield* store.firingStatus(trigger.id, event.seq));
 
         if (handled || !reactsTo(trigger, event)) {
           return Reaction.Ignore();
@@ -129,12 +139,12 @@ export class Triggers extends Context.Service<
 
         const now = yield* DateTime.now;
 
-        const { deliveredSince } = yield* store.activity(
+        const { firedSince } = yield* store.activity(
           trigger.id,
           DateTime.subtract(now, { hours: 1 }),
         );
 
-        if (deliveredSince >= trigger.maxPerHour) {
+        if (firedSince >= trigger.maxPerHour) {
           return Reaction.Skip({
             reason: `over its limit of ${trigger.maxPerHour} firings an hour`,
           });
@@ -156,7 +166,8 @@ export class Triggers extends Context.Service<
 
       /**
        * Every step is safe to repeat: an Event read again after a crash finds
-       * its firing row and is left alone, and a `pending` row is delivered at start.
+       * its firing row and is left alone, and a `pending` row is delivered or
+       * run again at start.
        */
       const react = Effect.fn("Triggers.react")(
         function* (trigger: Trigger, event: LoggedEvent) {
@@ -169,7 +180,7 @@ export class Triggers extends Context.Service<
             Fire: ({ reason }) =>
               store
                 .record(trigger.id, event.seq, { status: "pending", reason }, now)
-                .pipe(Effect.andThen(deliver(trigger, event, reason))),
+                .pipe(Effect.andThen(fire(trigger, event, reason))),
           });
         },
         (effect, trigger, event) =>
@@ -183,27 +194,20 @@ export class Triggers extends Context.Service<
         yield* plugin.set(cursorKey, Cursor, event.seq);
       });
 
-      /** Firings a crash left between writing `pending` and `delivered`. */
+      /** Chat firings a crash left between writing `pending` and `delivered`. */
       const deliverPending = Effect.gen(function* () {
-        const pending = yield* store.pending;
+        const pending = yield* store.pending("chat");
 
         yield* Effect.forEach(
           pending,
-          (firing) =>
-            Effect.gen(function* () {
-              // Removing a Trigger removes its firings, so a pending firing's Trigger exists.
-              const trigger = yield* store
-                .get(firing.triggerId)
-                .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie);
-
-              const event = yield* eventAt(caw.eventLog, firing.eventSeq);
-
-              yield* Option.match(event, {
-                onNone: () =>
-                  skip(firing.triggerId, firing.eventSeq, "the Event is no longer in the log"),
-                onSome: (found) => deliver(trigger, found, firing.reason),
-              });
-            }),
+          ({ trigger, eventSeq, reason }) =>
+            Effect.flatMap(
+              eventAt(caw.eventLog, eventSeq),
+              Option.match({
+                onNone: () => skip(trigger.id, eventSeq, "the Event is no longer in the log"),
+                onSome: (event) => deliver(trigger, event, reason),
+              }),
+            ),
           { discard: true },
         );
       });

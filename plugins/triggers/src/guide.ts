@@ -9,6 +9,14 @@ if it has one, a small model judges that its condition holds, the prompt is
 delivered to a Conversation as a <task>, with why it matched and the Event as an
 <event> block. The task follows the Conversation's Reply mode, as Schedules do.
 
+A quiet Trigger (--background) posts nothing by itself. You work on each firing
+in a Background Turn whose text nobody sees, with the same prompt, reason and
+<event> block, and the firing's reference, <trigger id>:<seq>. When the person
+needs to know, run \`caw trigger tell <ref> "<message>"\` during that Turn: the
+message is delivered to the Trigger's Conversation as a <task>, so you pass it
+on there and the person can reply. Otherwise finish without it. Use it for
+"look at every X, tell me only about the ones that matter".
+
 A Trigger acts without the person asking each time, so agree on it first:
 propose the Event type, the filters, the condition and what you will do, and run
 \`caw trigger add\` only after the person says yes. When they asked for exactly
@@ -22,7 +30,7 @@ Find what you can react to:
 Commands:
   caw trigger add --on <type> [--where <path>=<value> | --where <path>~<text>]...
                   [--if "<condition>"] [--max-per-hour <n>] [--conversation <id>]
-                  "<prompt>"
+                  [--background] "<prompt>"
       --where filters on a dotted path into the data (to.0 indexes a list): = is
       an exact match, ~ a case-insensitive "contains". Every filter must hold.
       Filters cost nothing; use them before --if, which asks a small model about
@@ -31,24 +39,32 @@ Commands:
       that its own work sets off again cannot loop.
       The Conversation defaults to the top-level Conversation you are in; pass
       --conversation <id> in a Background Turn or to target another one.
+      --background makes it a quiet Trigger: each firing runs in a Background
+      Turn that posts only what you pass on with caw trigger tell.
+  caw trigger tell <trigger id>:<seq> "<message>"
+      From a quiet Trigger's Background Turn, delivers the message to the
+      Trigger's Conversation. Run it only when the person needs to know; it
+      can run more than once in a Turn and fails once the Turn has ended.
   caw trigger check <id> <seq>
       Judges a logged Event against the Trigger's filters and condition and
       prints the verdict and reason. It delivers and records nothing: use it to
       try a condition on real Events with the person.
   caw trigger list [--conversation <id>]
-      Each Trigger with its filters, condition, limit, last delivery and the
-      number delivered in the last 24 hours.
+      Each Trigger with its filters, condition, limit, mode, last delivery and
+      the number fired in the last 24 hours.
   caw trigger remove <id>
 
 A Trigger reacts only to Events logged after it was added. It fires at most
-once per Event, and a delivery cut short by a restart is delivered again.
+once per Event, and a delivery or Background Turn cut short by a restart runs
+again.
 
-Example, for "when a new email about coding arrives, prioritize it":
+Example, for "triage every new email quietly, tell me only about urgent ones":
   caw executor watch list   (a gmail-inbox Watch named inbox logs executor.inbox,
                             with account, from, subject...; see caw guide executor)
-  caw trigger add --on executor.inbox --where account=me@example.com \\
-    --if "the email is about programming or code review" \\
-    "Read this email, decide how urgent it is and tell me if I should answer today."
+  caw trigger add --on executor.inbox --where account=me@example.com --background \\
+    --max-per-hour 30 \\
+    "Triage this email: label it, and if it needs an answer today, tell me who
+    wrote, what they want and by when."
   caw event list --type executor.inbox
   caw trigger check trg_abc123defg 42`,
 };

@@ -142,7 +142,9 @@ describe("matching", () => {
         { event_seq: 4, status: "delivered" },
       ]);
       expect(listed).toContain("max 2/hour");
-      expect(listed).toContain("last delivered 1970-01-01T00:00:00.000Z, 2 in the last 24 hours");
+      expect(listed).toContain(
+        "last delivered 1970-01-01T00:00:00.000Z, 2 fired in the last 24 hours",
+      );
     }).pipe(Effect.provide(sqlite)),
   );
 

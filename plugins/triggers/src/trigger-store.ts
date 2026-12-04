@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, max, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, max, sql } from "drizzle-orm";
 import * as SqliteDrizzle from "drizzle-orm/effect-sqlite-bun";
 import { Array, Context, DateTime, Effect, Layer, Match, Option, Schema } from "effect";
 import type { EventSeq, EventType } from "@gloaming/caw-plugin-sdk/event-log";
@@ -8,7 +8,7 @@ import {
 } from "@gloaming/caw-plugin-sdk/event-log";
 import { AgentId, ConversationId } from "@gloaming/caw-plugin-sdk/ids";
 import { Filter } from "./filter.ts";
-import type { TriggerId } from "./trigger.ts";
+import type { TriggerId, TriggerMode } from "./trigger.ts";
 import { randomTriggerId, Trigger, TriggerId as TriggerIdSchema } from "./trigger.ts";
 import { firingsTable, triggersTable } from "./triggers-table.ts";
 
@@ -26,18 +26,26 @@ const decodeRow = (row: typeof triggersTable.$inferSelect): Trigger =>
     condition: Option.fromNullishOr(row.condition),
     prompt: row.prompt,
     maxPerHour: row.maxPerHour,
+    mode: row.mode,
     createdAt: DateTime.makeUnsafe(row.createdAt),
   });
 
 /** A Trigger before the store gives it an id and its creation time. */
 export type NewTrigger = Pick<
   Trigger,
-  "agentId" | "conversationId" | "eventType" | "filters" | "condition" | "prompt" | "maxPerHour"
+  | "agentId"
+  | "conversationId"
+  | "eventType"
+  | "filters"
+  | "condition"
+  | "prompt"
+  | "maxPerHour"
+  | "mode"
 >;
 
-/** A firing written before its delivery finished. */
+/** A firing written before its delivery or Background Turn finished. */
 export interface PendingFiring {
-  readonly triggerId: TriggerId;
+  readonly trigger: Trigger;
   readonly eventSeq: EventSeq;
   /** The condition's reason, delivered with the task. */
   readonly reason: Option.Option<string>;
@@ -46,7 +54,8 @@ export interface PendingFiring {
 /** How a Trigger has fired, for `caw trigger list` and the hourly limit. */
 export interface Activity {
   readonly lastDeliveredAt: Option.Option<DateTime.Utc>;
-  readonly deliveredSince: number;
+  /** Pending and delivered firings, so queued Background Turns count against the limit. */
+  readonly firedSince: number;
 }
 
 /** What became of a Trigger's reaction to one Event. */
@@ -54,6 +63,8 @@ export type FiringOutcome =
   | { readonly status: "pending"; readonly reason: Option.Option<string> }
   | { readonly status: "delivered" }
   | { readonly status: "skipped"; readonly reason: string };
+
+export type FiringStatus = FiringOutcome["status"];
 
 const reasonColumn = Match.type<FiringOutcome>().pipe(
   Match.discriminatorsExhaustive("status")({
@@ -80,7 +91,10 @@ export class TriggerStore extends Context.Service<
     readonly onType: (type: EventType) => Effect.Effect<ReadonlyArray<Trigger>>;
     /** Removes the Trigger and its firings; whether the Trigger existed. */
     readonly remove: (id: TriggerId) => Effect.Effect<boolean>;
-    readonly hasFiring: (id: TriggerId, seq: EventSeq) => Effect.Effect<boolean>;
+    readonly firingStatus: (
+      id: TriggerId,
+      seq: EventSeq,
+    ) => Effect.Effect<Option.Option<FiringStatus>>;
     /**
      * Writes the firing's outcome. Only a `pending` firing changes once
      * written, so writing an outcome again after a crash changes nothing.
@@ -91,8 +105,9 @@ export class TriggerStore extends Context.Service<
       outcome: FiringOutcome,
       at: DateTime.Utc,
     ) => Effect.Effect<void>;
-    readonly pending: Effect.Effect<ReadonlyArray<PendingFiring>>;
-    /** Delivered firings: the last one, and how many since `since`. */
+    /** Pending firings of Triggers in `mode`, oldest Event first. */
+    readonly pending: (mode: TriggerMode) => Effect.Effect<ReadonlyArray<PendingFiring>>;
+    /** The last delivered firing, and how many fired since `since`. */
     readonly activity: (id: TriggerId, since: DateTime.Utc) => Effect.Effect<Activity>;
   }
 >()("@caw/plugin-triggers/TriggerStore") {
@@ -118,6 +133,7 @@ export class TriggerStore extends Context.Service<
             condition: Option.getOrNull(trigger.condition),
             prompt: trigger.prompt,
             maxPerHour: trigger.maxPerHour,
+            mode: trigger.mode,
             createdAt: DateTime.toEpochMillis(now),
           })
           .returning();
@@ -161,7 +177,7 @@ export class TriggerStore extends Context.Service<
         return removed.length > 0;
       }, Effect.orDie);
 
-      const hasFiring = Effect.fn("TriggerStore.hasFiring")(function* (
+      const firingStatus = Effect.fn("TriggerStore.firingStatus")(function* (
         id: TriggerId,
         seq: EventSeq,
       ) {
@@ -170,7 +186,7 @@ export class TriggerStore extends Context.Service<
           .from(firingsTable)
           .where(firingKey(id, seq));
 
-        return rows.length > 0;
+        return Option.map(Array.head(rows), (row) => row.status);
       }, Effect.orDie);
 
       const record = Effect.fn("TriggerStore.record")(function* (
@@ -194,37 +210,42 @@ export class TriggerStore extends Context.Service<
           });
       }, Effect.orDie);
 
-      const pending = db
-        .select()
-        .from(firingsTable)
-        .where(eq(firingsTable.status, "pending"))
-        .orderBy(asc(firingsTable.eventSeq))
-        .pipe(
-          Effect.orDie,
-          Effect.map(
-            Array.map((row): PendingFiring => ({
-              triggerId: TriggerIdSchema.make(row.triggerId),
-              eventSeq: EventSeqSchema.make(row.eventSeq),
-              reason: Option.fromNullishOr(row.reason),
-            })),
-          ),
-        );
+      const pending = Effect.fn("TriggerStore.pending")(function* (mode: TriggerMode) {
+        const rows = yield* db
+          .select()
+          .from(firingsTable)
+          .innerJoin(triggersTable, eq(triggersTable.id, firingsTable.triggerId))
+          .where(and(eq(firingsTable.status, "pending"), eq(triggersTable.mode, mode)))
+          .orderBy(asc(firingsTable.eventSeq), asc(triggersTable.createdAt));
+
+        return rows.map((row): PendingFiring => ({
+          trigger: decodeRow(row.plugin_triggers_triggers),
+          eventSeq: EventSeqSchema.make(row.plugin_triggers_firings.eventSeq),
+          reason: Option.fromNullishOr(row.plugin_triggers_firings.reason),
+        }));
+      }, Effect.orDie);
 
       const activity = Effect.fn("TriggerStore.activity")(function* (
         id: TriggerId,
         since: DateTime.Utc,
       ) {
-        const delivered = and(eq(firingsTable.triggerId, id), eq(firingsTable.status, "delivered"));
+        const ofTrigger = eq(firingsTable.triggerId, id);
 
         const [last, recent] = yield* Effect.all([
           db
             .select({ at: max(firingsTable.at) })
             .from(firingsTable)
-            .where(delivered),
+            .where(and(ofTrigger, eq(firingsTable.status, "delivered"))),
           db
             .select({ n: count() })
             .from(firingsTable)
-            .where(and(delivered, gte(firingsTable.at, DateTime.toEpochMillis(since)))),
+            .where(
+              and(
+                ofTrigger,
+                inArray(firingsTable.status, ["pending", "delivered"]),
+                gte(firingsTable.at, DateTime.toEpochMillis(since)),
+              ),
+            ),
         ]);
 
         return {
@@ -232,14 +253,14 @@ export class TriggerStore extends Context.Service<
             Option.flatMap(Array.head(last), (row) => Option.fromNullishOr(row.at)),
             DateTime.makeUnsafe,
           ),
-          deliveredSince: Option.match(Array.head(recent), {
+          firedSince: Option.match(Array.head(recent), {
             onNone: () => 0,
             onSome: (row) => row.n,
           }),
         };
       }, Effect.orDie);
 
-      return { add, list, get, onType, remove, hasFiring, record, pending, activity };
+      return { add, list, get, onType, remove, firingStatus, record, pending, activity };
     }),
   );
 }

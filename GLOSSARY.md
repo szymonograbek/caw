@@ -75,7 +75,7 @@ The durable, numbered record of Events an Agent can react to, each with a type w
 _Avoid_: Queue, feed, history
 
 **Trigger**:
-An Agent's standing instruction, agreed with the person, to take a Turn in a Conversation when a matching Event is logged: an Event type, optional field filters, an optional plain-language condition a small model checks, a prompt and an hourly firing limit.
+An Agent's standing instruction, agreed with the person, to take a Turn in a Conversation when a matching Event is logged: an Event type, optional field filters, an optional plain-language condition a small model checks, a prompt and an hourly firing limit. A quiet (background) Trigger takes a Background Turn instead and posts to the Conversation only what the Agent passes on with `caw trigger tell`.
 _Avoid_: Listener, watcher, hook, rule
 
 **Interceptor**:

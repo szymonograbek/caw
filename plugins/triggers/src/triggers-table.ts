@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { Migration } from "@gloaming/caw-plugin-sdk/plugin";
+import { TriggerMode } from "./trigger.ts";
 
 export const triggersTable = sqliteTable("plugin_triggers_triggers", {
   id: text("id").primaryKey(),
@@ -13,6 +14,7 @@ export const triggersTable = sqliteTable("plugin_triggers_triggers", {
   condition: text("condition"),
   prompt: text("prompt").notNull(),
   maxPerHour: integer("max_per_hour").notNull(),
+  mode: text("mode", { enum: TriggerMode.literals }).notNull(),
   /** Epoch milliseconds. */
   createdAt: integer("created_at").notNull(),
 });
@@ -29,7 +31,10 @@ export const firingsTable = sqliteTable(
     triggerId: text("trigger_id").notNull(),
     eventSeq: integer("event_seq").notNull(),
     status: text("status", { enum: firingStatuses }).notNull(),
-    /** Why it was skipped, or the condition's reason for a match. */
+    /**
+     * Why it was skipped, or the condition's reason for a match. A background
+     * firing stays `pending` while its Background Turn runs.
+     */
     reason: text("reason"),
     /** Epoch milliseconds of the last status change. */
     at: integer("at").notNull(),
@@ -74,6 +79,18 @@ export const triggersMigrations: ReadonlyArray<Migration> = [
       yield* sql`
         CREATE INDEX IF NOT EXISTS plugin_triggers_firings_status
         ON plugin_triggers_firings (status)
+      `;
+    }),
+  },
+  {
+    id: 2,
+    name: "add_trigger_mode",
+    run: Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+
+      yield* sql`
+        ALTER TABLE plugin_triggers_triggers
+        ADD COLUMN mode TEXT NOT NULL DEFAULT 'chat' CHECK (mode IN ('chat', 'background'))
       `;
     }),
   },
