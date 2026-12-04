@@ -13,6 +13,8 @@ export const memoriesTable = sqliteTable("plugin_memory_memories", {
   pinned: integer("pinned", { mode: "boolean" }).notNull(),
   /** Epoch milliseconds. */
   createdAt: integer("created_at").notNull(),
+  /** Epoch milliseconds of the last save or update. */
+  updatedAt: integer("updated_at").notNull(),
   /** Epoch milliseconds of the last save, update or read. */
   lastUsedAt: integer("last_used_at").notNull(),
 });
@@ -79,6 +81,22 @@ export const memoryMigrations: ReadonlyArray<Migration> = [
       yield* sql`
         CREATE INDEX plugin_memory_memories_agent ON plugin_memory_memories (agent_id)
       `;
+    }),
+  },
+  {
+    id: 3,
+    name: "add_updated_at",
+    /**
+     * Existing rows take their creation time: understating how fresh a Memory
+     * is only makes the agent check it against the Transcript more often.
+     */
+    run: Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+
+      yield* sql`
+        ALTER TABLE plugin_memory_memories ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0
+      `;
+      yield* sql`UPDATE plugin_memory_memories SET updated_at = created_at`;
     }),
   },
 ];

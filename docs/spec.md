@@ -62,7 +62,7 @@ A Plugin can have an Agent work without writing into any chat: `runBackgroundTur
 - The Session's owner is `Background(agentId)` instead of a Conversation, so it is never a Conversation's current Session and nothing is posted to a Channel.
 - It opens like any Session: the Agent's Workspace and profile, the Plugins' `SessionOpening` contributions (Memory, tools) and Caw's skills. The Caw system prompt says it is a background task whose output nobody sees.
 - It runs outside the live-Session pool: open, send the prompt, collect text until the Turn ends, close. It fails after 10 min (`CAW_BACKGROUND_TURN_TIMEOUT`).
-- `SessionOpened`, `TurnStarted`, `HarnessEventReceived`, `TurnEnded` and `SessionClosed` (reason `finished`) are published; `ReplySent` is not, so the Transcript does not record it. `TurnInput` and `OutboundReply` interceptors do not run.
+- `SessionOpened`, `BackgroundTurnStarted` (session, Agent and prompt, right before `TurnStarted`), `TurnStarted`, `HarnessEventReceived`, `TurnEnded` and `SessionClosed` (reason `finished`) are published; `ReplySent` is not. The Transcript records the Turn's prompt, text and tool use as background entries. `TurnInput` and `OutboundReply` interceptors do not run.
 - Tools that act on the current Conversation fail with a tool error there.
 
 ### Lost Session recovery
@@ -180,7 +180,7 @@ HarnessEvent: Text | ToolCall | ToolResult | TurnEnded | Error | CursorUpdated
 | `plugins` | name, source, version, enabled, order, settings_json |
 | `plugin_kv` | plugin, key, value_json |
 
-Core keeps no projection or message table: the Channel is the history. The `events` table is the Event log (below), not a record of what was said. The `transcript` plugin keeps a searchable copy of what was said, per Agent.
+Core keeps no projection or message table: the Channel is the history. The `events` table is the Event log (below), not a record of what was said. The `transcript` plugin keeps a searchable copy of what was said and done, per Agent. Its `transcript_sql` tool opens a second, read-only connection in a child process (ADR 0008).
 
 ## Event log and Triggers (ADR 0007)
 
@@ -234,27 +234,35 @@ The Claude Agent SDK Harness (see above).
 
 ### memory (ADR 0003)
 
-- Rows: scope (`global | agent`), title, body, pinned, created_at, last_used_at.
-- Tools: `memory_save`, `memory_update`, `memory_forget`, `memory_list` (titles only), `memory_read`, `memory_pin`.
+- Rows: scope (`global | agent`), title, body, pinned, created_at, updated_at (the last save or `memory_update`), last_used_at (the last save, update or read).
+- Tools: `memory_save`, `memory_update`, `memory_forget`, `memory_list` (titles and update days), `memory_read`, `memory_search`, `memory_pin`.
 - One Memory is a page about one person, project or topic; the agent updates it rather than saving a near-duplicate.
+- Memories are a cache over the Transcript. By convention, taught in the `memory_save` and `memory_update` descriptions, the Guide page and the Dream prompt, each fact in an agent Memory cites the Transcript entry it comes from as `#<seq>` right after it. The agent finds the number with `transcript_search` or `transcript_read` and leaves a fact uncited rather than guessing one. Global Memories carry no `#<seq>`, because each Agent numbers its own Transcript. A Memory stays short, pointing into the Transcript rather than copying it. There is no sources column.
+- `memory_read` ends with the Memory's update time and says Memories can be out of date. For an agent Memory it also tells the agent to check what was said since with `transcript_read` from that time when a detail must be current.
+- `memory_search(query, limit ≤ 20, default 5)` searches the titles and bodies of the Memories the Agent can see, in memory, case-insensitively. Words are runs of letters, marks and digits; the query's one-character words are dropped, and a query with no other word is refused. A Memory matches when one of its words starts with a query word, so `deploy` finds `deployment` but `art` does not find `start`. Memories with all the query's words in a row (whatever separates them) rank first, then by how many query words they contain, how many of those are in the title, and the most recent update. Each hit shows its heading, update day and a ~200-char snippet of the body around the first match. Searching does not mark Memories used.
+- Every tool and prompt names a Memory `#<id> (<scope>[, pinned]) <title>`. Where the agent may rely on a Memory without opening it (pinned Memories, `memory_list`, `memory_search`) the heading adds ` · updated YYYY-MM-DD`.
 - Pinned Memories are injected at `SessionOpening` within a ~2000-char budget.
+- The memory tools' texts refer to `transcript_search` and `transcript_read`, so they assume the `transcript` plugin is enabled; both plugins are built in.
 - A Memory index follows them: the titles of the Agent's and global unpinned Memories, most recently used first, within a ~1500-char budget, plus how many were left out.
 - Hard caps: 100 per scope, 8000 chars each. A save over a cap is rejected and the agent is told to merge or forget. No auto-eviction.
 - `caw memory export` writes markdown.
 
 ### transcript
 
-- The Transcript is everything said in an Agent's Conversations: people's messages (`MessageReceived`), the agent's replies (`ReplySent`) and scheduled tasks (`TaskDelivered`, published by core when it delivers one).
-- Rows in `plugin_transcript_entries`: agent_id, seq, conversation_id, kind (`message | reply | task`), author (the person's name, `agent`, or `schedule`), text, at. Seq runs 1, 2, 3… per Agent with no gaps, across all its Conversations.
+- The Transcript is everything said in an Agent's Conversations and, with `recordWork` (default true), what the agent did. Said: people's messages (`MessageReceived`), the agent's replies (`ReplySent`) and scheduled tasks (`TaskDelivered`, published by core when it delivers one). Done: each tool call and its result (`HarnessEventReceived`), a Background Turn's prompt (`BackgroundTurnStarted`) and its text blocks.
+- Rows in `plugin_transcript_entries`: agent_id, seq, conversation_id (none for a Background Turn's entries), session_id (set on work entries), kind (`message | reply | task | tool_call | tool_result | background_prompt | background_text`), author (the person's name, `agent`, `schedule`, `tool` or `background`), text, tool and call_id (on tool entries only; a result copies its call's tool), is_error (on results), at. Seq runs 1, 2, 3… per Agent with no gaps, across all its Conversations and work. Migration 2 rebuilt the table keeping each row's rowid and seq, so old `#<seq>` citations stay valid.
+- A tool call's text is its input as compact JSON, cut to 2,000 characters; a result keeps its first 3,000 and last 1,000 characters; a background prompt or text block keeps 8,000. A cut text says `[… N chars cut …]` where it was cut.
+- Not recorded: text in a Conversation's Session (`ReplySent` already records what people saw), calls and results of the Transcript's own tools, a result whose call was not recorded, and work in a Session that opened before the plugin started. The recorder learns each Session's Agent from `SessionOpened` and forgets it at `SessionClosed` or `SessionLost`.
 - An FTS5 index over the text, kept in sync by a trigger.
-- Tools: `transcript_search(query, limit ≤ 20)`, best bm25 match first, an exact phrase above scattered words; `transcript_read(from, count ≤ 50)`, full text in order, where `from` is a seq or an ISO 8601 time (the first entry at or after it). Both see only the calling Agent's entries.
+- Tools: `transcript_search(query, limit ≤ 20, include)`, best bm25 match first, an exact phrase above scattered words; `transcript_read(from, count ≤ 50, include)`, full text in order, where `from` is a seq or an ISO 8601 time (the first entry at or after it). `include` is `said` (default: messages, replies, tasks) or `all`. Work lines read `agent called Bash: {…}`, `Bash returned: …`, `Bash failed: …`, `background task: …` and `agent (background): …`. Both see only the calling Agent's entries.
 - The query is reduced to its words, so FTS syntax is searched as text and never fails to parse.
-- The Guide page `transcript` tells the agent to search before saying it does not remember something said earlier. Nothing is added at `SessionOpening`.
+- `transcript_sql(query)` runs one read-only SQLite SELECT over two temp views holding only the calling Agent's entries: `entries` (seq, time, at, kind, author, text, tool, call_id, is_error, session_id, conversation_id) and `entries_fts` (the same plus `fts` for `MATCH` and `rank`). An authorizer refuses every other table, the FTS index outside `entries_fts`, functions that load code or touch files, and any statement but SELECT; `excerpt(text, term)` is added. `rank` is bm25 over the whole index, so other Agents' entries shift it: the views keep answers correct, they are not a boundary between Agents. It answers with a columns line, one JSON array per row and a footer, at most 200 rows and 24,000 characters, each value cut at 1,000. Each query is a child process killed after 10 s, at most 2 at once; the process runs the statement in a Worker and exits on its own 1 s later, or as soon as the daemon that started it is gone (ADR 0008).
+- At `SessionOpening`, when the Agent's Transcript has entries, a `<transcript>` section says how many it holds (`#1` to the last seq), the UTC days of the first and last entries (read through the `(agent_id, seq)` primary key), what it covers, and tells the agent to `transcript_search` before saying it does not know or remember something said earlier and to use `transcript_sql` for what it did, when, or how often. Nothing is added while the Transcript is empty.
 
 ### dream
 
 - A Dream is a Background Turn that tidies one Agent's Memories from its Transcript, so the chat Session spends no context on it.
-- Its fixed prompt tells the agent to read the Transcript since its last Dream began (`transcript_read` with that time, or from seq 1 before the first), compare it with its Memories, then merge duplicates, correct what the Transcript contradicts, forget what is stale, keep one Memory per person, project or topic, pin only what every Conversation needs within the pin budget, and end with a short summary of the changes.
+- Its fixed prompt tells the agent to read the Transcript since its last Dream began (`transcript_read` with that time, or from seq 1 before the first), compare it with its Memories, then merge duplicates, correct what the Transcript contradicts (replacing the fact's `#<seq>` citation with the newer entry's), forget what is stale, keep one Memory per person, project or topic, cite the entry behind each fact it saves or rewrites in an agent Memory as `#<seq>` (none in global Memories), keep Memories short pointers into the Transcript, pin only what every Conversation needs within the pin budget, and end with a short summary of the changes. One sentence points it at `transcript_sql` for counts and for what it did with its tools.
 - Activity is a `MessageReceived`, `ReplySent` or `TaskDelivered` in one of the Agent's Conversations. The plugin's key-value store keeps each Agent's latest activity and the time its last successful Dream began; a Dream's own Turn posts nothing, so it is never activity.
 - Every hour the plugin runs a Dream, one Agent after another, for each Agent with activity after its last Dream began (or any activity before its first) whose last Dream began at least `everyHours` ago (default 24). `enabled=false` stops this; `caw dream run` still works.
 - At most one Dream runs per Agent: a manual run during one fails with "already dreaming" and the schedule skips the Agent.

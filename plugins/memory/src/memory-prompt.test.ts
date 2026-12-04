@@ -12,12 +12,13 @@ import {
 } from "./testing/memory-plugin-fixture.ts";
 
 const indexOpening =
-  "<memory-index>\nYour other Memories, most recently used first. memory_read opens one; check here before saying you don't know.";
+  "<memory-index>\nYour other Memories, most recently used first. memory_read opens one and memory_search finds a Memory by what it says; check here before saying you don't know.";
 
 describe("Memories at SessionOpening", () => {
-  it.effect("injects pinned global and Agent Memories in a stable order", () =>
+  it.effect("injects pinned global and Agent Memories in a stable order, dated", () =>
     Effect.gen(function* () {
       const registered = yield* startPlugin;
+      yield* TestClock.setTime(Date.UTC(2026, 10, 20));
       const inA = call(registered, inConversation(agentA));
       const inB = call(registered, inConversation(agentB));
 
@@ -35,6 +36,8 @@ describe("Memories at SessionOpening", () => {
         pinned: true,
       });
       yield* inB("memory_save", { scope: "global", title: "Shared", body: "d" });
+      yield* TestClock.adjust("1 day");
+      yield* inA("memory_update", { id: 1, body: "a2" });
       yield* inA("memory_pin", { id: 4, pinned: true });
 
       const promptA = yield* openSession(registered, agentA);
@@ -43,8 +46,8 @@ describe("Memories at SessionOpening", () => {
       expect(promptA).toEqual([
         [
           "<pinned-memories>\nYour pinned Memories. memory_list shows all of them.",
-          "#4 (global) Shared\nd",
-          "#1 (agent) A pinned\na",
+          "#4 (global, pinned) Shared · updated 2026-11-20\nd",
+          "#1 (agent, pinned) A pinned · updated 2026-11-21\na2",
           "</pinned-memories>",
         ].join("\n\n"),
         [indexOpening, "#2 (agent) A loose", "</memory-index>"].join("\n\n"),
@@ -85,7 +88,7 @@ describe("Memories at SessionOpening", () => {
       const [section = ""] = yield* openSession(registered, agentA);
 
       expect(section.length).toBeLessThanOrEqual(2000);
-      expect(section).toContain("#3 (agent) Big 3");
+      expect(section).toContain("#3 (agent, pinned) Big 3");
       expect(section).not.toContain("Big 4");
       expect(section).toContain("1 more pinned Memories did not fit");
       expect(unpinned).toBe("Unpinned #4 (agent) Big 4.");

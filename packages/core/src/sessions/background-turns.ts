@@ -160,6 +160,9 @@ export class BackgroundTurns extends Context.Service<
             cawPrompt: backgroundPrompt,
           });
 
+          yield* bus.publish(
+            CawEvent.BackgroundTurnStarted({ sessionId: session.id, agentId, prompt }),
+          );
           yield* bus.publish(CawEvent.TurnStarted({ sessionId: session.id }));
 
           return yield* runTurn(live, { session, agent, profile }, prompt);

@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { DateTime, Schema } from "effect";
 import { AgentId } from "@gloaming/caw-plugin-sdk/ids";
 
 export const MemoryId = Schema.Int.pipe(Schema.brand("MemoryId"));
@@ -20,6 +20,8 @@ export class Memory extends Schema.Class<Memory, { readonly brand: unique symbol
   body: Schema.String,
   pinned: Schema.Boolean,
   createdAt: Schema.DateTimeUtc,
+  /** The last save or memory_update; reads and pins leave it alone. */
+  updatedAt: Schema.DateTimeUtc,
   lastUsedAt: Schema.DateTimeUtc,
 }) {}
 
@@ -31,11 +33,19 @@ export const maxBodyLength = 8000;
 
 export const maxTitleLength = 100;
 
-export const scopeLabel = (scope: MemoryScope): string =>
+const scopeLabel = (scope: MemoryScope): string =>
   MemoryScope.match(scope, {
     Global: () => "global",
     Agent: () => "agent",
   });
+
+/** `#<id> (<scope>[, pinned]) <title>`, how every tool and prompt names a Memory. */
+export const memoryHeading = (memory: Memory): string =>
+  `#${memory.id} (${scopeLabel(memory.scope)}${memory.pinned ? ", pinned" : ""}) ${memory.title}`;
+
+/** The heading and the day of the last update, where the agent may rely on a Memory without opening it. */
+export const datedHeading = (memory: Memory): string =>
+  `${memoryHeading(memory)} · updated ${DateTime.formatIsoDateUtc(memory.updatedAt)}`;
 
 export class MemoryNotFound extends Schema.TaggedError<
   MemoryNotFound,

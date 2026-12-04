@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import type { Memory } from "./memory.ts";
-import { scopeLabel } from "./memory.ts";
+import { datedHeading, memoryHeading } from "./memory.ts";
 
 /** Roughly how many characters of pinned Memories go into a Session's system prompt. */
 export const pinnedBudget = 2000;
@@ -65,9 +65,6 @@ const renderBudgeted = (format: SectionFormat, entries: ReadonlyArray<string>): 
   };
 };
 
-const heading = (memory: Memory): string =>
-  `#${memory.id} (${scopeLabel(memory.scope)}) ${memory.title}`;
-
 const pinnedFormat: SectionFormat = {
   budget: pinnedBudget,
   opening: "<pinned-memories>\nYour pinned Memories. memory_list shows all of them.",
@@ -80,7 +77,7 @@ const pinnedFormat: SectionFormat = {
 const indexFormat: SectionFormat = {
   budget: indexBudget,
   opening:
-    "<memory-index>\nYour other Memories, most recently used first. memory_read opens one; check here before saying you don't know.",
+    "<memory-index>\nYour other Memories, most recently used first. memory_read opens one and memory_search finds a Memory by what it says; check here before saying you don't know.",
   closing: "</memory-index>",
   separator: "\n",
   overflowLine: (omitted) =>
@@ -91,9 +88,9 @@ const indexFormat: SectionFormat = {
 export const renderPinned = (pinned: ReadonlyArray<Memory>): BudgetedSection =>
   renderBudgeted(
     pinnedFormat,
-    pinned.map((memory) => `${heading(memory)}\n${memory.body}`),
+    pinned.map((memory) => `${datedHeading(memory)}\n${memory.body}`),
   );
 
 /** The titles of unpinned Memories, so the agent knows what it can look up. */
 export const renderIndex = (unpinned: ReadonlyArray<Memory>): BudgetedSection =>
-  renderBudgeted(indexFormat, unpinned.map(heading));
+  renderBudgeted(indexFormat, unpinned.map(memoryHeading));

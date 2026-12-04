@@ -31,7 +31,12 @@ describe("caw memory export", () => {
         title: "Name",
         body: "Call me Sam.",
       });
-      yield* TestClock.adjust("2 days");
+      yield* TestClock.adjust("1 day");
+      yield* call(registered, inConversation(agentB))("memory_update", {
+        id: 2,
+        body: "Call me Sam.",
+      });
+      yield* TestClock.adjust("1 day");
       yield* call(registered, inConversation(agentA))("memory_read", { id: 1 });
 
       const markdown = yield* exportMemories(registered, []);
@@ -42,11 +47,11 @@ describe("caw memory export", () => {
           "## Global",
           "### Name",
           "Call me Sam.",
-          "_#2 · saved 2026-11-20 · last used 2026-11-20_",
+          "_#2 · saved 2026-11-20 · updated 2026-11-21 · last used 2026-11-21_",
           "## Agent agent-a",
           "### Editor (pinned)",
           "helix",
-          "_#1 · saved 2026-11-20 · last used 2026-11-22_",
+          "_#1 · saved 2026-11-20 · updated 2026-11-20 · last used 2026-11-22_",
         ].join("\n\n"),
       );
     }).pipe(Effect.provide(sqlite)),

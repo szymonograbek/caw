@@ -115,6 +115,7 @@ describe("BackgroundTurns", () => {
 
       expect((yield* Ref.get(events)).map((event) => event._tag)).toEqual([
         "SessionOpened",
+        "BackgroundTurnStarted",
         "TurnStarted",
         "HarnessEventReceived",
         "HarnessEventReceived",
@@ -122,6 +123,13 @@ describe("BackgroundTurns", () => {
         "TurnEnded",
         "SessionClosed",
       ]);
+      expect((yield* Ref.get(events)).find(CawEvent.$is("BackgroundTurnStarted"))).toEqual(
+        CawEvent.BackgroundTurnStarted({
+          sessionId: background.request.sessionId,
+          agentId: conversation.agentId,
+          prompt: "List your pinned Memories",
+        }),
+      );
     }).pipe(Effect.provide(daemon), Effect.scoped),
   );
 

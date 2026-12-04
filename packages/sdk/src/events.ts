@@ -3,7 +3,7 @@ import type { Agent } from "./agent.ts";
 import type { ChannelMessage } from "./channel.ts";
 import type { Conversation, Session } from "./conversation.ts";
 import type { HarnessEvent, SessionStart } from "./harness.ts";
-import type { ChannelMessageId, ConversationId, PluginName, SessionId } from "./ids.ts";
+import type { AgentId, ChannelMessageId, ConversationId, PluginName, SessionId } from "./ids.ts";
 
 export type SessionCloseReason =
   | "idle"
@@ -27,6 +27,12 @@ export type CawEvent = Data.TaggedEnum<{
   SessionOpened: { readonly session: Session; readonly start: SessionStart };
   SessionClosed: { readonly sessionId: SessionId; readonly reason: SessionCloseReason };
   SessionLost: { readonly sessionId: SessionId; readonly replacement: SessionId };
+  /** A Background Turn is about to send `prompt` to its Session; published right before its TurnStarted. */
+  BackgroundTurnStarted: {
+    readonly sessionId: SessionId;
+    readonly agentId: AgentId;
+    readonly prompt: string;
+  };
   TurnStarted: { readonly sessionId: SessionId };
   TurnEnded: { readonly sessionId: SessionId; readonly outcome: TurnOutcome };
   HarnessEventReceived: { readonly sessionId: SessionId; readonly event: HarnessEvent };
