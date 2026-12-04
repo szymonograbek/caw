@@ -278,6 +278,14 @@ The Claude Agent SDK Harness (see above).
 - When it fires, it is delivered as a `<task>` message following the Conversation's Reply mode: a new thread when `threaded`, the main Session when `inline`.
 - Missed runs: at most one catch-up per Schedule, and only if the missed run was due within the last 24h.
 
+### triggers
+
+- A Trigger is `plugin_triggers_triggers`: an id (`trg_` and 10 random characters), the Agent and Conversation, an Event type, field filters (`<path>=<value>` exact, `<path>~<text>` case-insensitive contains, on dotted paths into the data), an optional condition, a prompt and a firing limit per hour (default 10). `caw trigger add` creates it; the Agent proposes it and adds it only once the person agreed (the `triggers` Guide page and the command's help say so). The Conversation defaults to the top-level Conversation of `CAW_CONVERSATION_ID`, and the Agent is that Conversation's.
+- One fiber follows the Event log from a cursor in the Plugin's key-value store, saved after each Event; a new install starts at the newest Event. A Trigger reacts only to Events of its type logged after it was added, in order of creation: filters first (a miss writes nothing), then the hourly limit, then the condition through `Caw.answer` (`{ matches, reason }`, 60 s per attempt, retried 3 times with backoff).
+- Each reaction is a row of `plugin_triggers_firings`, unique per Trigger and Event: `skipped` with its reason (over the limit, the condition's reason, or `condition check failed`), or `pending` written before delivery and `delivered` after. Pending firings are delivered again at start, and an Event read again finds its row, so a crash can repeat a delivery but never lose one or fire twice on a re-read.
+- Delivery is `deliverTask` with the prompt, `Trigger <id> fired on <type> (Event <seq>)`, the condition's reason and the Event as an `<event type seq at>` block holding its data as JSON. A gone Conversation removes the Trigger.
+- `caw trigger check <id> <seq>` judges a logged Event against the filters and condition and records and delivers nothing; `list` shows each Trigger with its last delivery and the count in the last 24 hours.
+
 ### web
 
 - A Channel for a custom UI: a JSON API served on `127.0.0.1`, every route under `/api`. The plugin's `port` setting, when set, is the port, used exactly (`0` picks a free one at each start), and the plugin fails when it is taken. Unset, the port is `CAW_WEB_PORT`, default `2290` ("caw" on a phone keypad), so the app's address stays the same across restarts; when that port is taken, the server takes a free one and logs a warning with its URL, so a second daemon still starts. `dev:setup` writes `CAW_WEB_PORT=0`, so dev checkouts never take the default port.

@@ -22,6 +22,7 @@ Commands:
   caw event ...                The Event log: kinds, recent Events, custom ones
   caw profile ...              Harness profiles (profiles plugin)
   caw schedule ...             Prompts delivered on a schedule (scheduler plugin)
+  caw trigger ...              Work done when a matching Event is logged (triggers plugin)
   caw memory ...               Saved Memories (memory plugin)
 
 Run \`caw guide\` for every topic, and \`caw <command> --help\` for flags.`,
@@ -150,6 +151,8 @@ Commands:
   caw event emit <name> [--data <json>] [--key <key>]
       Logs custom.<name> and prints its seq. With --key, a second Event with the
       same name and key is not logged, so a script can safely run twice.
+
+To act when an Event is logged, propose a Trigger (\`caw guide triggers\`).
 
 Example:
   caw event emit backup_finished --data '{"host":"nas","ok":true}'`,

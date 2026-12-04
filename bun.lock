@@ -35,6 +35,7 @@
         "@caw/plugin-profiles": "workspace:*",
         "@caw/plugin-scheduler": "workspace:*",
         "@caw/plugin-transcript": "workspace:*",
+        "@caw/plugin-triggers": "workspace:*",
         "@caw/plugin-web": "workspace:*",
         "@clack/prompts": "1.9.0",
         "@effect/platform-bun": "4.2.0",
@@ -186,6 +187,19 @@
         "@effect/vitest": "4.2.0",
       },
     },
+    "plugins/triggers": {
+      "name": "@caw/plugin-triggers",
+      "version": "1.0.1",
+      "dependencies": {
+        "@effect/sql-sqlite-bun": "4.2.0",
+        "@gloaming/caw-plugin-sdk": "workspace:*",
+        "drizzle-orm": "1.0.0-rc.5",
+        "effect": "4.2.0",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.2.0",
+      },
+    },
     "plugins/web": {
       "name": "@caw/plugin-web",
       "version": "1.0.1",
@@ -286,6 +300,8 @@
     "@caw/plugin-scheduler": ["@caw/plugin-scheduler@workspace:plugins/scheduler"],
 
     "@caw/plugin-transcript": ["@caw/plugin-transcript@workspace:plugins/transcript"],
+
+    "@caw/plugin-triggers": ["@caw/plugin-triggers@workspace:plugins/triggers"],
 
     "@caw/plugin-web": ["@caw/plugin-web@workspace:plugins/web"],
 
